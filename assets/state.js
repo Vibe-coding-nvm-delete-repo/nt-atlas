@@ -38,7 +38,7 @@ function defaultTheme() {
   return "light";
 }
 function emptyStore() {
-  return { cards: {}, done: {}, favs: [], notes: "", chNotes: {}, read: {}, planStart: {}, ui: { font: "serif", theme: defaultTheme(), size: "m" } };
+  return { cards: {}, done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, ui: { font: "serif", theme: defaultTheme(), size: "m" } };
 }
 function isPlainObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
 function verseExists(book, ch, v) {
@@ -90,6 +90,14 @@ function pickRead(raw, s) {
     else if (raw.read[k]) s.read[k] = true;
   });
 }
+function pickVisited(raw, s) {
+  if (!isPlainObj(raw.visited)) return;
+  safeKeys(raw.visited).slice(0, 1000).forEach(function (k) {
+    if (!validReadKey(k)) return;
+    if (typeof raw.visited[k] === "number" && isFinite(raw.visited[k])) s.visited[k] = raw.visited[k];
+    else if (raw.visited[k]) s.visited[k] = true;
+  });
+}
 function pickDone(raw, s) {
   if (!isPlainObj(raw.done)) return;
   safeKeys(raw.done).slice(0, 500).forEach(function (k) {
@@ -133,6 +141,7 @@ function normalizeStore(raw) {
   if (!isPlainObj(raw)) return s;
   pickCards(raw, s);
   pickRead(raw, s);
+  pickVisited(raw, s);
   pickChNotes(raw, s);
   pickDone(raw, s);
   pickUi(raw, s);
@@ -226,6 +235,7 @@ NTApp.mergeStore = function (cur, inc) {
   var out = emptyStore();
   out.cards = mergeCards(cur.cards || {}, inc.cards || {});
   out.read = mergeRead(cur.read || {}, inc.read || {});
+  out.visited = mergeRead(cur.visited || {}, inc.visited || {});
   out.chNotes = mergeChNotes(cur.chNotes || {}, inc.chNotes || {});
   out.done = mergeDone(cur.done, inc.done);
   out.planStart = mergePlanStart(cur.planStart, inc.planStart);
@@ -271,6 +281,19 @@ NTApp.setRead = function (bookId, ch, value) {
   var k = NTApp.chKey(bookId, ch);
   if (value) NTApp.S.read[k] = Date.now(); else delete NTApp.S.read[k];
   NTApp.persist();
+  if (NTApp.updateOverallProgress) NTApp.updateOverallProgress();
+};
+/* Chapters reached in the reader count toward overall completion alongside marked-read chapters. */
+NTApp.markVisited = function (bookId, ch) {
+  if (!NTApp.S.visited) NTApp.S.visited = {};
+  var k = NTApp.chKey(bookId, ch);
+  if (!NTApp.S.visited[k]) { NTApp.S.visited[k] = Date.now(); NTApp.persist(); }
+};
+NTApp.completedCount = function () {
+  var seen = {};
+  Object.keys(NTApp.S.read || {}).forEach(function (k) { seen[k] = true; });
+  Object.keys(NTApp.S.visited || {}).forEach(function (k) { seen[k] = true; });
+  return Math.min(260, Object.keys(seen).length);
 };
 NTApp.readLast7 = function () {
   var cutoff = Date.now() - 7 * 86400000;

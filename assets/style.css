@@ -39,6 +39,10 @@ h1{font-size:19px;font-weight:650;letter-spacing:-.02em;margin:0}
 .spacer{flex:1}
 .iconbtn{width:40px;height:40px;min-height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .iconbtn:hover{border-color:var(--accent);color:var(--accent)}
+.op{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 12px;min-height:36px}
+.op-track{display:block;width:72px;height:6px;border-radius:99px;background:var(--card2);overflow:hidden}
+.op-fill{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .3s ease}
+.op-pct{font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;min-width:36px;text-align:right}
 .icon{width:20px;height:20px;flex:0 0 auto;vertical-align:-4px}
 nav.tabs{display:flex;gap:2px;max-width:1180px;margin:10px auto 0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:4px;background:var(--card2);border-radius:999px;-webkit-mask-image:linear-gradient(to right,#000 94%,transparent);mask-image:linear-gradient(to right,#000 94%,transparent)}
 nav.tabs::-webkit-scrollbar{display:none}
@@ -183,6 +187,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
   .scrollx{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
   .hrow{gap:6px}
   .hrow>*{min-width:0}
+  .op-track{display:none}
+  .op{padding:6px 10px}
   .sub{display:none}
   h1{font-size:17px}
   h2{font-size:26px}

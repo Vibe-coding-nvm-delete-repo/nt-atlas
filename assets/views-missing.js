@@ -79,6 +79,7 @@ function applyImport(parsed, msg, merge) {
   var incoming = NTApp.normalizeStore(parsed);
   NTApp.S = merge ? NTApp.mergeStore(NTApp.S, incoming) : incoming;
   NTApp.persist();
+  if (NTApp.updateOverallProgress) NTApp.updateOverallProgress();
   NTApp.state.pendingQuiz = null;
   NTApp.state.reviewAnyway = false;
   if (NTApp.applyUiPrefs) NTApp.applyUiPrefs();

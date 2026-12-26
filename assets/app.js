@@ -20,6 +20,17 @@ var TAB_ICONS = {
   teachings: "bulb", places: "pin", doctrines: "sparkle", quotes: "scroll", memorize: "refresh",
   plans: "calendar", search: "search", missing: "help"
 };
+NTApp.updateOverallProgress = function () {
+  var el = document.getElementById("overallProgress");
+  if (!el) return;
+  var n = NTApp.completedCount();
+  var pct = Math.round((1000 * n) / 260) / 10;
+  var txt = pct + "%";
+  var pctEl = el.querySelector(".op-pct"), fillEl = el.querySelector(".op-fill");
+  if (pctEl) pctEl.textContent = txt;
+  if (fillEl) fillEl.style.width = pct + "%";
+  el.setAttribute("aria-label", n + " of 260 chapters completed (" + txt + ")");
+};
 NTApp.updateBadges = function () {
   var badge = document.getElementById("memBadge");
   if (!badge || !NTApp.dueInfo) return;
@@ -67,6 +78,7 @@ NTApp.switchView = function (v, opts) {
   });
   VIEW_RENDERERS[v]();
   NTApp.updateBadges();
+  NTApp.updateOverallProgress();
   if (focusPanel) {
     var h = document.querySelector("#view-" + v + " h2[tabindex='-1']");
     if (h) h.focus({ preventScroll: true });

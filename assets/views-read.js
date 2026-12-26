@@ -481,6 +481,8 @@ function wireChNotes(el) {
   });
 }
 NTApp.renderRead = function () {
+  NTApp.markVisited(NTApp.state.book, NTApp.state.ch);
+  if (NTApp.updateOverallProgress) NTApp.updateOverallProgress();
   var el = document.getElementById("view-read");
   var book = NTApp.bookById(NTApp.state.book);
   var chs = NTApp.chapterCount(NTApp.state.book);
