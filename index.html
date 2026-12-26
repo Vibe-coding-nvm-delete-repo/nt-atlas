@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-font="serif" data-size="m">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>New Testament Atlas - All 27 Books, Visualized</title>
+<meta name="description" content="Offline New Testament atlas: full BSB text for all 27 books, visualizations, scholar notes, memorization tools, search and reading plans.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="New Testament Atlas - All 27 Books, Visualized">
+<meta property="og:description" content="Full New Testament text with visualizations, scholar-guided summaries, memorization tools, search, and reading plans.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="New Testament Atlas - All 27 Books, Visualized">
+<meta name="twitter:description" content="Full New Testament text with visualizations, scholar-guided summaries, memorization tools, search, and reading plans.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <div class="hrow">
+    <h1><span class="brandmark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5C4.5 3 7 3 9.5 4.5v15c-2.5-1.5-5-1.5-7.5 0z"/><path d="M22 4.5C19.5 3 17 3 14.5 4.5v15c2.5-1.5 5-1.5 7.5 0z"/><path d="M9.5 4.5v15"/><path d="M14.5 4.5v15"/></svg></span>New Testament Atlas</h1>
+    <span class="sub">All 27 books, visualized</span>
+    <span class="spacer"></span>
+    <button class="iconbtn" id="themeBtn" type="button" aria-label="Switch to dark theme"></button>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+    <button type="button" role="tab" id="tab-overview" aria-controls="view-overview" data-view="overview" aria-selected="true">See it all</button>
+    <button type="button" role="tab" id="tab-read" aria-controls="view-read" data-view="read" aria-selected="false">Read</button>
+    <button type="button" role="tab" id="tab-parallels" aria-controls="view-parallels" data-view="parallels" aria-selected="false">Gospel parallels</button>
+    <button type="button" role="tab" id="tab-characters" aria-controls="view-characters" data-view="characters" aria-selected="false">Characters</button>
+    <button type="button" role="tab" id="tab-teachings" aria-controls="view-teachings" data-view="teachings" aria-selected="false">Teachings of Jesus</button>
+    <button type="button" role="tab" id="tab-places" aria-controls="view-places" data-view="places" aria-selected="false">Places</button>
+    <button type="button" role="tab" id="tab-doctrines" aria-controls="view-doctrines" data-view="doctrines" aria-selected="false">Core doctrines</button>
+    <button type="button" role="tab" id="tab-quotes" aria-controls="view-quotes" data-view="quotes" aria-selected="false">OT quotes in NT</button>
+    <button type="button" role="tab" id="tab-memorize" aria-controls="view-memorize" data-view="memorize" aria-selected="false">Memorize</button>
+    <button type="button" role="tab" id="tab-plans" aria-controls="view-plans" data-view="plans" aria-selected="false">Reading plans</button>
+    <button type="button" role="tab" id="tab-search" aria-controls="view-search" data-view="search" aria-selected="false">Search</button>
+    <button type="button" role="tab" id="tab-missing" aria-controls="view-missing" data-view="missing" aria-selected="false">What am I missing?</button>
+  </nav>
+</header>
+<div id="saveWarn" role="alert">Saving failed in this browser (storage may be full or blocked). Your progress will not stick until this is fixed. Try a different browser or free up space, then export a backup from "What am I missing?"</div>
+<main id="main">
+  <section id="view-overview" role="tabpanel" aria-labelledby="tab-overview"></section>
+  <section id="view-read" role="tabpanel" aria-labelledby="tab-read" hidden></section>
+  <section id="view-parallels" role="tabpanel" aria-labelledby="tab-parallels" hidden></section>
+  <section id="view-characters" role="tabpanel" aria-labelledby="tab-characters" hidden></section>
+  <section id="view-teachings" role="tabpanel" aria-labelledby="tab-teachings" hidden></section>
+  <section id="view-places" role="tabpanel" aria-labelledby="tab-places" hidden></section>
+  <section id="view-doctrines" role="tabpanel" aria-labelledby="tab-doctrines" hidden></section>
+  <section id="view-quotes" role="tabpanel" aria-labelledby="tab-quotes" hidden></section>
+  <section id="view-memorize" role="tabpanel" aria-labelledby="tab-memorize" hidden></section>
+  <section id="view-plans" role="tabpanel" aria-labelledby="tab-plans" hidden></section>
+  <section id="view-search" role="tabpanel" aria-labelledby="tab-search" hidden></section>
+  <section id="view-missing" role="tabpanel" aria-labelledby="tab-missing" hidden></section>
+</main>
+<footer>Text: Berean Standard Bible (free to share) - see "What am I missing?" for why this translation, and for ESV / NRSVue notes. Works in any modern browser; bookmarks, cards and plans are saved only in this browser, so export a backup there to move devices.</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script defer src="assets/util.js"></script>
+<script defer src="assets/meta.js"></script>
+<script defer src="assets/chapter-summaries.js"></script>
+<script defer src="assets/characters.js"></script>
+<script defer src="assets/teachings.js"></script>
+<script defer src="assets/places.js"></script>
+<script defer src="assets/doctrines.js"></script>
+<script defer src="assets/ot-quotes.js"></script>
+<script defer src="assets/icons.js"></script>
+<script defer src="assets/illustrations.js"></script>
+<script defer src="assets/nt-data.js"></script>
+<script defer src="assets/state.js"></script>
+<script defer src="assets/views-overview.js"></script>
+<script defer src="assets/views-read.js"></script>
+<script defer src="assets/views-context.js"></script>
+<script defer src="assets/views-quotes.js"></script>
+<script defer src="assets/views-memorize.js"></script>
+<script defer src="assets/views-plans.js"></script>
+<script defer src="assets/views-parallels.js"></script>
+<script defer src="assets/views-characters.js"></script>
+<script defer src="assets/views-teachings.js"></script>
+<script defer src="assets/views-places.js"></script>
+<script defer src="assets/views-doctrines.js"></script>
+<script defer src="assets/views-search.js"></script>
+<script defer src="assets/views-missing.js"></script>
+<script defer src="assets/app.js"></script>
+</body>
+</html>

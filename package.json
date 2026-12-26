@@ -1,0 +1,11 @@
+{
+  "name": "nt-atlas",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Offline New Testament atlas: full BSB text, visualizations, scholar notes, memorization tools. No dependencies.",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node tools/server.mjs",
+    "verify": "node tools/verify.mjs"
+  }
+}

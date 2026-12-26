@@ -1,0 +1,253 @@
+// Verification gates for the NT Atlas. Run: node tools/verify.mjs  (exit 1 on any failure)
+// Gates: hand-file LOC <= 500; per-function cyclomatic complexity (branch-keyword heuristic) <= 12; all refs resolve to real text; data sanity; no external URLs in hand code (offline); index.html script order + existing assets.
+import { readFileSync, existsSync, readdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const MAX_LOC = 500;
+const MAX_COMPLEXITY = 12;
+let failures = 0;
+function fail(msg) { failures++; console.log("FAIL: " + msg); }
+function pass(msg) { console.log("PASS: " + msg); }
+
+function jsFiles() {
+  // Auto-discovered so future files cannot silently escape the gates. nt-data.js is generated data.
+  const assets = readdirSync(join(ROOT, "assets")).filter((f) => f.endsWith(".js") && f !== "nt-data.js");
+  const tools = readdirSync(join(ROOT, "tools")).filter((f) => f.endsWith(".mjs"));
+  return [
+    ...assets.map((f) => join(ROOT, "assets", f)),
+    ...tools.map((f) => join(ROOT, "tools", f)),
+  ].sort();
+}
+function checkLoc() {
+  const files = [...jsFiles(), join(ROOT, "assets\\style.css"), join(ROOT, "index.html"), join(ROOT, "tools\\build-data.py")];
+  let ok = true;
+  for (const f of files) {
+    const n = readFileSync(f, "utf8").split("\n").length;
+    const rel = f.slice(ROOT.length + 1);
+    if (n > MAX_LOC) { fail(`${rel} has ${n} lines (> ${MAX_LOC})`); ok = false; }
+    else console.log(`  LOC ${rel}: ${n}`);
+  }
+  if (ok) pass(`all hand files <= ${MAX_LOC} lines (assets/nt-data.js is generated data, excluded)`);
+}
+// Complexity heuristic: extract each named function (up to the next function boundary), count branch tokens inside it.
+function functionChunks(src) {
+  const re = /(?:^|\n)\s*(function\s+\w+|NTApp\.\w+\s*=\s*function|const\s+\w+\s*=\s*(?:async\s*)?\()/g;
+  const starts = [];
+  let m;
+  while ((m = re.exec(src)) !== null) starts.push({ at: m.index, name: m[1].replace(/\s+/g, " ").trim() });
+  return starts.map((s, i) => ({
+    name: s.name,
+    body: src.slice(s.at, i + 1 < starts.length ? starts[i + 1].at : src.length),
+  }));
+}
+function branchScore(body) {
+  const codeOnly = body
+    .replace(/"([^"\\]|\\.)*"|'([^'\\]|\\.)*'/g, '""')
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  return 1 + (codeOnly.match(/\b(if|for|while|case|catch)\b/g) || []).length
+    + (codeOnly.match(/&&|\|\|/g) || []).length
+    + (codeOnly.match(/\?[^:]/g) || []).length;
+}
+function checkComplexity() {
+  let worst = { name: "(none)", score: 0 };
+  let ok = true;
+  for (const f of jsFiles()) {
+    for (const chunk of functionChunks(readFileSync(f, "utf8"))) {
+      const score = branchScore(chunk.body);
+      if (score > worst.score) worst = { name: chunk.name, score };
+      if (score > MAX_COMPLEXITY) { fail(`complexity ${score} > ${MAX_COMPLEXITY}: ${chunk.name} (${f.split("\\").pop()})`); ok = false; }
+    }
+  }
+  console.log(`  worst heuristic complexity: ${worst.score} (${worst.name})`);
+  if (ok) pass(`every function <= ${MAX_COMPLEXITY} (heuristic branch count)`);
+}
+function loadAppData() {
+  const docStub = { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener: () => {}, createElement: () => ({}) };
+  const sandbox = { window: null, console, document: docStub, localStorage: { getItem: () => null, setItem: () => {} } };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  for (const rel of ["assets\\util.js", "assets\\meta.js", "assets\\chapter-summaries.js", "assets\\characters.js",
+    "assets\\teachings.js", "assets\\places.js", "assets\\doctrines.js", "assets\\ot-quotes.js", "assets\\icons.js",
+    "assets\\illustrations.js", "assets\\nt-data.js", "assets\\state.js",
+    "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
+    "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
+    "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
+    "assets\\views-missing.js"]) {
+    vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
+  }
+  return sandbox.NTApp;
+}
+function checkRefs(app) {
+  let bad = 0;
+  const allRefs = [...app.KEY_VERSES, ...app.BOOKS.map((b) => b.key)];
+  Object.values(app.XREFS).flat().forEach((r) => allRefs.push(r));
+  for (const ref of allRefs) {
+    const p = app.parseRef(ref);
+    if (!p) { fail(`unparseable ref: ${ref}`); bad++; continue; }
+    if (!app.verseText(p.book, p.ch, p.v)) { fail(`empty text for ref: ${ref}`); bad++; }
+  }
+  if (!bad) pass(`${allRefs.length} refs (key verses + book keys + cross-refs) resolve to real text`);
+}
+function checkData(app) {
+  const books = Object.keys(app.NT).length;
+  const chapters = app.NT_ORDER.reduce((a, id) => a + app.chapterCount(id), 0);
+  const verses = app.NT_ORDER.reduce((a, id) => a + app.vcount(id), 0);
+  const badWord = [];
+  for (const id of app.NT_ORDER) {
+    for (const [ch, vs] of Object.entries(app.NT[id].chapters)) {
+      for (const [v, t] of Object.entries(vs)) {
+        if (/\b(\w+) \1\b/i.test(t)) badWord.push(`${id} ${ch}:${v}`);
+      }
+    }
+  }
+  if (books === 27 && chapters === 260 && verses === 7941) pass(`data: 27 books, 260 chapters, 7,941 verses, ${app.WORDCOUNT.toLocaleString()} words`);
+  else fail(`data counts wrong: ${books} books, ${chapters} chapters, ${verses} verses`);
+  if (badWord.length === 0) pass("no doubled-word corruption in any verse");
+  else fail(`possible doubled words in: ${badWord.slice(0, 8).join(", ")}`);
+  const m11 = app.verseText("MAT", 1, 1);
+  if (m11.startsWith("This is the record")) pass(`Matthew 1:1 clean: "${m11.slice(0, 60)}..."`);
+  else fail(`Matthew 1:1 wrong: ${m11.slice(0, 80)}`);
+}
+function checkOffline() {
+  let ok = true;
+  // tools/server.mjs excluded: its only URLs are localhost/LAN printouts, never fetched by the app.
+  const runtimeFiles = [...jsFiles(), join(ROOT, "index.html"), join(ROOT, "assets\\style.css")]
+    .filter((f) => !f.endsWith(join("tools", "server.mjs")));
+  for (const f of runtimeFiles) {
+    const src = readFileSync(f, "utf8");
+    if (/https?:\/\/(?!localhost|127\.0\.0\.1)/.test(src)) { fail(`${f.slice(ROOT.length + 1)} contains an external URL (offline rule; localhost server text exempt)`); ok = false; }
+  }
+  if (ok) pass("no external URLs in hand code (fully offline)");
+}
+function checkIndex() {
+  const html = readFileSync(join(ROOT, "index.html"), "utf8");
+  const scripts = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
+  const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
+    "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
+    "assets/nt-data.js", "assets/state.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
+    "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/app.js"];
+  if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
+  else fail(`script order/set mismatch: ${scripts.join(", ")}`);
+  for (const s of scripts) if (!existsSync(join(ROOT, s))) fail(`missing asset: ${s}`);
+  if (!html.includes('href="assets/style.css"')) fail("index.html missing stylesheet link");
+}
+console.log("== LOC ==");
+checkLoc();
+console.log("== Complexity (heuristic) ==");
+checkComplexity();
+const app = loadAppData();
+function checkSummaries(app) {
+  let missing = 0;
+  for (const b of app.BOOKS) {
+    for (let ch = 1; ch <= app.chapterCount(b.id); ch++) {
+      if (!app.CH_SUM || !app.CH_SUM[b.id + "|" + ch]) { fail(`missing chapter summary: ${b.id}|${ch}`); missing++; }
+    }
+  }
+  if (!missing) pass("chapter summaries cover all 260 chapters");
+}
+const CHAR_TAGS = ["Godhead", "Apostle", "Author", "Prophet", "King & ruler", "Woman",
+  "Follower of Jesus", "Missionary & coworker", "Early church", "Martyr", "Angel",
+  "Antagonist", "Old Testament", "Gentile", "Family of Jesus"];
+function charEntryBad(c, names) {
+  const tagsBad = !Array.isArray(c.t) || c.t.length === 0 || c.t.some((t) => !CHAR_TAGS.includes(t));
+  return !(c.r >= 1 && c.r <= 10) || !c.n || !c.w || !c.k || names.has(c.n) || tagsBad;
+}
+function checkCharacters(app) {
+  const names = new Set();
+  const tagSeen = new Set();
+  let bad = 0;
+  for (const c of app.CHARACTERS || []) {
+    if (charEntryBad(c, names)) bad++;
+    names.add(c.n);
+    (c.t || []).forEach((t) => tagSeen.add(t));
+  }
+  const n = (app.CHARACTERS || []).length;
+  const unused = CHAR_TAGS.filter((t) => !tagSeen.has(t));
+  if (n >= 100 && !bad && unused.length === 0) pass(`characters: ${n} entries, unique names, ratings 1-10, every entry tagged, all ${CHAR_TAGS.length} tags used`);
+  else fail(`characters bad: count=${n} bad=${bad} unusedTags=${unused.join(",")}`);
+}
+function checkTeachings(app) {
+  let bad = 0;
+  for (const t of app.TEACHINGS || []) {
+    if (!Number.isInteger(t[3]) || t[3] < 1 || t[3] > 10 || t.length !== 6 || t.some((x) => x === "")) bad++;
+  }
+  const n = (app.TEACHINGS || []).length;
+  if (n >= 80 && !bad) pass(`teachings: ${n} entries, integer ratings 1-10, 6 fields each`);
+  else fail(`teachings bad: count=${n} bad=${bad}`);
+}
+const PLACE_TAGS = ["Jerusalem area", "Galilee", "Judea & Jordan", "Samaria", "Levant coast & Syria",
+  "Greece", "Turkey & Asia", "Italy & Rome", "Islands", "Sea & coast",
+  "Jesus' ministry", "Paul's journeys", "Church city", "Revelation church"];
+function placeEntryBad(p) {
+  const tagsBad = !Array.isArray(p[5]) || p[5].length === 0 || p[5].some((t) => !PLACE_TAGS.includes(t));
+  return !(p[4] >= 1 && p[4] <= 10) || p.length !== 6 || tagsBad;
+}
+function checkPlaces(app) {
+  let bad = 0;
+  const tagSeen = new Set();
+  for (const p of app.PLACES || []) {
+    if (placeEntryBad(p)) bad++;
+    (p[5] || []).forEach((t) => tagSeen.add(t));
+  }
+  const n = (app.PLACES || []).length;
+  const unused = PLACE_TAGS.filter((t) => !tagSeen.has(t));
+  if (n >= 40 && !bad && unused.length === 0) pass(`places: ${n} entries, ratings 1-10, every entry tagged, all ${PLACE_TAGS.length} tags used`);
+  else fail(`places bad: count=${n} bad=${bad} unusedTags=${unused.join(",")}`);
+}
+function quoteNtOk(app, ref) {
+  if (app.parseRef(ref)) return true;
+  return !!app.parseRef(ref.replace(/-\d+$/, ""));
+}
+function checkQuotes(app) {
+  let bad = 0;
+  for (const q of app.OT_QUOTES || []) {
+    if (!quoteNtOk(app, q[0] || "") || q.length !== 3 || q.some((x) => !x)) bad++;
+  }
+  const n = (app.OT_QUOTES || []).length;
+  if (n >= 40 && !bad) pass(`ot-quotes: ${n} entries, NT refs resolve, 3 fields each`);
+  else fail(`ot-quotes bad: count=${n} bad=${bad}`);
+}
+function checkDoctrines(app) {
+  let bad = 0;
+  for (const d of app.DOCTRINES || []) if (!d.t || !d.w || !d.p || !d.c) bad++;
+  const n = (app.DOCTRINES || []).length;
+  if (n >= 15 && !bad) pass(`doctrines: ${n} entries, all fields present`);
+  else fail(`doctrines bad: count=${n} bad=${bad}`);
+}
+function checkHeadings(app) {
+  let bad = 0;
+  for (const id of app.NT_ORDER) {
+    for (const hs of Object.values(app.NT[id].headings || {})) {
+      for (const h of hs) if (!Number.isInteger(h.v) || !h.t) bad++;
+    }
+  }
+  if (!bad) pass("section headings carry verse anchors in data");
+  else fail(`bad heading anchors: ${bad}`);
+}
+function checkNewData(app) {
+  checkSummaries(app);
+  checkCharacters(app);
+  checkTeachings(app);
+  checkPlaces(app);
+  checkQuotes(app);
+  checkDoctrines(app);
+  checkHeadings(app);
+}
+console.log("== References ==");
+checkRefs(app);
+console.log("== New data (summaries/characters/teachings/places/doctrines) ==");
+checkNewData(app);
+console.log("== Data ==");
+checkData(app);
+console.log("== Offline + wiring ==");
+checkOffline();
+checkIndex();
+console.log(failures === 0 ? "\nALL CHECKS PASS" : `\n${failures} FAILURE(S)`);
+process.exit(failures === 0 ? 0 : 1);
