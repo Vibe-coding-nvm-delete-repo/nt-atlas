@@ -165,6 +165,10 @@ tbody tr:last-child td{border-bottom:none}
 .row select{min-width:0}
 .row .row{min-width:0;max-width:100%}
 .row .voiceSelR{flex:1 1 auto}
+.vnote{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.vnote:last-child{border-bottom:none}
+.vnote .vr{flex:0 0 58px;font-weight:650;color:var(--accent);font-size:13px;padding-top:2px}
+.vnote p{margin:0;font-size:15px;line-height:1.55}
 .result{padding:9px 0;border-bottom:1px solid var(--line);font-size:15px;display:flex;gap:10px;align-items:baseline}
 .result>span{flex:1;min-width:0}
 .result>button{flex:0 0 auto}

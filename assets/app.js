@@ -184,6 +184,9 @@ function init() {
   wireHash();
   NTApp.switchView(fromHash ? "read" : "overview");
   NTApp.updateBadges();
+  if ("serviceWorker" in navigator && window.location.protocol.indexOf("http") === 0) {
+    navigator.serviceWorker.register("sw.js").catch(function () { /* offline cache is progressive; the site works without it */ });
+  }
 }
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);

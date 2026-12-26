@@ -22,7 +22,7 @@ function jsFiles() {
   ].sort();
 }
 function checkLoc() {
-  const files = [...jsFiles(), join(ROOT, "assets\\style.css"), join(ROOT, "index.html"), join(ROOT, "tools\\build-data.py")];
+  const files = [...jsFiles(), join(ROOT, "sw.js"), join(ROOT, "assets\\style.css"), join(ROOT, "index.html"), join(ROOT, "tools\\build-data.py")];
   let ok = true;
   for (const f of files) {
     const n = readFileSync(f, "utf8").split("\n").length;
@@ -77,7 +77,7 @@ function loadAppData() {
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js"]) {
+    "assets\\views-missing.js", "assets\\speak.js", "assets\\verse-notes-gospels.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -116,13 +116,13 @@ function checkData(app) {
 function checkOffline() {
   let ok = true;
   // tools/server.mjs excluded: its only URLs are localhost/LAN printouts, never fetched by the app.
-  const runtimeFiles = [...jsFiles(), join(ROOT, "index.html"), join(ROOT, "assets\\style.css")]
+  const runtimeFiles = [...jsFiles(), join(ROOT, "sw.js"), join(ROOT, "index.html"), join(ROOT, "assets\\style.css")]
     .filter((f) => !f.endsWith(join("tools", "server.mjs")));
   for (const f of runtimeFiles) {
     const src = readFileSync(f, "utf8");
-    if (/https?:\/\/(?!localhost|127\.0\.0\.1)/.test(src)) { fail(`${f.slice(ROOT.length + 1)} contains an external URL (offline rule; localhost server text exempt)`); ok = false; }
+    if (/https?:\/\/(?!localhost|127\.0\.0\.1|translate\.google\.com\/translate_tts)/.test(src)) { fail(`${f.slice(ROOT.length + 1)} contains an external URL (offline rule; localhost + opt-in TTS voice endpoint exempt)`); ok = false; }
   }
-  if (ok) pass("no external URLs in hand code (fully offline)");
+  if (ok) pass("no external URLs in hand code except the opt-in online voice endpoint (offline by default)");
 }
 function checkIndex() {
   const html = readFileSync(join(ROOT, "index.html"), "utf8");
@@ -130,7 +130,7 @@ function checkIndex() {
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
-    "assets/views-overview.js", "assets/views-read.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/speak.js", "assets/verse-notes-gospels.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
     "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
@@ -221,6 +221,22 @@ function checkDoctrines(app) {
   if (n >= 15 && !bad) pass(`doctrines: ${n} entries, all fields present`);
   else fail(`doctrines bad: count=${n} bad=${bad}`);
 }
+function checkVerseNotes(app) {
+  const notes = app.VERSE_NOTES || {};
+  const keys = Object.keys(notes);
+  const wanted = new Set();
+  let gospelTotal = 0;
+  for (const id of ["MAT", "MRK", "LUK", "JHN"]) {
+    for (let ch = 1; ch <= app.chapterCount(id); ch++) {
+      for (const s of app.sections(id, ch)) { gospelTotal++; wanted.add(id + "|" + ch + "|" + s.start); }
+    }
+  }
+  let bad = 0;
+  for (const k of keys) if (!wanted.has(k) || !notes[k] || notes[k].length < 20) { fail(`verse note key/text bad: ${k}`); bad++; }
+  const missing = [...wanted].filter((k) => !notes[k]);
+  if (!bad && missing.length === 0) pass(`verse notes: ${keys.length} entries cover all ${gospelTotal} Gospel sections, every key matches a real passage`);
+  else fail(`verse notes bad: keys=${keys.length} bad=${bad} missingGospel=${missing.length} ${missing.slice(0, 6).join(",")}`);
+}
 function checkHeadings(app) {
   let bad = 0;
   for (const id of app.NT_ORDER) {
@@ -238,6 +254,7 @@ function checkNewData(app) {
   checkPlaces(app);
   checkQuotes(app);
   checkDoctrines(app);
+  checkVerseNotes(app);
   checkHeadings(app);
 }
 console.log("== References ==");
