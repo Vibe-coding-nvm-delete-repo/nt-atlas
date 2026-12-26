@@ -77,7 +77,7 @@ function loadAppData() {
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js", "assets\\speak.js", "assets\\verse-notes-gospels.js", "assets\\views-notes.js"]) {
+    "assets\\views-missing.js", "assets\\verse-notes-gospels.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -120,9 +120,9 @@ function checkOffline() {
     .filter((f) => !f.endsWith(join("tools", "server.mjs")));
   for (const f of runtimeFiles) {
     const src = readFileSync(f, "utf8");
-    if (/https?:\/\/(?!localhost|127\.0\.0\.1|translate\.google\.com\/translate_tts)/.test(src)) { fail(`${f.slice(ROOT.length + 1)} contains an external URL (offline rule; localhost + opt-in TTS voice endpoint exempt)`); ok = false; }
+    if (/https?:\/\/(?!localhost|127\.0\.0\.1)/.test(src)) { fail(`${f.slice(ROOT.length + 1)} contains an external URL (offline rule; localhost server text exempt)`); ok = false; }
   }
-  if (ok) pass("no external URLs in hand code except the opt-in online voice endpoint (offline by default)");
+  if (ok) pass("no external URLs in hand code (fully offline)");
 }
 function checkIndex() {
   const html = readFileSync(join(ROOT, "index.html"), "utf8");
@@ -130,7 +130,7 @@ function checkIndex() {
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
-    "assets/views-overview.js", "assets/views-read.js", "assets/speak.js", "assets/verse-notes-gospels.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
     "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);

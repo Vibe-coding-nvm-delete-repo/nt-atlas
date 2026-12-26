@@ -1,6 +1,6 @@
 /* Offline cache: precache the shell, then cache-first for every same-origin asset.
    Bump CACHE on every release that changes assets so returning visitors get the new build. */
-var CACHE = "nt-atlas-v2";
+var CACHE = "nt-atlas-v3";
 var CORE = ["./", "index.html", "assets/style.css", "assets/icon.svg", "manifest.webmanifest"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));

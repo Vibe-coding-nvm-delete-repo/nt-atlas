@@ -24,7 +24,7 @@ That runs `tools/server.mjs` (Node, no dependencies) and prints `http://localhos
 npm run verify
 ```
 
-Checks: every hand-written file is at most 500 lines; no function exceeds a cyclomatic-complexity heuristic of 12; every key verse, book key verse, and cross-reference resolves to real text; data counts are 27/260/7,941 with no doubled-word corruption; chapter summaries cover all 260 chapters; characters/teachings/places/doctrines entries are complete with valid 1-10 ratings; section headings carry verse anchors; verse notes cover all 487 Gospel sections with keys matching real passages; no external URLs except the opt-in online voice endpoint (offline by default); `index.html` script order is correct.
+Checks: every hand-written file is at most 500 lines; no function exceeds a cyclomatic-complexity heuristic of 12; every key verse, book key verse, and cross-reference resolves to real text; data counts are 27/260/7,941 with no doubled-word corruption; chapter summaries cover all 260 chapters; characters/teachings/places/doctrines entries are complete with valid 1-10 ratings; section headings carry verse anchors; verse notes cover all 487 Gospel sections with keys matching real passages; no external URLs (fully offline); `index.html` script order is correct.
 
 ## Structure (one reason per file)
 
@@ -58,7 +58,6 @@ Checks: every hand-written file is at most 500 lines; no function exceeds a cycl
 | `assets/views-doctrines.js` | Doctrine cards with jump chips and linked passages |
 | `assets/views-search.js` | Search v2: stemmed word forms + small synonym map (faith finds believe), group filter, reference lookup; chapter summaries searchable too |
 | `assets/views-missing.js` | Translation/text notes, resources, backup export/import (replace or merge) |
-| `assets/speak.js` | Online natural-voice playback (opt-in, Google TTS endpoint) with device-voice fallback per verse |
 | `assets/verse-notes-gospels.js` | Original plain-language verse-by-verse notes for all 487 Gospel sections (Gospels only so far) |
 | `assets/views-notes.js` | Reader "Verse by verse" notes card |
 | `sw.js` | Service worker: cache-first same-origin assets (offline after first visit; bump its CACHE name per release) |

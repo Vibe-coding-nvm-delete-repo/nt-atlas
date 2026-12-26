@@ -4,7 +4,7 @@ window.NTApp = window.NTApp || {};
 var speakSeq = 0;
 function stopSpeech() {
   speakSeq++;
-  if (window.speechSynthesis) window.speechSynthesis.cancel(); if (NTApp.stopOnlineAudio) NTApp.stopOnlineAudio();
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
 }
 function chapterControls(book, chs) {
   var h = "<p><label class='muted' for='bookSel'>Book</label> <select id='bookSel'>";
@@ -389,7 +389,7 @@ function speakAdvance(list, i, btn, seq) {
 function speakVerseList(list, i, btn, seq) {
   if (seq !== speakSeq) return;
   if (i >= list.length) { resetSpeakBtn(btn); return; }
-  var item = list[i]; if (NTApp.onlineSpeak && NTApp.onlineSpeak(item, list, i, btn, seq)) return;
+  var item = list[i];
   var u = new SpeechSynthesisUtterance(item.text);
   var voice = pickSpeakVoice();
   if (voice) u.voice = voice;
@@ -423,13 +423,13 @@ function fillVoiceSelect(sel) {
   if (!sel || !window.speechSynthesis) return;
   var voices = window.speechSynthesis.getVoices() || [];
   var current = (NTApp.S.ui || {}).voiceURI || "";
-  var h = "<option value='online:en'>Natural voice (online)</option><option value='online:en-GB'>Natural voice GB (online)</option><option value=''>Default voice</option>";
+  var h = "<option value=''>Default voice</option>";
   voices.sort(function (a, b) { return (/natural|online/i.test(b.name) ? 1 : 0) - (/natural|online/i.test(a.name) ? 1 : 0); });
   voices.forEach(function (v) {
     h += "<option value='" + NTApp.esc(v.voiceURI) + "'>" + NTApp.esc(v.name + " (" + v.lang + ")") + "</option>";
   });
   sel.innerHTML = h;
-  try { sel.value = (current.indexOf("online:") === 0 || voices.some(function (v) { return v.voiceURI === current; })) ? current : ""; } catch (e) { /* value not in list yet */ }
+  try { sel.value = voices.some(function (v) { return v.voiceURI === current; }) ? current : ""; } catch (e) { /* value not in list yet */ }
 }
 NTApp.stopSpeech = stopSpeech;
 function chNotesCard() {
