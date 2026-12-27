@@ -1,10 +1,85 @@
 "use strict";
-/* Decorative inline SVG illustrations (geometric, minimal). Classes: .a = accent fill, .s = soft fill, .l = line stroke. */
+/* Decorative inline SVG illustrations (geometric, minimal). Classes: .a = accent fill, .s = soft fill, .l = line stroke.
+   US-208 slice (this file only): per-state empty artwork + why/action metadata
+   (NTApp.emptyArt / NTApp.emptyState / NTApp.emptyStateHtml, keys search,
+   favourites, bookmarks, notes, due, plan, quizComplete), each a unique
+   aria-hidden SVG. REMAINDER (parent hook, not done here): call emptyStateHtml
+   from the views that own those states so each keeps its existing text/action
+   (views-search initial/no-results, views-memorize no-cards + due (replaces
+   dove), views-bookmarks bmEmptyHtml, the notes/journal empty, views-plans
+   no-plan/overview-today, chapter-quiz all-answered), and verify in the
+   browser suite once one exists (US-192); TEMP probe only until then. */
 window.NTApp = window.NTApp || {};
 function illoWrap(body, viewBox) {
   return '<svg class="illo" viewBox="' + viewBox + '" fill="none" aria-hidden="true" focusable="false">' + body + "</svg>";
 }
+/* US-208: one unique aria-hidden SVG per listed empty state, plus the why
+   text and the first working action each view should offer. Caller-supplied
+   why/actionHtml in emptyStateHtml lets each view retain its existing copy
+   and buttons verbatim; the action itself stays the caller's (working)
+   control, never a dead button invented here. */
+var EMPTY_ART = {
+  search: '<circle class="l" cx="52" cy="52" r="26"/>' +
+    '<path class="l" d="M70 70l22 22"/>' +
+    '<path class="l" d="M38 46h28M38 58h20"/>' +
+    '<path class="a" d="M82 24l2.5 5 5 2.5-5 2.5L82 39l-2.5-5-5-2.5 5-2.5z"/>',
+  favourites: '<path class="l" d="M60 18l12 26 28 3-20 20 5 28-25-14-25 14 5-28L20 47l28-3z"/>' +
+    '<circle class="s" cx="96" cy="88" r="14"/>' +
+    '<path class="a" d="M90 88l4 4 8-8"/>',
+  bookmarks: '<path class="l" d="M38 16h44v88l-22-16-22 16z"/>' +
+    '<path class="l" d="M48 32h24M48 46h24"/>' +
+    '<path class="a" d="M60 58l2.5 5 5 2.5-5 2.5L60 73l-2.5-5-5-2.5 5-2.5z"/>',
+  notes: '<rect class="l" x="30" y="20" width="60" height="80" rx="4"/>' +
+    '<path class="l" d="M42 38h36M42 52h36M42 66h22"/>' +
+    '<path class="a" d="M78 84l10-10 6 6-10 10h-8z"/>',
+  due: '<rect class="s" x="24" y="36" width="58" height="44" rx="4"/>' +
+    '<rect class="l" x="38" y="24" width="58" height="44" rx="4"/>' +
+    '<path class="a" d="M54 48l7 7 14-14"/>' +
+    '<path class="l" d="M48 60h18"/>',
+  plan: '<path class="l" d="M16 92c20-4 24-28 44-32 16-3 24 6 40 4"/>' +
+    '<circle class="a" cx="16" cy="92" r="5"/>' +
+    '<circle class="l" cx="60" cy="60" r="5"/>' +
+    '<circle class="l" cx="100" cy="64" r="5"/>' +
+    '<path class="a" d="M100 64V34h16l-5 6 5 6h-16z"/>',
+  quizComplete: '<circle class="l" cx="60" cy="52" r="26"/>' +
+    '<path class="a" d="M48 52l8 8 18-18"/>' +
+    '<path class="s" d="M44 70l-8 30 16-10 8 14V74zM76 70l8 30-16-10-8 14V74z"/>'
+};
+var EMPTY_META = {
+  search: { label: "Search", why: "No results yet: nothing has been searched, or no verse matched those words. Try a word like kingdom, or a reference like Romans 8:28.", actionLabel: "Try a word or a reference" },
+  favourites: { label: "Favourites", why: "No starred verses yet: star a verse while reading and it will be saved here and added to Memorize.", actionLabel: "Star a verse while reading" },
+  bookmarks: { label: "Bookmarks", why: "No bookmarks yet: open a passage in Read and tap Bookmark on the verse you want to return to, and it will be saved here.", actionLabel: "Open a passage in Read" },
+  notes: { label: "Notes", why: "No notes yet: write a note under a passage while reading and it will be saved here.", actionLabel: "Write a note while reading" },
+  due: { label: "Due cards", why: "Nothing is due right now: every card has been reviewed, so the next one will appear here when it is due.", actionLabel: "Review weakest anyway" },
+  plan: { label: "Reading plan", why: "No plan started yet: pick a plan and its first day will appear here.", actionLabel: "Pick a plan" },
+  quizComplete: { label: "Quiz complete", why: "Quiz complete: every question on this chapter has been answered. Reread the passage to check yourself.", actionLabel: "Reread the chapter" }
+};
+var EMPTY_ALIAS = { stars: "favourites", favourite: "favourites", favorites: "favourites", favorite: "favourites", dueCards: "due", "due-cards": "due", quiz: "quizComplete", "quiz-complete": "quizComplete" };
+function emptyKey(key) {
+  var k = String(key || "").replace(/^empty-/, "");
+  return EMPTY_ALIAS[k] || k;
+}
+NTApp.emptyArt = function (key) {
+  var k = emptyKey(key);
+  if (!EMPTY_ART[k]) return "";
+  return '<svg class="illo empty-illo" viewBox="0 0 120 120" fill="none" aria-hidden="true" focusable="false" data-empty-state="' + k + '">' + EMPTY_ART[k] + "</svg>";
+};
+NTApp.emptyState = function (key) {
+  var k = emptyKey(key);
+  if (!EMPTY_META[k]) return null;
+  return { key: k, label: EMPTY_META[k].label, why: EMPTY_META[k].why, actionLabel: EMPTY_META[k].actionLabel, art: NTApp.emptyArt(k) };
+};
+NTApp.emptyStateHtml = function (key, opts) {
+  var m = NTApp.emptyState(key);
+  if (!m) return "";
+  opts = opts || {};
+  var why = (typeof opts.why === "string" && opts.why) ? opts.why : m.why;
+  if (NTApp.esc) why = NTApp.esc(why);
+  var action = (typeof opts.actionHtml === "string") ? opts.actionHtml : "";
+  return "<div class='empty-state' data-empty-state='" + m.key + "'><div style='max-width:130px;margin:0 auto'>" + m.art + "</div><p class='muted'>" + why + "</p>" + action + "</div>";
+};
 NTApp.illo = function (name) {
+  if (EMPTY_ART[emptyKey(name)]) return NTApp.emptyArt(name);
   if (name === "hero") return illoWrap(
     '<path class="l" d="M16 168h208"/>' +
     '<path class="s" d="M78 168a42 42 0 0 1 84 0z"/>' +
@@ -200,3 +275,83 @@ NTApp.chapterHeadAlt = function (bookId, ch) {
   if (n !== Math.floor(n) || n < 1 || n > 21) return "";
   return JOHN_HEAD_ALT["JHN" + n] || "";
 };
+/* US-041 hand-SVG slice. BLOCKED remainder: EPIC acceptance asks for real
+   licensed photographs (Pool of Bethesda) and a manuscript facsimile
+   (Mark 16 longer ending) with photographer/archive credit+licence. No
+   photo/generated-art tooling and no licence-verified image assets exist
+   in this repo, so that literal acceptance is NOT met here; it needs
+   externally sourced, licence-checked files. What ships instead, in the
+   same .a/.s/.l stroke style: shared place-scene motifs (specific names
+   mapped to an archetype, every other place covered by tag or generic
+   fallback) and a manuscript-page medallion for textual variants. Every
+   SVG is inline (lazy, no network, no-JS-safe: absent if uncalled),
+   role="img" with a real aria-label (US-070), credit via
+   NTApp.placeArtFigure. Choice: illustrations.js ONLY; NTApp.PLACES and
+   textual-variant views consume placeArt/variantArt when wired. */
+var PLACE_MOTIFS = {
+  pool: '<path class="l" d="M16 100h208"/><path class="l" d="M48 100V36M76 100V36M164 100V36M192 100V36M36 36h168"/><path class="l" d="M88 100v-12h64v12M100 88v-10h40v10"/><path class="l" d="M70 84c8-6 18-6 26 0M146 84c8-6 18-6 26 0M104 68c8-6 24-6 32 0"/><path class="a" d="M120 44l6 10c0 5-3 8-6 8s-6-3-6-8z"/>',
+  temple: '<path class="l" d="M16 104h208"/><path class="l" d="M52 104V56h136v48M40 56h160l-80-30z"/><path class="l" d="M84 104V72h72v32M80 72h80"/><path class="a" d="M120 18l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/>',
+  town: '<path class="l" d="M16 104h208"/><path class="s" d="M28 104c24-34 56-46 92-40 32 5 60 18 92 40z"/><path class="l" d="M66 104V76l18-12 18 12v28M114 104V70l16-10 16 10v34"/><path class="a" d="M84 88h8v8h-8zM130 88h8v8h-8z"/><circle class="a" cx="196" cy="28" r="10"/>',
+  shore: '<path class="l" d="M16 72c14-10 28-10 42 0s28 10 42 0 28-12 42 0 28 12 42 0 24-8 40-4"/><path class="l" d="M70 72l14-22h52l14 22-16 18H86zM110 50V22"/><path class="a" d="M110 22l20 8-20 8z"/><path class="s" d="M40 96c10-6 20-6 30 0M150 98c10-6 20-6 30 0"/>',
+  garden: '<path class="l" d="M16 104h208"/><path class="l" d="M60 104c0-26 6-44 18-56M180 104c0-26-6-44-18-56"/><circle class="s" cx="76" cy="42" r="20"/><circle class="s" cx="164" cy="42" r="20"/><path class="a" d="M56 92c6-8 14-8 20 0M164 92c6-8 14-8 20 0M114 96c5-6 10-6 14 0"/>',
+  hillcross: '<path class="s" d="M16 108c52-38 104-46 208-22v22z"/><path class="l" d="M120 88V30M102 46h36M120 88V52M150 94V58M140 70h20"/><path class="a" d="M60 36l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
+  island: '<path class="l" d="M16 92c14-10 28-10 42 0s28 10 42 0 28-12 42 0 28 12 42 0 24-8 40-4"/><path class="s" d="M72 92c10-22 28-34 48-34s38 12 48 34z"/><path class="l" d="M112 92V72c0-8 4-14 10-14s10 6 10 14v20"/><path class="a" d="M196 30a14 14 0 1 0 9 24 11 11 0 1 1-9-24z"/>',
+  port: '<path class="l" d="M16 96c14-10 28-10 42 0s28 10 42 0 28-12 42 0 28 12 42 0 24-8 40-4"/><path class="l" d="M48 96V34M84 96V34M36 34h60M60 96l10-18h40l10 18"/><path class="a" d="M60 52c6-8 14-8 20 0l8 6-8 6c-6 8-14 8-20 0z"/><path class="l" d="M150 96V44M138 60c8-8 16-8 24 0M162 60c-8-8-16-8-24 0"/>',
+  river: '<path class="l" d="M16 104h208"/><path class="s" d="M24 104c20-24 44-34 72-32 26 2 34 12 58 14 24 2 44-6 62-16v34z"/><path class="l" d="M56 88V52M66 88V58M178 84V50M188 84V56"/><path class="a" d="M61 44l4 7c0 3-2 5-4 5s-4-2-4-5zM183 42l4 7c0 3-2 5-4 5s-4-2-4-5z"/>',
+  columns: '<path class="l" d="M16 104h208"/><path class="l" d="M44 104V48M84 104V48M124 104V48M164 104V48M204 104V48M32 48h176M28 36h184l-92-24z"/><path class="a" d="M120 88h0"/>'
+};
+var PLACE_MOTIF_BY_NAME = {
+  "Pool of Bethesda": "pool", "Bethesda": "pool", "Jerusalem": "temple",
+  "Temple Mount / Temple": "temple", "Bethlehem": "town", "Nazareth": "town",
+  "Capernaum": "shore", "Sea of Galilee (Tiberias)": "shore",
+  "Bethsaida": "shore", "Jordan River": "river", "Sychar / Jacob's Well": "pool",
+  "Gethsemane": "garden", "Garden Tomb area": "garden", "Mount of Olives": "garden",
+  "Golgotha": "hillcross", "Patmos": "island",
+  "Cyprus": "island", "Malta": "island", "Crete": "island", "Sicily": "island",
+  "Caesarea Maritima": "port", "Joppa (Jaffa)": "port", "Rome": "columns",
+  "Athens": "columns", "Ephesus": "columns", "Corinth": "columns",
+  "Wilderness of Judea": "river", "Kidron Valley": "river", "Mount of Beatitudes area": "town"
+};
+var PLACE_MOTIF_BY_TAG = [["Islands", "island"], ["Sea & coast", "port"], ["Revelation church", "columns"], ["Galilee", "town"], ["Samaria", "town"], ["Greece", "columns"], ["Turkey & Asia", "town"], ["Levant coast & Syria", "port"], ["Italy & Rome", "columns"], ["Jerusalem area", "temple"], ["Judea & Jordan", "river"], ["Paul's journeys", "town"]];
+function escAlt(t) { return NTApp.esc ? NTApp.esc(t) : String(t).replace(/["&<>]/g, ""); }
+function placeArtWrap(body, label) {
+  return '<svg class="illo place-art" viewBox="0 0 240 120" fill="none" role="img" aria-label="' + escAlt(label) + '" focusable="false">' + body + "</svg>";
+}
+NTApp.placeArtCredit = function () {
+  return "Hand-drawn SVG illustration by NT Atlas contributors (project licence, see LICENSE); not a photograph.";
+};
+NTApp.placeMotifFor = function (name, tags) {
+  var hit = PLACE_MOTIF_BY_NAME[String(name || "")];
+  if (hit) return hit;
+  var list = tags || [];
+  for (var i = 0; i < PLACE_MOTIF_BY_TAG.length; i++)
+    if (list.indexOf(PLACE_MOTIF_BY_TAG[i][0]) >= 0) return PLACE_MOTIF_BY_TAG[i][1];
+  return "town";
+};
+NTApp.placeArt = function (name, tags) {
+  var key = NTApp.placeMotifFor(name, tags);
+  var body = PLACE_MOTIFS[key] || PLACE_MOTIFS.town;
+  return placeArtWrap(body, "Illustration of " + (name || "place") + ": " + key + " scene motif.");
+};
+NTApp.placeArtFigure = function (name, tags) {
+  return "<figure>" + NTApp.placeArt(name, tags) + "<figcaption>" + escAlt(NTApp.placeArtCredit()) + "</figcaption></figure>";
+};
+NTApp.placeArtCoverage = function (places) {
+  var missing = [];
+  (places || []).forEach(function (p) { if (!NTApp.placeArt(p[0], p[5])) missing.push(p[0]); });
+  return { covered: (places || []).length - missing.length, total: (places || []).length, missing: missing };
+};
+var VARIANT_ART = {
+  "MRK|16|9": { motif: "longending", label: "Mark 16 longer ending (16:9-20)" },
+  "JHN|7|53": { motif: "page", label: "Pericope of the adulterous woman (John 7:53-8:11)" }
+};
+var VARIANT_MOTIFS = {
+  longending: '<rect class="s" x="64" y="14" width="112" height="92" rx="4"/><path class="l" d="M80 32h80M80 44h80M80 56h52M80 76h80M80 88h80M80 100h56"/><path class="a" d="M140 52h36v36h-36zM140 52l18 18h-18z"/><path class="l" d="M140 88l36-36"/>',
+  page: '<rect class="s" x="64" y="14" width="112" height="92" rx="4"/><path class="l" d="M80 32h80M80 44h80M80 56h80M80 68h56M80 88h80M80 100h64"/><path class="a" d="M120 74l4 8c0 3-2 5-4 5s-4-2-4-5z"/>'
+};
+NTApp.variantArt = function (key) {
+  var v = VARIANT_ART[String(key || "")];
+  if (!v) return "";
+  return placeArtWrap(VARIANT_MOTIFS[v.motif], "Manuscript-page medallion illustration for " + v.label + ". " + NTApp.placeArtCredit() + " Not a facsimile photograph.");
+};
+NTApp.variantArtKeys = function () { return Object.keys(VARIANT_ART); };

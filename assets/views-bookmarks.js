@@ -48,9 +48,12 @@ function bmCountText(list) {
   return list.length + (list.length === 1 ? " bookmark" : " bookmarks");
 }
 function bmEmptyHtml() {
-  return "<div class='card'><h3>No bookmarks yet</h3>" +
+  var act = "<p class='row'><button type='button' class='btn' style='min-height:44px;min-width:44px' data-open='JHN|1'>Open a passage in Read</button></p>";
+  var fall = "<div class='card'><h3>No bookmarks yet</h3>" +
     "<p class='muted'>Open a passage in Read and tap Bookmark on the verse you want to return to, and it will be saved here. " +
-    "Bookmarks are separate from starred verses, so saving a place never adds a flashcard to your Memorize deck.</p></div>";
+    "Bookmarks are separate from starred verses, so saving a place never adds a flashcard to your Memorize deck.</p>" + act + "</div>";
+  if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("bookmarks", { why: "Open a passage in Read and tap Bookmark on the verse you want to return to, and it will be saved here. Bookmarks are separate from starred verses, so saving a place never adds a flashcard to your Memorize deck.", actionHtml: act });
+  return fall;
 }
 function bmBodyHtml(list) {
   if (!list.length) return bmEmptyHtml();

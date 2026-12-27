@@ -445,10 +445,10 @@ NTApp.downloadEpub = function (bookId, opts) {
   return true;
 };
 function epEpubClick() {
-  var sens = document.getElementById("journalSensitive");
-  var ok = NTApp.downloadEpub(null, { includeSensitive: !!(sens && sens.checked) });
-  var msg = document.getElementById("dataMsg");
-  if (msg) msg.textContent = ok ? "ePub downloaded." : "Could not download the ePub.";
+  var sens = document.getElementById("journalSensitive"), opts = { includeSensitive: !!(sens && sens.checked) }, msg = document.getElementById("dataMsg");
+  function go() { var ok = NTApp.downloadEpub(null, opts); if (msg) msg.textContent = ok ? "ePub downloaded." : "Could not download the ePub."; }
+  if (NTApp.confirmDownloadSize && NTApp.buildEpub) { var bytes = NTApp.buildEpub(null, opts); if (!bytes) { if (msg) msg.textContent = "Could not download the ePub."; return; } NTApp.confirmDownloadSize(bytes.length, "ePub").then(function (ok) { if (ok) go(); else if (msg) msg.textContent = "ePub download cancelled."; }); return; }
+  go();
 }
 function epWireButton() {
   if (typeof document === "undefined" || !document.getElementById || !document.createElement) return false;

@@ -339,7 +339,7 @@ NTApp.chapterQuizHtml = function (book, ch) {
       + "<button type='button' class='btn quiz-explain-btn' data-explain-check>Check my explain-back</button>"
       + "<div class='quiz-explain-result muted' data-explain-result aria-live='polite' tabindex='-1' hidden></div></fieldset>";
   }
-  return h + "</div>";
+  return h + "<div data-quiz-complete aria-live='polite' hidden></div></div>";
 };
 function quizButtons(root, qi) {
   var out = [];
@@ -365,6 +365,7 @@ function quizAnswer(root, btn) {
   if (why) { why.textContent = (ok ? "That\u2019s right. " : "Not quite \u2014 the right answer is marked (correct). ") + item.why; why.hidden = false; }
   var retry = root.querySelector("[data-quiz-retry='" + qi + "']");
   if (retry) retry.hidden = ok;
+  quizMaybeComplete(root);
   focusQuizDest(ok, why, retry);
 }
 function quizReset(root, qi) {
@@ -373,6 +374,44 @@ function quizReset(root, qi) {
   if (why) { why.hidden = true; why.textContent = ""; }
   var retry = root.querySelector("[data-quiz-retry='" + qi + "']");
   if (retry) retry.hidden = true;
+  var done = root.querySelector("[data-quiz-complete]");
+  if (done) { done.hidden = true; done.innerHTML = ""; }
+}
+function quizCompleteHtml() {
+  var w = "Quiz complete: every question on this chapter has been answered. Reread the passage to check yourself.";
+  var act = "<p class='row'><button type='button' class='btn quiz-retry' data-quiz-complete-retry>Try again</button> <button type='button' class='btn' data-quiz-complete-close>Close</button></p>";
+  if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("quizComplete", { why: w, actionHtml: act });
+  return "<p class='muted'>" + w + "</p>" + act;
+}
+function quizAllAnswered(root) {
+  var seen = {}, done = {};
+  root.querySelectorAll("[data-quiz-choice]").forEach(function (b) {
+    var q = b.getAttribute ? b.getAttribute("data-quiz-q") : String(b.dataset.quizQ);
+    seen[q] = true; if (b.disabled) done[q] = true;
+  });
+  var keys = Object.keys(seen);
+  return keys.length > 0 && keys.every(function (q) { return done[q]; });
+}
+function quizMaybeComplete(root) {
+  var box = root.querySelector("[data-quiz-complete]");
+  if (!box) return;
+  if (!quizAllAnswered(root)) { box.hidden = true; box.innerHTML = ""; return; }
+  box.innerHTML = quizCompleteHtml(); box.hidden = false;
+  box.querySelectorAll("[data-quiz-complete-retry]").forEach(function (b) {
+    b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); quizResetAll(root); });
+  });
+  box.querySelectorAll("[data-quiz-complete-close]").forEach(function (b) {
+    b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); quizCloseComplete(root); });
+  });
+}
+function quizResetAll(root) {
+  var seen = {};
+  root.querySelectorAll("[data-quiz-choice]").forEach(function (b) { seen[b.getAttribute ? b.getAttribute("data-quiz-q") : String(b.dataset.quizQ)] = true; });
+  Object.keys(seen).forEach(function (q) { quizReset(root, q); });
+}
+function quizCloseComplete(root) {
+  var card = (root.querySelector && root.querySelector(".chapter-quiz")) || (root.id === "chapterQuiz" ? root : null);
+  if (card) card.hidden = true;
 }
 function quizExplainResultHtml(text, ideas, r) {
   if (!String(text).trim()) return "Write a sentence or two first \u2014 in your own words, no rush.";
@@ -406,3 +445,4 @@ NTApp.wireChapterQuiz = function (root) {
   });
 };
 NTApp._quizValidItem = quizValidItem;
+NTApp._quizCompleteHtml = quizCompleteHtml;

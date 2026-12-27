@@ -8,8 +8,7 @@ function filterChipsHtml() {
       (NTApp.state.searchFilter === f) + "'>" + NTApp.esc(f) + "</button>";
   }).join("") + "</div>";
 }
-var DERIV_SUFFIXES = ["ingly", "edly", "ious", "ness", "ment", "ance", "ence", "ism", "ist", "dom", "est", "er", "ly"];
-var INFL_SUFFIXES = [["ing", 3], ["ed", 3], ["ize", 3], ["er", 4], ["es", 4], ["s", 3], ["e", 3]];
+var DERIV_SUFFIXES = ["ingly", "edly", "ious", "ness", "ment", "ance", "ence", "ism", "ist", "dom", "est", "er", "ly"]; var INFL_SUFFIXES = [["ing", 3], ["ed", 3], ["ize", 3], ["er", 4], ["es", 4], ["s", 3], ["e", 3]];
 var SEARCH_SYNONYMS = {
   faith: ["believ", "trust"], believ: ["faith", "trust"], trust: ["faith", "believ"],
   king: ["reign"], reign: ["king"], grac: ["favor"], favor: ["grac"],
@@ -405,7 +404,7 @@ NTApp.renderSearch = function () {
     NTApp.esc(NTApp.state.searchQ) + "' aria-label='Search text' aria-describedby='searchQuoteHint'> " +
     "<button type='button' class='btn primary' id='sbtn'>Search</button></p>" +
     "<p class='muted' id='searchQuoteHint'>Tip: put words in &quot;double quotes&quot; for an exact phrase — &quot;born again&quot; finds only those words together, in order. Add words outside the quotes, like &quot;born again&quot; Jesus, to require them too.</p>" +
-    filterChipsHtml() + "<div id='topicPanel'></div><div id='sout' aria-live='polite'><p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here.</p></div>";
+    filterChipsHtml() + "<div id='topicPanel'></div><div id='sout' aria-live='polite'>" + searchInitialHtml() + "</div>";
   var out = el.querySelector("#sout");
   function run() { searchRun(el, out); }
   el.querySelector("#sbtn").addEventListener("click", run);
@@ -422,7 +421,7 @@ NTApp.renderSearch = function () {
       }
     });
   });
-  if (NTApp.wireTopicPaths) NTApp.wireTopicPaths(el);
+  if (NTApp.wireTopicPaths) NTApp.wireTopicPaths(el); if (NTApp.wireOpenChips) NTApp.wireOpenChips(out);
   if (NTApp.state.searchQ) run();
 };
 function searchAmbiguousHtml(r) {
@@ -461,11 +460,14 @@ function searchHeadHtml(count, capNote, parsed, q) {
   }
   return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phraseText) + "' + '" + NTApp.esc(parsed.rest) + "' — exact contiguous phrase plus every other word</p>";
 }
+function searchInitialHtml() { var w = "No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here."; var a = "<p class='row'><button type='button' class='btn tonal' style='min-height:44px' data-open='JHN|1'>Open John 1</button></p>"; return typeof NTApp.emptyStateHtml === "function" ? NTApp.emptyStateHtml("search", { why: w, actionHtml: a }) : "<p class='muted'>" + w + "</p>" + a; }
 function searchNoResultsHtml(parsed, q) {
   var what = parsed.phrases.length ? "'" + parsed.phrases.join("' '") + "'" + (parsed.rest ? " + '" + parsed.rest + "'" : "") : "'" + q + "'";
   var tip = parsed.phrases.length ? "Try removing the quotes to search the words separately" + (parsed.rest ? ", drop some words," : "") + " or try shorter or different words." : "Try shorter or different words (one word instead of several), or a reference like John 3.";
   var st = " class='btn tonal' style='min-height:44px' data-r='";
-  return "<p class='muted'>No results for " + NTApp.esc(what) + ". " + tip + "</p><p class='muted'>Or start with a well-loved passage:</p><p class='row'><button type='button'" + st + "JHN|1|'>John 1</button> <button type='button'" + st + "ROM|8|'>Romans 8</button> <button type='button'" + st + "MAT|5|'>Matthew 5</button></p>";
+  var fall = "<p class='muted'>No results for " + NTApp.esc(what) + ". " + tip + "</p>", act = "<p class='muted'>Or start with a well-loved passage:</p><p class='row'><button type='button'" + st + "JHN|1|'>John 1</button> <button type='button'" + st + "ROM|8|'>Romans 8</button> <button type='button'" + st + "MAT|5|'>Matthew 5</button></p>";
+  if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("search", { why: "No results for " + what + ". " + tip, actionHtml: act });
+  return fall + act;
 }
 function showTextResults(out, q, phrase) {
   var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q);

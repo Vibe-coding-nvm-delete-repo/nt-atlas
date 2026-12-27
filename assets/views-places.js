@@ -27,9 +27,13 @@ function placePasses(p, q, tags) {
   if (q && (p[0] + " " + p[1] + " " + p[2] + " " + p[3] + " " + (p[5] || []).join(" ")).toLowerCase().indexOf(q) < 0) return false;
   return true;
 }
+function placeArtHtml(p) {
+  if (typeof NTApp.placeArtFigure !== "function") return "";
+  return NTApp.placeArtFigure(p[0], p[5]) || "";
+}
 function placeRowHtml(p) {
   var tags = (p[5] || []).map(function (t) { return "<span class='badge'>" + NTApp.esc(t) + "</span>"; }).join(" ");
-  return "<tr><td><b>" + NTApp.esc(p[0]) + "</b></td><td>" + NTApp.esc(p[1]) + "</td><td>" + NTApp.esc(p[2]) +
+  return "<tr><td><b>" + NTApp.esc(p[0]) + "</b>" + placeArtHtml(p) + "</td><td>" + NTApp.esc(p[1]) + "</td><td>" + NTApp.esc(p[2]) +
     "</td><td>" + NTApp.esc(p[3]) + "</td><td><b>" + p[4] + "/10</b></td><td>" + tags + "</td></tr>";
 }
 function placeRowsHtml() {

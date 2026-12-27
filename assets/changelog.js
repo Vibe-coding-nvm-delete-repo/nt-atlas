@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-32", version: "Faster first load & empty states", date: "Wave 32",
+    bullets: [
+      "Fifteen optional modules (exports, QR, picture-in-picture, notices and more) now load quietly after first paint instead of blocking the cold start — about 248 KB less upfront; everything still works offline once loaded. Large downloads on slow connections now ask first with the size in KB.",
+      "Empty states gain small illustrations with a plain reason and a working next action — wired first for search, bookmarks and finished quizzes — and place cards gain hand-drawn SVG scene marks where licensed photos are not available.",
+      "The checker now also verifies every Old Testament quote target exists, and progress can be exported as a study bundle or cohort roster (counts only, no note text)."
+    ]
+  },
+  {
     id: "wave-31", version: "Care requests, guardian PIN & flagged verses", date: "Wave 31",
     bullets: [
       "Care requests can be marked shared (visible in the care panel on this device) or private, and revoked any time; notes and prayers marked device-only are never included in backups, even when private notes are.",
