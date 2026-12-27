@@ -121,6 +121,9 @@ function welcomeBackHtml() {
     memoBtn + " <button type='button' class='btn' id='welcomeDismissBtn'>Dismiss</button></div></div>";
 }
 NTApp.welcomeBackHtml = welcomeBackHtml;
+/* US-091: on-open due banner; "Later" sets NTApp._dueBannerDismissed for this session only (in-memory, never persisted — a reload shows it again while cards remain due). */
+function dueBannerHtml() { var due = wbDueCount(); if (NTApp._dueBannerDismissed || due <= 0 || simpleHomeOn()) return ""; return "<div class='card due-banner' id='dueBannerCard'><p><b>" + NTApp.icon("refresh") + " " + (due === 1 ? "1 card due" : due + " cards due") + "</b></p><div class='row'><button type='button' class='btn primary' id='dueReviewBtn' style='min-height:44px'>Review now</button> <button type='button' class='btn' id='dueLaterBtn' style='min-height:44px'>Later</button></div></div>"; }
+NTApp.dueBannerHtml = dueBannerHtml;
 function wireWelcomeBackButtons(el) {
   var cont = el.querySelector("#welcomeContinueBtn");
   if (cont) cont.addEventListener("click", function () {
@@ -298,6 +301,8 @@ function listCard() {
 }
 function wireOverviewButtons(el) {
   wireWelcomeBackButtons(el);
+  var dueReview = el.querySelector("#dueReviewBtn"); if (dueReview) dueReview.addEventListener("click", function () { NTApp.switchView("memorize"); });
+  var dueLater = el.querySelector("#dueLaterBtn"); if (dueLater) dueLater.addEventListener("click", function () { NTApp._dueBannerDismissed = true; var c = el.querySelector("#dueBannerCard"); if (c && c.parentNode && c.parentNode.removeChild) c.parentNode.removeChild(c); });
   wireSimpleHomeButtons(el);
   wireResumeAndDailyButtons(el);
   el.querySelectorAll(".ov-start").forEach(function (b) { b.addEventListener("click", function () { NTApp.openBook("MAT", 1); }); });
@@ -353,10 +358,10 @@ function wireOverviewButtons(el) {
 }
 NTApp.renderOverview = function () {
   var el = document.getElementById("view-overview");
-  var wbHtml = "";
-  try { wbHtml = welcomeBackHtml(); } catch (e) { wbHtml = ""; }
+  var wbHtml = "", dueHtml = "";
+  try { dueHtml = dueBannerHtml(); wbHtml = welcomeBackHtml(); } catch (e) { dueHtml = ""; wbHtml = ""; }
   wbTouchLastVisit();
-  el.innerHTML = wbHtml + simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
+  el.innerHTML = dueHtml + wbHtml + simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
   el.querySelectorAll("[data-open]").forEach(function (b) {
     if (b.dataset.open.indexOf("|") >= 0) return; /* chapter chips are wired by wireOpenChips below */
     b.dataset.chipWired = "1"; b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });

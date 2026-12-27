@@ -39,6 +39,15 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-23", version: "Install shortcuts, due banner & licences", date: "Wave 23",
+    bullets: [
+      "Long-press the installed app icon for Read, Memorize and Search shortcuts, and the app now remembers the browser install prompt so it can be offered at a natural moment.",
+      "When cards are due, the home screen opens with a clear due banner and a Review now button (Later dismisses it for the session only).",
+      "Canonical and Open Graph URLs plus WebSite structured data (JSON-LD) help search engines and link previews find the real app; LICENSE and NOTICE files now record exactly what may be reused and what may not.",
+      "New docs cover support and troubleshooting, a measurement-ethics charter, and a code of conduct."
+    ]
+  },
+  {
     id: "wave-22", version: "Notices in Spanish, contrast fixes & honest audit", date: "Wave 22",
     bullets: [
       "The Privacy & notices sheet now translates with the language toggle (headings, controls and body; the storage-key list stays English), re-rendering in place if the language changes while open.",

@@ -261,11 +261,17 @@ function parseHash() {
   NTApp.state.ch = p.ch;
   return p;
 }
+function viewFromHash() {
+  var m = (window.location.hash || "").match(/^#([a-z]+)$/i);
+  if (!m) return null;
+  var v = m[1].toLowerCase();
+  return VIEW_RENDERERS[v] ? v : null;
+}
 function wireHash() {
   window.addEventListener("hashchange", function () {
     var p = parseHash();
     if (p) NTApp.openBook(p.book, p.ch, p.v);
-    else updateDocMeta(NTApp.state.view);
+    else { var vw = viewFromHash(); if (vw) NTApp.switchView(vw); else updateDocMeta(NTApp.state.view); }
   });
 }
 function updateBarButton(label, onClick) {
@@ -331,6 +337,38 @@ function wireServiceWorker() {
     reg.addEventListener("updatefound", function () { watchInstalling(reg); });
   }).catch(function () { /* offline cache is progressive; the site works without it */ });
 }
+/* US-165 (deferred capture slice): store beforeinstallprompt, never auto-show.
+   Callers use NTApp.promptInstall(); when it returns false they can toast
+   "Use your browser menu to install". A later slice may surface this after
+   first chapter completion with a 30-day dismissal suppression. */
+NTApp.deferredInstallPrompt = null;
+function captureInstallPrompt(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  NTApp.deferredInstallPrompt = e || null;
+}
+NTApp.captureInstallPrompt = captureInstallPrompt;
+function wireInstallPrompt() {
+  if (!window.addEventListener) return;
+  window.addEventListener("beforeinstallprompt", captureInstallPrompt);
+  window.addEventListener("appinstalled", function () { NTApp.deferredInstallPrompt = null; });
+}
+NTApp.wireInstallPrompt = wireInstallPrompt;
+wireInstallPrompt();
+NTApp.promptInstall = function () {
+  var deferred = NTApp.deferredInstallPrompt;
+  if (!deferred || typeof deferred.prompt !== "function" || NTApp._installPrompting) return false;
+  NTApp._installPrompting = true;
+  function clear() { NTApp._installPrompting = false; if (NTApp.deferredInstallPrompt === deferred) NTApp.deferredInstallPrompt = null; }
+  var pr = null;
+  try { pr = deferred.prompt(); } catch (err) { clear(); return false; }
+  if (pr && typeof pr.catch === "function") pr.catch(function () { /* outcome arrives via userChoice */ });
+  var choice = deferred.userChoice;
+  if (choice && typeof choice.then === "function") {
+    return choice.then(function (c) { clear(); return !!(c && c.outcome === "accepted"); }, function () { clear(); return false; });
+  }
+  clear();
+  return false;
+};
 function focusHashVerse(p) {
   if (p && p.v && NTApp.highlightVerse) NTApp.highlightVerse(p.v);
 }
@@ -408,7 +446,11 @@ function init() {
   wireBootExtras();
   wireHash();
   wireSrNavigation();
-  NTApp.switchView(fromHash ? "read" : "overview", { focusPanel: false });
+  var startView = fromHash ? "read" : (viewFromHash() || "overview");
+  var qParam = null;
+  try { qParam = new URLSearchParams(window.location.search).get("q"); } catch (e) { qParam = null; }
+  if (qParam) { NTApp.state.searchQ = qParam; startView = "search"; }
+  NTApp.switchView(startView, { focusPanel: false });
   focusHashVerse(fromHash);
   NTApp.updateBadges();
   wireServiceWorker();

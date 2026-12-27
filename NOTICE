@@ -1,0 +1,55 @@
+NT Atlas — NOTICE inventory
+
+This file inventories every bundled text, font and image class in NT
+Atlas with its licence position, so that reuse rights are unambiguous
+and no restricted asset ships unrecorded (US-249). Wording below
+matches the source records in assets/bibliography.js (NTApp.BIBLIOGRAPHY
+and NTApp.DATA_PACK) and the reader notices in assets/notices.js.
+Stable citation ids are given in brackets.
+
+1. Reader text — Berean Standard Bible (BSB) [BSB-2020]
+   Bundled New Testament text (assets/nt-data.js), generated from the
+   BSB USFX via eBible.org/open-bibles; NA28-based Greek text, 7,941
+   verses. Free to copy and share as bundled; for wider reuse, check
+   the publisher's terms.
+
+2. Compare pilot verses — King James Version (KJV) [KJV-1611]
+   Public-domain KJV wording for a handful of key verses in the
+   Compare pilot (assets/translations-compare.js) only. The full KJV
+   text is not bundled and is not the reader text.
+
+3. Greek word keys — Strong's numbering [STR-1890]
+   Greek terms are keyed by Strong's G-numbers, with
+   transliteration/gloss alignment (assets/greek-occurrences.js, cf.
+   meta.js GREEK), used as reference keys (data keys) only. Only the
+   numbering/alignment is Strong's-derived; definitions and notes in
+   this app are its own wording.
+
+4. Original notes, study data and code — NT Atlas [NTA-2026]
+   This app's own verse notes, chapter summaries and study data,
+   keyed by passage (e.g. JHN|3|16), and the app code: original short
+   wording by the NT Atlas maintainers, all rights reserved (see
+   LICENSE). The notes are informed by the commentaries named per
+   book — credited, not copied [COM-TRAD] — and cite with the
+   data-pack version (NTApp.DATA_PACK.version); wording may be
+   revised between versions, so record the version with any quotation.
+
+5. Publisher links — outbound references only
+   Links to publisher sites (only when turned on in the app) are
+   outbound navigation to the publisher's own site, under its own
+   terms. No ESV, NRSVue or other publisher text is fetched into this
+   app or ships in this repository.
+
+6. Lectionary pattern credit [LEC-RCL]
+   The Sunday pilot (assets/lectionary.js) follows the Revised Common
+   Lectionary pattern for its NT gospel/epistle readings only. This
+   is a pattern credit, not reproduced RCL text; OT/psalm/collect
+   readings are not included in this NT-only reader.
+
+7. Fonts and icons — system fonts, self-drawn icons
+   No third-party font or icon files are bundled. Text renders in
+   system font stacks named in assets/style.css (e.g. -apple-system,
+   "Segoe UI", Georgia, Verdana); there is no @font-face webfont.
+   Icons are the app's own inline SVG set (assets/icons.js, 24x24
+   stroke style) plus the app's own icon image files; no third-party
+   icon files ship in this repository.
