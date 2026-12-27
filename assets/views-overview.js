@@ -39,7 +39,8 @@ function heroHtml() {
   return h;
 }
 function planTodayHtml() {
-  var start = NTApp.S.planStart && NTApp.S.planStart["90"];
+  if (typeof NTApp.activePlanToday === "function") { var active = NTApp.activePlanToday(); if (active) return active; }
+  var start = NTApp.S.planStart && NTApp.S.planStart["90"]; 
   if (!start || typeof planDays !== "function") {
     return "<p class='muted'>No plan started yet.</p><button type='button' class='btn tonal' id='todayPlanBtn'>Start a reading plan</button>";
   }
@@ -63,7 +64,7 @@ function todayCard() {
   var pct = Math.round(totalRead() / totalChapters() * 100);
   var wkGoal = (NTApp.S.ui || {}).weeklyGoal || 5;
   var wk = NTApp.weeklyActiveCount();
-  var wkTxt = wk + " distinct active days this week (goal " + wkGoal + ")" + (wk >= wkGoal ? " - goal met" : "") + ". " + NTApp.freezesRemaining() + " streak freeze(s) remaining.";
+  var wkTxt = wk + " distinct active days in the last 7 days (goal " + wkGoal + ")" + (wk >= wkGoal ? " - goal met" : "") + ". " + NTApp.freezesRemaining() + " streak freeze(s) remaining.";
   var due = NTApp.dueInfo();
   var dueTxt = due.due > 0 ? due.due + " card(s) due now" :
     (due.nextInMins ? "Next card in about " + due.nextInMins + " min" : "No cards yet");
@@ -184,7 +185,7 @@ function mergeRecentLists(a, b) {
 }
 function mergeTodayReviews(a, b) {
   var ta = isPlainObj(a) ? a : { date: "", count: 0 }, tb = isPlainObj(b) ? b : { date: "", count: 0 };
-  if (ta.date === tb.date) return { date: ta.date, count: Math.max(ta.count || 0, tb.count || 0) };
+  if (ta.date === tb.date) return { date: ta.date, count: Math.min((ta.count || 0) + (tb.count || 0), 100000) };
   return ta.date > tb.date ? ta : tb;
 }
 function mergeTodayNew(a, b) {
@@ -195,6 +196,29 @@ function mergeTodayNew(a, b) {
   return { date: a.date, refs: refs.slice(0, 500) };
 }
 function mergeMaxNum(a, b) { return Math.max(a || 0, b || 0); }
+function mergePlanIdx(a, b) { var seen = {}, out = []; (a || []).concat(b || []).forEach(function (i) { if (!seen[i]) { seen[i] = 1; out.push(i); } }); out.sort(function (x, y) { return x - y; }); return out.slice(0, 500); }
+function mergeCustomPlans(cur, inc) {
+  var byId = {};
+  (cur || []).forEach(function (p) { if (p && p.id) byId[p.id] = p; });
+  (inc || []).forEach(function (p) {
+    if (!p || !p.id) return;
+    var a = byId[p.id];
+    if (!a) { byId[p.id] = p; return; }
+    a = Object.assign({}, a); byId[p.id] = a;
+    a.doneDays = mergePlanIdx(a.doneDays, p.doneDays); a.skippedDays = mergePlanIdx(a.skippedDays, p.skippedDays);
+    a.paused = a.paused || p.paused || null; if (!a.days && p.days) { a.days = p.days; a.dates = p.dates; }
+  });
+  return Object.keys(byId).map(function (k) { return byId[k]; }).slice(0, 20);
+}
+function mergePlanKeyed(cur, inc, mode) {
+  var out = {};
+  Object.keys(cur || {}).forEach(function (k) { out[k] = cur[k]; });
+  Object.keys(inc || {}).forEach(function (k) {
+    if (out[k] === undefined) { out[k] = inc[k]; return; }
+    if (mode === "union") out[k] = mergePlanIdx(out[k], inc[k]); else if (mode === "min") out[k] = out[k] < inc[k] ? out[k] : inc[k];
+  });
+  return out;
+}
 NTApp.resetBook = function (bookId) {
   if (!NTApp.BOOK_INDEX[bookId]) return;
   var prefix = bookId + "|";
@@ -214,14 +238,18 @@ NTApp.applyComeback = function (refs) {
   var tk = NTApp.todayKey();
   if (ui.comebackPushedDay === tk) return;
   var due = refs.filter(function (r) { return (NTApp.cardFor(r).due || 0) <= Date.now(); });
+  if (typeof mzIsSuspended === "function") due = due.filter(function (r) { return !mzIsSuspended(r); });
   due.sort(easiestFirst);
   due.slice(ui.comebackCap || 15).forEach(function (r) { NTApp.cardFor(r).due += 86400000; });
   NTApp.S.ui.comebackPushedDay = tk; NTApp.persist();
 };
 var resumeTimer = null, resumeWired = false;
 function saveResumeNow() {
+  if ((NTApp.state || {}).view !== "read") return;
+  var verses = document.querySelectorAll("#chapterText .v");
+  if (!verses.length) return;
   var best = null;
-  document.querySelectorAll("#chapterText .v").forEach(function (el) { if (el.getBoundingClientRect().top <= 160) best = el; });
+  verses.forEach(function (el) { if (el.getBoundingClientRect().top <= 160) best = el; });
   NTApp.S.ui = NTApp.S.ui || {};
   NTApp.S.ui.resume = { book: NTApp.state.book, ch: NTApp.state.ch, v: best ? +best.dataset.v : null, y: window.scrollY || 0 };
   NTApp.persist();

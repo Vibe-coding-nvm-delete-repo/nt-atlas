@@ -77,7 +77,7 @@ function loadAppData() {
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js", "assets\\verse-notes-gospels.js", "assets\\views-notes.js"]) {
+    "assets\\views-missing.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -130,7 +130,7 @@ function checkIndex() {
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
-    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
     "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
@@ -221,20 +221,24 @@ function checkDoctrines(app) {
   if (n >= 15 && !bad) pass(`doctrines: ${n} entries, all fields present`);
   else fail(`doctrines bad: count=${n} bad=${bad}`);
 }
+function sectionKeySet(app, ids) {
+  const set = new Set();
+  for (const id of ids) for (let ch = 1; ch <= app.chapterCount(id); ch++) for (const s of app.sections(id, ch)) set.add(id + "|" + ch + "|" + s.start);
+  return set;
+}
+function verseNoteBad(k, notes, wanted, validExtra) {
+  return (!wanted.has(k) && !validExtra.has(k)) || !notes[k] || notes[k].length < 20;
+}
 function checkVerseNotes(app) {
   const notes = app.VERSE_NOTES || {};
   const keys = Object.keys(notes);
-  const wanted = new Set();
-  let gospelTotal = 0;
-  for (const id of ["MAT", "MRK", "LUK", "JHN"]) {
-    for (let ch = 1; ch <= app.chapterCount(id); ch++) {
-      for (const s of app.sections(id, ch)) { gospelTotal++; wanted.add(id + "|" + ch + "|" + s.start); }
-    }
-  }
+  const wanted = sectionKeySet(app, ["MAT", "MRK", "LUK", "JHN"]);
+  const gospelTotal = wanted.size;
+  const validExtra = sectionKeySet(app, ["ACT", "ROM", "GAL", "1CO", "HEB", "JAS", "1PE", "2PE", "1JN", "2JN", "3JN", "JUD", "REV"]);
   let bad = 0;
-  for (const k of keys) if (!wanted.has(k) || !notes[k] || notes[k].length < 20) { fail(`verse note key/text bad: ${k}`); bad++; }
+  for (const k of keys) if (verseNoteBad(k, notes, wanted, validExtra)) { fail(`verse note key/text bad: ${k}`); bad++; }
   const missing = [...wanted].filter((k) => !notes[k]);
-  if (!bad && missing.length === 0) pass(`verse notes: ${keys.length} entries cover all ${gospelTotal} Gospel sections, every key matches a real passage`);
+  if (!bad && missing.length === 0) pass(`verse notes: ${keys.length} entries cover all ${gospelTotal} Gospel sections (extra-book notes key-checked), every key matches a real passage`);
   else fail(`verse notes bad: keys=${keys.length} bad=${bad} missingGospel=${missing.length} ${missing.slice(0, 6).join(",")}`);
 }
 function checkHeadings(app) {

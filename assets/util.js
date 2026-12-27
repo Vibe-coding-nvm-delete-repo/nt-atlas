@@ -71,20 +71,31 @@ function refLev(a, b) {
   }
   return prev[b.length];
 }
-function refFuzzyOk(len, d) {
-  if (d > 2) return false;
-  if (len >= 5) return true;
-  return len === 4 && d <= 1;
+function refIsSwap(a, b) {
+  if (a.length !== b.length) return false;
+  for (var i = 0; i < a.length - 1; i++) {
+    if (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(0, i) + a[i + 1] + a[i] + a.slice(i + 2) === b) return true;
+  }
+  return false;
+}
+function refFuzzyOk(key, cand, d) {
+  if (d > 2 || key.length < 4) return false;
+  if (d <= 1) return true;
+  if (key.length >= 8) return true;
+  return refIsSwap(key, cand);
 }
 function refFuzzyBookId(key) {
   if (key.length < 4) return null;
   var best = null, bestD = 3, i, j;
   var books = NTApp.BOOKS || [];
   for (i = 0; i < books.length; i++) {
-    var cands = [refBookKey(books[i].name), books[i].id.toLowerCase(), refBookKey(NTApp.ES_NAMES[i] || ""), refBookKey(NTApp.AR_NAMES[i] || "")];
+    var cands = [refBookKey(books[i].name), books[i].id.toLowerCase()];
+    var es = refBookKey(NTApp.ES_NAMES[i] || ""), ar = refBookKey(NTApp.AR_NAMES[i] || "");
+    if (es.length >= 6) cands.push(es);
+    if (ar.length >= 6) cands.push(ar);
     for (j = 0; j < cands.length; j++) {
       var d = refLev(key, cands[j]);
-      if (d < bestD && refFuzzyOk(key.length, d)) { bestD = d; best = books[i].id; }
+      if (d < bestD && refFuzzyOk(key, cands[j], d)) { bestD = d; best = books[i].id; }
     }
   }
   return best;
@@ -132,6 +143,17 @@ function resolveBookId(raw) {
 function refIsOtBook(raw) {
   return REF_OT[refBookKey(raw)] === 1;
 }
+var REF_AMBIG = {
+  cor: ["1CO", "2CO"], thes: ["1TH", "2TH"], thess: ["1TH", "2TH"],
+  tim: ["1TI", "2TI"], pet: ["1PE", "2PE"], phil: ["PHP", "PHM"]
+};
+function refAmbiguous(raw) {
+  var key = refBookKey(raw);
+  if (REF_AMBIG[key]) return REF_AMBIG[key];
+  if (REF_FAMILY[key] && !refIndex()[key]) return REF_FAMILY[key];
+  return null;
+}
+NTApp.refAmbiguous = refAmbiguous;
 function refHasWord(map, tok) {
   return Object.prototype.hasOwnProperty.call(map, tok);
 }
@@ -204,6 +226,8 @@ NTApp.resolveRef = function (s) {
   var p = parseDigitRef(t) || parseSpokenRef(t);
   if (!p) return null;
   if (refIsOtBook(p.bookRaw)) return { ot: true, book: null, ch: p.ch, v: p.v === undefined ? null : p.v };
+  var amb = refAmbiguous(p.bookRaw);
+  if (amb) return { ambiguous: amb, book: null, ch: p.ch, v: p.v === undefined ? null : p.v };
   var id = resolveBookId(p.bookRaw);
   if (!id) return null;
   var out = { book: id, ch: p.ch };
@@ -240,6 +264,7 @@ NTApp.vcount = function (bookId) {
 /* Shared reference chip: first book/ch(/verse) in text becomes a button opening that passage (verse-anchored when present). */
 NTApp.refChip = function (text) {
   var whole = NTApp.resolveRef(text);
+  if (whole && whole.ambiguous) return NTApp.esc(text);
   if (whole && !whole.ot) {
     var target0 = whole.book + "|" + whole.ch + (whole.v ? "|" + whole.v : "");
     return "<button type='button' class='chip' data-open='" + target0 + "'>" + NTApp.esc(text) + "</button>";

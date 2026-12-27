@@ -64,6 +64,7 @@ function charNameGroups() {
   if (NTApp._charGroups) return NTApp._charGroups;
   var groups = {};
   NTApp.CHARACTERS.forEach(function (c) {
+    if (String(c.n).indexOf("(s)") >= 0) return;
     var k = charFirstKey(c.n);
     groups[k] = groups[k] || [];
     groups[k].push(c);
@@ -192,16 +193,21 @@ function charScrollTo(el, name) {
     if (b.dataset.charname === name && b.scrollIntoView) b.scrollIntoView({ block: "center" });
   });
 }
-function charOpenChar(el, name) {
+function charFocusName(el, name) {
+  el.querySelectorAll("[data-charname]").forEach(function (b) {
+    if (b.dataset.charname === name && b.focus) b.focus();
+  });
+}
+function charOpenChar(el, name, always) {
   if (!charIsShown(name)) charClearFilters(el, el.querySelector("#charQ"));
-  NTApp.state.charOpen = NTApp.state.charOpen === name ? null : name;
+  NTApp.state.charOpen = always ? name : (NTApp.state.charOpen === name ? null : name);
   refreshCharBody(el);
-  if (NTApp.state.charOpen) charScrollTo(el, name);
+  if (NTApp.state.charOpen) { charScrollTo(el, name); charFocusName(el, name); }
 }
 function charBodyClick(el, e) {
   var t = e.target.closest("[data-charopen],[data-charname]");
   if (!t) return;
-  charOpenChar(el, t.dataset.charopen || t.dataset.charname);
+  charOpenChar(el, t.dataset.charopen || t.dataset.charname, !!t.dataset.charopen);
 }
 function wireCharacters(el) {
   var input = el.querySelector("#charQ");

@@ -2,10 +2,8 @@
 /* Read view: book/chapter pickers, chapter text (keyboard-operable verses), read-aloud, mark-read, outline, about + scholars, starred verses. */
 window.NTApp = window.NTApp || {};
 var speakSeq = 0;
-function stopSpeech() {
-  speakSeq++;
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
-}
+var LS = { playing: false, paused: false, list: [], idx: 0, timer: null, endAtChapter: false };
+function stopSpeech() { haltListen(true); syncTransportUI(); }
 function chapterControls(book, chs) {
   var h = "<p><label class='muted' for='bookSel'>Book</label> <select id='bookSel'>";
   NTApp.BOOKS.forEach(function (b) {
@@ -29,7 +27,7 @@ function navRow() {
     "<button type='button' class='btn' id='nextCh'>Next" + NTApp.icon("arrowR") + "</button>" +
     "<button type='button' class='btn tonal' id='speakBtn' aria-pressed='false'>" + NTApp.icon("volume") + "Listen</button>" +
     "<button type='button' class='btn' id='copyChBtn'>" + NTApp.icon("copy") + "Copy chapter</button>" +
-    "<button type='button' class='btn" + (read ? " primary" : "") + "' id='markReadBtn' aria-pressed='" + read + "'>" +
+    "<button type='button' class='btn" + (read ? " primary" : "") + "' id='markReadBtn' aria-pressed='" + read + "' aria-label='" + (read ? "Remove read mark" : "Mark chapter as read") + "'>" +
     NTApp.icon("check") + (read ? "Marked read" : "Mark read") + "</button>" +
     "<button type='button' class='btn' id='linkBtn'>" + NTApp.icon("link") + "Copy link</button>" +
     "<button type='button' class='btn' id='printBtn'>" + NTApp.icon("print") + "Print</button>" +
@@ -40,15 +38,16 @@ function navRow() {
     "<option value='serif'>Serif</option><option value='sans'>Sans</option><option value='easy'>Easy read</option></select>" +
     "<label class='muted' for='sizeSelR1'>Size</label><select id='sizeSelR1' class='sizeSelR' aria-label='Text size'>" +
     "<option value='s'>Small</option><option value='m'>Medium</option><option value='l'>Large</option></select></span></div>" +
+    "<p class='row no-print'><button type='button' class='btn' id='prevVerseBtn' disabled>Prev verse</button><button type='button' class='btn' id='nextVerseBtn' disabled>Next verse</button><button type='button' class='btn' id='stopSpeakBtn' disabled>Stop</button><label class='muted' for='sleepSelR'>Sleep timer</label><select id='sleepSelR' aria-label='Sleep timer'>" + sleepOptionsHtml() + "</select><label class='muted'><input type='checkbox' id='autoNextChk'" + ((NTApp.S.ui || {}).autoNext ? " checked" : "") + "> Next chapter automatically</label></p>" +
     "<p class='muted'>About " + NTApp.readingMinutes(NTApp.state.book, NTApp.state.ch) +
-    " min to read. Tap a verse to star it (adds it to flashcards); arrow keys move between verses. Green dots mean chapters you marked read.</p>";
+    " min to read. Tap a verse to star it (adds it to flashcards); arrow keys move between verses. Green dots mean chapters you marked read. Use Listen from here on a section heading to start listening mid-chapter; the sleep timer and auto-next options sit with the Listen controls.</p>";
 }
 function bottomBarHtml() {
   return "<div class='reader-bottombar no-print'>" +
     "<button type='button' class='btn' data-act='prev'>" + NTApp.icon("arrowL") + "Prev</button>" +
     "<button type='button' class='btn tonal' data-act='listen' id='listenBarBtn' aria-pressed='false'>" + NTApp.icon("volume") + "Listen</button>" +
     "<button type='button' class='btn' data-act='next'>Next" + NTApp.icon("arrowR") + "</button>" +
-    "<button type='button' class='btn" + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? " primary" : "") + "' data-act='mark' aria-pressed='" + NTApp.isRead(NTApp.state.book, NTApp.state.ch) + "'>" + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? "Marked read" : "Mark read") + "</button></div>";
+    "<button type='button' class='btn" + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? " primary" : "") + "' data-act='mark' aria-pressed='" + NTApp.isRead(NTApp.state.book, NTApp.state.ch) + "' aria-label='" + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? "Remove read mark" : "Mark chapter as read") + "'>" + NTApp.icon("check") + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? "Read" : "Mark") + "</button></div>";
 }
 function verseSpan(v, text, isFirst) {
   var ref = NTApp.refText(NTApp.state.book, NTApp.state.ch, v);
@@ -61,7 +60,7 @@ function sectionHeadHtml(sec) {
   var id = "sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + sec.start;
   var range = sec.start === sec.end ? "v. " + sec.start : "vv. " + sec.start + "-" + sec.end;
   return "</p><h4 class='sec-head' id='" + id + "'>" + NTApp.esc(sec.title) +
-    " <span class='sec-meta'>" + range + " - about " + sec.minutes + " min</span></h4><p class='para'>";
+    " <span class='sec-meta'>" + range + " - about " + sec.minutes + " min</span> <button type='button' class='chip no-print' data-listen-from='" + sec.start + "' aria-label='Listen from verse " + sec.start + "'>Listen from here</button></h4><p class='para'>";
 }
 function chapterTextCard() {
   var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch);
@@ -182,6 +181,8 @@ function wireRead(el, book) {
     NTApp.setRead(NTApp.state.book, NTApp.state.ch, now);
     NTApp.toast(now ? "Chapter marked read" : "Read mark removed");
     NTApp.renderRead();
+    var mb = document.getElementById("markReadBtn");
+    if (mb) mb.focus();
   });
   var speak = el.querySelector("#speakBtn");
   speak.addEventListener("click", function () { toggleSpeak(speak); window.setTimeout(syncListenBtns, 30); });
@@ -219,7 +220,7 @@ function wireReadExtras(el, book) {
     s.tabIndex = 0;
   });
   wireReaderPrefs(el); NTApp.wireResumeScroll();
-  wireBottomBar(el);
+  wireBottomBar(el); wireTransport(el);
   wireChNotes(el);
   if (NTApp.wireContextChips) NTApp.wireContextChips(el);
   wireStarredButtons(el);
@@ -261,14 +262,7 @@ function moveVerseFocus(current, delta) {
   var next = all[i + delta];
   if (next) next.focus();
 }
-function syncListenBtns() {
-  var top = document.getElementById("speakBtn");
-  var bar = document.getElementById("listenBarBtn");
-  if (top && bar) {
-    bar.setAttribute("aria-pressed", top.getAttribute("aria-pressed"));
-    bar.innerHTML = NTApp.icon("volume") + (top.getAttribute("aria-pressed") === "true" ? "Stop" : "Listen");
-  }
-}
+function syncListenBtns() { syncTransportUI(); }
 function wireBottomBar(el) {
   el.querySelectorAll("[data-act]").forEach(function (b) {
     b.addEventListener("click", function () {
@@ -278,7 +272,7 @@ function wireBottomBar(el) {
         var top = el.querySelector("#speakBtn");
         if (top) toggleSpeak(top);
         window.setTimeout(syncListenBtns, 30);
-      } else if (b.dataset.act === "mark") { var nR = !NTApp.isRead(NTApp.state.book, NTApp.state.ch); NTApp.setRead(NTApp.state.book, NTApp.state.ch, nR); NTApp.renderRead(); }
+      } else if (b.dataset.act === "mark") { var nR = !NTApp.isRead(NTApp.state.book, NTApp.state.ch); NTApp.setRead(NTApp.state.book, NTApp.state.ch, nR); NTApp.toast(nR ? "Chapter marked read" : "Read mark removed"); NTApp.renderRead(); var mb = el.querySelector("[data-act='mark']"); if (mb) mb.focus(); }
     });
   });
 }
@@ -340,102 +334,132 @@ function starVerse(v) {
   if (el2) el2.focus({ preventScroll: true });
 }
 function copyChapter() {
-  var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch);
-  var title = NTApp.bookById(NTApp.state.book).name + " " + NTApp.state.ch;
-  var lines = Object.keys(vs).map(Number).sort(function (a, b) { return a - b; })
-    .map(function (v) { return v + ". " + vs[String(v)]; });
-  var text = title + " (Berean Standard Bible)\n\n" + lines.join("\n");
-  NTApp.copyText(text).then(function (ok) {
+  var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch); var title = NTApp.bookById(NTApp.state.book).name + " " + NTApp.state.ch; var lines = Object.keys(vs).map(Number).sort(function (a, b) { return a - b; })
+    .map(function (v) { return v + ". " + vs[String(v)]; }); var text = title + " (Berean Standard Bible)\n\n" + lines.join("\n"); NTApp.copyText(text).then(function (ok) {
     NTApp.toast(ok ? "Chapter copied" : "Copy failed in this browser - long-press the text to select it instead");
   });
 }
 function copyRef(bookId, ch, v) {
-  var text = NTApp.refText(bookId, ch, v) + " - " + NTApp.verseText(bookId, ch, v) + " (Berean Standard Bible)";
-  NTApp.copyText(text).then(function (ok) {
+  var text = NTApp.refText(bookId, ch, v) + " - " + NTApp.verseText(bookId, ch, v) + " (Berean Standard Bible)"; NTApp.copyText(text).then(function (ok) {
     NTApp.toast(ok ? "Verse copied" : "Copy failed in this browser - long-press to select the text instead");
   });
 }
-function clearSpeakHighlight() {
-  document.querySelectorAll("#chapterText .v.vspeaking").forEach(function (s) { s.classList.remove("vspeaking"); });
+function clearSpeakHighlight() { document.querySelectorAll("#chapterText .v.vspeaking").forEach(function (s) { s.classList.remove("vspeaking"); }); }
+function haltListen(clearPos) {
+  speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; }
+  if (clearPos) { LS.playing = false; LS.paused = false; LS.list = []; LS.idx = 0; LS.endAtChapter = false; clearSpeakHighlight(); }
 }
-function resetSpeakBtn(btn) {
-  if (btn && btn.isConnected) {
-    btn.setAttribute("aria-pressed", "false");
-    btn.innerHTML = NTApp.icon("volume") + "Listen";
-  }
-  clearSpeakHighlight();
-  if (typeof syncListenBtns === "function") syncListenBtns();
-}
+function syncMediaState() { try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = LS.paused ? "paused" : (LS.playing ? "playing" : "none"); } catch (e) { /* unsupported */ } }
 function pickSpeakVoice() {
   var uri = (NTApp.S.ui || {}).voiceURI;
-  if (!window.speechSynthesis) return null;
-  var voices = window.speechSynthesis.getVoices() || [];
+  if (!window.speechSynthesis) return null; var voices = window.speechSynthesis.getVoices() || [];
   for (var i = 0; i < voices.length; i++) if (voices[i].voiceURI === uri) return voices[i];
-  return voices.filter(function (v) { return /natural|online/i.test(v.name); })[0] || null;
+  var local = voices.filter(function (v) { return v.localService; }); return local.filter(function (v) { return /^en/i.test(v.lang); })[0] || local[0] || null;
 }
 function markSpeakVerse(v) {
-  clearSpeakHighlight();
-  var el = document.querySelector("#chapterText .v[data-v='" + v + "']");
-  if (!el) return;
-  el.classList.add("vspeaking");
-  var r = el.getBoundingClientRect();
-  var offScreen = r.bottom < 90 || r.top > window.innerHeight - 90;
-  if (offScreen) el.scrollIntoView({ block: "center" });
+  clearSpeakHighlight(); var el = document.querySelector("#chapterText .v[data-v='" + v + "']");
+  if (!el) return; el.classList.add("vspeaking"); var r = el.getBoundingClientRect();
+  if (r.bottom < 90 || r.top > window.innerHeight - 90) el.scrollIntoView({ block: "center" });
+}
+function chapterVerseList(startV) {
+  var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch);
+  var list = Object.keys(vs).sort(function (a, b) { return +a - +b; }).map(function (v) { return { v: +v, text: vs[v] }; }); var i = 0; while (i < list.length && list[i].v < (startV || 1)) i++; return list.slice(i);
 }
 function speakAdvance(list, i, btn, seq) {
   if (seq !== speakSeq) return;
-  if (i + 1 < list.length) speakVerseList(list, i + 1, btn, seq);
-  else resetSpeakBtn(btn);
+  if (i + 1 < list.length) speakVerseList(list, i + 1, btn, seq); else handleChapterEnd();
+}
+function handleChapterEnd() {
+  if (LS.endAtChapter || ((NTApp.S.ui || {}).autoNext && nextPos())) {
+    if (LS.endAtChapter) { stopSpeech(); return; }
+    var n = nextPos(); NTApp.state.book = n.book; NTApp.state.ch = n.ch;
+    NTApp.S.last = { book: n.book, ch: n.ch }; NTApp.persist(); NTApp.state._wantResume = true; NTApp.renderRead(); var btn = document.getElementById("speakBtn"); if (btn) startListen(btn, 1);
+  } else stopSpeech();
 }
 function speakVerseList(list, i, btn, seq) {
   if (seq !== speakSeq) return;
-  if (i >= list.length) { resetSpeakBtn(btn); return; }
-  var item = list[i];
-  var u = new SpeechSynthesisUtterance(item.text);
-  var voice = pickSpeakVoice();
-  if (voice) u.voice = voice;
-  u.rate = (NTApp.S.ui || {}).rate || 0.95;
-  u.onstart = function () { if (seq === speakSeq) markSpeakVerse(item.v); };
-  u.onend = function () { speakAdvance(list, i, btn, seq); };
-  u.onerror = function () { speakAdvance(list, i, btn, seq); };
-  window.speechSynthesis.speak(u);
+  if (i >= list.length) { handleChapterEnd(); return; }
+  LS.idx = i; LS.playing = true; LS.paused = false; var item = list[i]; var u = new SpeechSynthesisUtterance(item.text);
+  var voice = pickSpeakVoice(); if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onstart = function () { if (seq === speakSeq) { markSpeakVerse(item.v); syncTransportUI(btn); } };
+  u.onend = function () { speakAdvance(list, i, btn, seq); }; u.onerror = function () { speakAdvance(list, i, btn, seq); }; window.speechSynthesis.speak(u);
   /* Fallback highlight if onstart never fires (known Chrome stall): mark after 1.5s if this verse is still the one playing. */
-  window.setTimeout(function () {
-    if (seq === speakSeq && document.querySelector(".vspeaking") === null) markSpeakVerse(item.v);
-  }, 1500);
+  window.setTimeout(function () { if (seq === speakSeq && document.querySelector(".vspeaking") === null) markSpeakVerse(item.v); }, 1500); syncTransportUI(btn);
+}
+function startListen(btn, startV) {
+  if (!window.speechSynthesis) { NTApp.toast("Read-aloud is not available in this browser"); return; }
+  LS.list = chapterVerseList(startV); LS.idx = 0;
+  if (!LS.list.length) { NTApp.toast("No verses to listen to here"); return; }
+  window.speechSynthesis.cancel(); speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); updateMediaMeta(); syncTransportUI(btn); speakVerseList(LS.list, 0, btn, speakSeq);
+}
+function pauseListen() {
+  if (!LS.playing || LS.paused) return; speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel(); if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; } LS.playing = false; LS.paused = true; var cur = LS.list[LS.idx]; if (cur) markSpeakVerse(cur.v); syncTransportUI();
+}
+function resumeListen(btn) {
+  if (!LS.paused || !LS.list.length) return; speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); syncTransportUI(btn); speakVerseList(LS.list, LS.idx, btn, speakSeq);
 }
 function toggleSpeak(btn) {
   if (!window.speechSynthesis) { NTApp.toast("Read-aloud is not available in this browser"); return; }
-  if (btn.getAttribute("aria-pressed") === "true") {
-    stopSpeech();
-    resetSpeakBtn(btn);
-    return;
-  }
-  var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch);
-  var list = Object.keys(vs).sort(function (a, b) { return +a - +b; })
-    .map(function (v) { return { v: +v, text: vs[v] }; });
-  window.speechSynthesis.cancel();
-  speakSeq++;
-  btn.setAttribute("aria-pressed", "true");
-  btn.innerHTML = NTApp.icon("volume") + "Stop listening";
-  speakVerseList(list, 0, btn, speakSeq);
+  if (LS.paused) resumeListen(btn); else if (LS.playing) pauseListen(); else startListen(btn, 1);
+}
+function skipVerse(delta) {
+  if (!LS.list.length) return; var i = LS.idx + delta; if (i < 0) i = 0; if (i > LS.list.length - 1) i = LS.list.length - 1; LS.idx = i;
+  if (LS.paused) { markSpeakVerse(LS.list[i].v); syncTransportUI(); return; }
+  if (!LS.playing) return; speakSeq++; window.speechSynthesis.cancel(); speakVerseList(LS.list, i, document.getElementById("speakBtn"), speakSeq);
+}
+function armSleepTimer() {
+  if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; } LS.endAtChapter = false; var mode = (NTApp.S.ui || {}).sleep || "off";
+  if (mode === "chapter") { LS.endAtChapter = true; return; } if (mode === "off") return;
+  LS.timer = window.setTimeout(function () { LS.timer = null; stopSpeech(); NTApp.toast("Sleep timer stopped listening"); }, (+mode) * 60000);
+}
+function sleepOptionsHtml() {
+  var cur = (NTApp.S.ui || {}).sleep || "off";
+  return [["off", "Off"], ["10", "10 min"], ["20", "20 min"], ["30", "30 min"], ["chapter", "End of chapter"]].map(function (o) { return "<option value='" + o[0] + "'" + (o[0] === cur ? " selected" : "") + ">" + o[1] + "</option>"; }).join("");
+}
+function updateMediaMeta() {
+  try {
+    if (!("mediaSession" in navigator)) return;
+    if (typeof MediaMetadata === "undefined") return; navigator.mediaSession.metadata = new MediaMetadata({ title: NTApp.bookById(NTApp.state.book).name + " " + NTApp.state.ch, artist: "NT Atlas" });
+  } catch (e) { /* unsupported */ }
+}
+function syncTransportUI(btn) {
+  var label = LS.paused ? "Resume" : (LS.playing ? "Pause" : "Listen"); [btn || document.getElementById("speakBtn"), document.getElementById("listenBarBtn")].forEach(function (el) {
+    if (!el) return; el.setAttribute("aria-pressed", LS.playing ? "true" : "false"); el.innerHTML = NTApp.icon("volume") + " " + label;
+  }); ["stopSpeakBtn", "prevVerseBtn", "nextVerseBtn"].forEach(function (id) { var b = document.getElementById(id); if (!b) return; var dis = !(LS.playing || LS.paused); if (dis && document.activeElement === b) { var sb = document.getElementById("speakBtn"); if (sb) sb.focus(); } b.disabled = dis; }); syncMediaState(); updateMediaPosition();
+}
+function updateMediaPosition() {
+  try {
+    if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState || !LS.list.length) return;
+    navigator.mediaSession.setPositionState({ duration: LS.list.length, position: Math.min(LS.idx + 1, LS.list.length), playbackRate: (NTApp.S.ui || {}).rate || 0.95 });
+  } catch (e) { /* unsupported */ }
+}
+function mediaSkip(delta) { if (LS.list.length) skipVerse(delta); else stepChapter(delta); }
+function wireMediaSession() {
+  try {
+    if (!("mediaSession" in navigator)) return;
+    navigator.mediaSession.setActionHandler("play", function () { var b = document.getElementById("speakBtn"); if (LS.paused) resumeListen(b); else if (!LS.playing) startListen(b, 1); });
+    navigator.mediaSession.setActionHandler("pause", function () { pauseListen(); }); navigator.mediaSession.setActionHandler("stop", function () { stopSpeech(); });
+    navigator.mediaSession.setActionHandler("previoustrack", function () { mediaSkip(-1); }); navigator.mediaSession.setActionHandler("nexttrack", function () { mediaSkip(1); });
+  } catch (e) { /* unsupported */ }
+  updateMediaMeta();
+}
+function wireTransport(el) {
+  var stopB = el.querySelector("#stopSpeakBtn"); if (stopB) stopB.addEventListener("click", function () { stopSpeech(); });
+  var pv = el.querySelector("#prevVerseBtn"); if (pv) pv.addEventListener("click", function () { skipVerse(-1); }); var nx = el.querySelector("#nextVerseBtn"); if (nx) nx.addEventListener("click", function () { skipVerse(1); });
+  var ss = el.querySelector("#sleepSelR"); if (ss) ss.addEventListener("change", function () { NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.sleep = ss.value; NTApp.persist(); if (LS.playing || LS.paused) armSleepTimer(); });
+  var an = el.querySelector("#autoNextChk"); if (an) an.addEventListener("change", function () { NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.autoNext = an.checked; NTApp.persist(); });
+  el.querySelectorAll("[data-listen-from]").forEach(function (b) { b.addEventListener("click", function () { var btn = el.querySelector("#speakBtn"); if (btn) startListen(btn, +b.dataset.listenFrom); }); });
+  wireMediaSession(); syncTransportUI(el.querySelector("#speakBtn"));
 }
 function fillVoiceSelect(sel) {
-  if (!sel || !window.speechSynthesis) return;
-  var voices = window.speechSynthesis.getVoices() || [];
-  var current = (NTApp.S.ui || {}).voiceURI || "";
-  var h = "<option value=''>Default voice</option>";
-  voices.sort(function (a, b) { return (/natural|online/i.test(b.name) ? 1 : 0) - (/natural|online/i.test(a.name) ? 1 : 0); });
-  voices.forEach(function (v) {
-    h += "<option value='" + NTApp.esc(v.voiceURI) + "'>" + NTApp.esc(v.name + " (" + v.lang + ")") + "</option>";
-  });
-  sel.innerHTML = h;
-  try { sel.value = voices.some(function (v) { return v.voiceURI === current; }) ? current : ""; } catch (e) { /* value not in list yet */ }
+  if (!sel || !window.speechSynthesis) return; var voices = (window.speechSynthesis.getVoices() || []).slice(); var current = (NTApp.S.ui || {}).voiceURI || "";
+  var h = "<option value=''>Default voice</option>"; voices.sort(function (a, b) { return (b.localService ? 1 : 0) - (a.localService ? 1 : 0); });
+  voices.forEach(function (v) { h += "<option value='" + NTApp.esc(v.voiceURI) + "'>" + NTApp.esc(v.name + " (" + v.lang + ")") + "</option>"; });
+  sel.innerHTML = h; try { sel.value = voices.some(function (v) { return v.voiceURI === current; }) ? current : ""; } catch (e) { /* value not in list yet */ }
 }
 NTApp.stopSpeech = stopSpeech;
 function chNotesCard() {
-  var list = NTApp.chNotesFor(NTApp.state.book, NTApp.state.ch);
-  var h = "<div class='card no-print'><h3>Notes on this chapter</h3>";
+  var list = NTApp.chNotesFor(NTApp.state.book, NTApp.state.ch); var h = "<div class='card no-print'><h3>Notes on this chapter</h3>";
   if (!list.length) {
     h += "<p class='muted'>No notes on this chapter yet. Jot what stood out while it is fresh; notes save in this browser and travel in your backup file.</p>";
   } else {
@@ -445,54 +469,32 @@ function chNotesCard() {
         "<button type='button' class='btn' data-delnote='" + i + "' aria-label='Delete note from " + NTApp.esc(when) + "'>Delete</button></div>";
     });
   }
-  var bk = NTApp.bookById(NTApp.state.book);
-  h += "<p><textarea id='chNoteText' rows='3' style='width:100%' placeholder='What stood out in " +
+  var bk = NTApp.bookById(NTApp.state.book); h += "<p><textarea id='chNoteText' rows='3' style='width:100%' placeholder='What stood out in " +
     NTApp.esc((bk ? bk.name : NTApp.state.book) + " " + NTApp.state.ch) + "? (saved with the date)' aria-label='New note on this chapter'></textarea></p>" +
-    "<p><button type='button' class='btn primary' id='chNoteAdd'>Add note</button></p></div>";
-  return h;
+    "<p><button type='button' class='btn primary' id='chNoteAdd'>Add note</button></p></div>"; return h;
 }
 function wireChNotes(el) {
   var add = el.querySelector("#chNoteAdd");
   if (add) add.addEventListener("click", function () {
-    var box = el.querySelector("#chNoteText");
-    var text = box ? box.value.trim() : "";
+    var box = el.querySelector("#chNoteText"); var text = box ? box.value.trim() : "";
     if (!text) { NTApp.toast("Write a note first"); return; }
-    NTApp.S.chNotes = NTApp.S.chNotes || {};
-    var key = NTApp.chKey(NTApp.state.book, NTApp.state.ch);
-    NTApp.S.chNotes[key] = NTApp.S.chNotes[key] || [];
+    NTApp.S.chNotes = NTApp.S.chNotes || {}; var key = NTApp.chKey(NTApp.state.book, NTApp.state.ch); NTApp.S.chNotes[key] = NTApp.S.chNotes[key] || [];
     while (NTApp.S.chNotes[key].length >= 50) NTApp.S.chNotes[key].shift();
-    NTApp.S.chNotes[key].push({ t: Date.now(), x: text.slice(0, 2000) });
-    NTApp.persist(); NTApp.recordActivity();
-    var sy = window.scrollY;
-    NTApp.renderRead();
-    window.scrollTo(0, sy);
-    NTApp.toast("Note saved on this chapter");
-  });
-  el.querySelectorAll("[data-delnote]").forEach(function (b) {
+    NTApp.S.chNotes[key].push({ t: Date.now(), x: text.slice(0, 2000) }); NTApp.persist(); NTApp.recordActivity(); var sy = window.scrollY; NTApp.renderRead(); window.scrollTo(0, sy); NTApp.toast("Note saved on this chapter");
+  }); el.querySelectorAll("[data-delnote]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var key = NTApp.chKey(NTApp.state.book, NTApp.state.ch);
-      var list = NTApp.S.chNotes[key] || [];
-      list.splice(+b.dataset.delnote, 1);
-      if (list.length) NTApp.S.chNotes[key] = list; else delete NTApp.S.chNotes[key];
-      NTApp.persist();
-      var sy2 = window.scrollY;
-      NTApp.renderRead();
-      window.scrollTo(0, sy2);
-      NTApp.toast("Note deleted");
+      var key = NTApp.chKey(NTApp.state.book, NTApp.state.ch); var list = NTApp.S.chNotes[key] || []; list.splice(+b.dataset.delnote, 1);
+      if (list.length) NTApp.S.chNotes[key] = list; else delete NTApp.S.chNotes[key]; NTApp.persist(); var sy2 = window.scrollY; NTApp.renderRead(); window.scrollTo(0, sy2); NTApp.toast("Note deleted");
     });
   });
 }
 NTApp.renderRead = function () {
   NTApp.markVisited(NTApp.state.book, NTApp.state.ch); NTApp.recordActivity(); NTApp.pushRecent(NTApp.state.book, NTApp.state.ch);
-  if (NTApp.updateOverallProgress) NTApp.updateOverallProgress();
-  var el = document.getElementById("view-read");
-  var book = NTApp.bookById(NTApp.state.book);
-  var chs = NTApp.chapterCount(NTApp.state.book);
-  el.innerHTML = "<h2 tabindex='-1'>Read: " + NTApp.esc(book.name) + " " + NTApp.state.ch + "</h2>" +
+  if (NTApp.updateOverallProgress) NTApp.updateOverallProgress(); var el = document.getElementById("view-read");
+  var book = NTApp.bookById(NTApp.state.book); var chs = NTApp.chapterCount(NTApp.state.book); el.innerHTML = "<h2 tabindex='-1'>Read: " + NTApp.esc(book.name) + " " + NTApp.state.ch + "</h2>" +
     chapterControls(book, chs) + navRow() + chapterIntroCard(book) + (NTApp.verseNotesCard ? NTApp.verseNotesCard() : "") + chapterTextCard() +
     (NTApp.contextCardHtml ? NTApp.contextCardHtml(book) : "") + chNotesCard() +
     "<div class='two'>" + aboutCard(book) + scholarsCard(book) + "</div>" +
     keyVerseCard(book) + starredCard() + nextTeaserCard() + bottomBarHtml();
-  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs();
-  wireRead(el, book); NTApp.restoreResume();
-};
+  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); NTApp.restoreResume();
+}; 

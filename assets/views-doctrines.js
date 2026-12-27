@@ -39,12 +39,12 @@ function glossaryChips(d, terms) {
   var hits = doctrineGlossaryTerms(d, terms);
   if (!hits.length) return "";
   var chips = hits.map(function (g) {
-    return "<a class='chip' href='#glossary-" + g.slug + "' data-glossary='glossary-" + g.slug + "'>Key word: " + NTApp.esc(g.slug) + "</a>";
+    return "<a class='chip' href='#glossary-" + NTApp.esc(g.slug) + "' data-glossary='glossary-" + NTApp.esc(g.slug) + "'>Key word: " + NTApp.esc(g.term) + "</a>";
   }).join(" ");
   return "<p><b>Key words:</b> " + chips + "</p>";
 }
 function glossaryEntry(g) {
-  return "<details id='glossary-" + g.slug + "' style='scroll-margin-top:180px'><summary><b>" + NTApp.esc(g.term) + "</b></summary>" +
+  return "<details id='glossary-" + NTApp.esc(g.slug) + "' style='scroll-margin-top:180px'><summary tabindex='-1'><b>" + NTApp.esc(g.term) + "</b></summary>" +
     "<p>" + NTApp.esc(g.def) + "</p>" +
     "<p class='muted'>" + NTApp.esc(g.confusion) + "</p></details>";
 }
@@ -85,7 +85,12 @@ NTApp.renderDoctrines = function () {
       t.open = true;
       e.preventDefault();
       t.scrollIntoView({ block: "start" });
+      var s = t.querySelector("summary");
+      if (s && s.focus) s.focus();
     });
   });
+  var h0 = (window.location.hash || "").slice(1);
+  var t0 = h0 ? document.getElementById(h0) : null;
+  if (t0 && t0.tagName === "DETAILS") t0.open = true;
   NTApp.wireOpenChips(el);
 };

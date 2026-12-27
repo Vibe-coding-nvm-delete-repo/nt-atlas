@@ -188,6 +188,7 @@ function tryReference(q) {
   var r = NTApp.resolveRef(q);
   if (!r) return false;
   if (r.ot) return "ot";
+  if (r.ambiguous) return r;
   if (!validRefTarget(r)) return false;
   if (NTApp.toast) NTApp.toast("Opening " + resolvedLabel(r));
   NTApp.openBook(r.book, r.ch, r.v);
@@ -211,6 +212,7 @@ NTApp.renderSearch = function () {
     var code = tryReference(q);
     if (code === true) return;
     if (code === "ot") { out.innerHTML = searchOtNoteHtml(); return; }
+    if (code && code.ambiguous) { out.innerHTML = searchAmbiguousHtml(code); NTApp.wireOpenChips(out); return; }
     if (q.length < 3) { out.innerHTML = "<p class='muted'>Type at least 3 letters, or a reference like John 3.</p>"; return; }
     showTextResults(out, q, null);
   }
@@ -229,6 +231,17 @@ NTApp.renderSearch = function () {
   });
   if (NTApp.state.searchQ) run();
 };
+function searchAmbiguousHtml(r) {
+  var btns = "";
+  r.ambiguous.forEach(function (id) {
+    if (r.ch > NTApp.chapterCount(id)) return;
+    if (r.v && !NTApp.verseExists(id, r.ch, r.v)) return;
+    var label = NTApp.bookById(id).name + " " + r.ch + (r.v ? ":" + r.v : "");
+    btns += "<button type='button' class='chip' data-open='" + id + "|" + r.ch + (r.v ? "|" + r.v : "") + "'>" + NTApp.esc(label) + "</button> ";
+  });
+  if (!btns) return "<p class='muted'>That reference does not exist in any of those books (chapter " + r.ch + (r.v ? ", verse " + r.v : "") + "). Check the chapter number and try again, for example with the full book name.</p>";
+  return "<p class='muted'>That abbreviation could be more than one book. Pick one:</p><p class='row'>" + btns + "</p>";
+}
 function searchOtNoteHtml() {
   return "<p class='muted'>Psalms is in the Old Testament. NT Atlas covers the New Testament only, so that reference cannot be opened here. Try a New Testament reference like John 3:16.</p>";
 }

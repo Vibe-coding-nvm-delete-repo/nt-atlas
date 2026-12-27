@@ -79,7 +79,8 @@ var VIEW_DESCRIPTIONS = {
 };
 function viewTitle(v) {
   var btn = document.querySelector("#tabs button[data-view='" + v + "']");
-  var label = btn ? btn.textContent.trim().replace(/\s+/g, " ") : "";
+  var span = btn ? btn.querySelector("span") : null;
+  var label = span ? span.textContent.trim().replace(/\s+/g, " ") : (btn ? btn.textContent.trim().replace(/\s+/g, " ") : "");
   if (label) return label;
   return v.charAt(0).toUpperCase() + v.slice(1);
 }
@@ -217,7 +218,8 @@ function parseReadHash(hash) {
 function hashTargetOk(p) {
   if (!p) return false;
   if (p.ch < 1 || p.ch > NTApp.chapterCount(p.book)) return false;
-  return p.v === undefined || p.v >= 1;
+  if (p.v === undefined) return true;
+  return p.v >= 1 && NTApp.verseExists(p.book, p.ch, p.v);
 }
 function parseHash() {
   var hash = window.location.hash || "";
@@ -242,29 +244,30 @@ function updateBarButton(label, onClick) {
   b.addEventListener("click", onClick);
   return b;
 }
+var updateReloading = false;
 function applyUpdate() {
+  if (updateReloading) return;
+  updateReloading = true;
   var w = NTApp._waitingWorker;
   if (!w) { window.location.reload(); return; }
-  var done = false;
-  function reloadOnce() {
-    if (done) return;
-    done = true;
+  function onControllerChange() {
+    navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
     window.location.reload();
   }
-  navigator.serviceWorker.addEventListener("controllerchange", reloadOnce);
+  navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
   w.addEventListener("statechange", function () {
-    if (w.state === "activated") reloadOnce();
+    if (w.state === "activated") window.location.reload();
   });
   w.postMessage({ type: "SKIP_WAITING" });
-  window.setTimeout(reloadOnce, 3000);
+  window.setTimeout(function () { window.location.reload(); }, 3000);
 }
 function showUpdateBanner(worker) {
   if (!worker || document.getElementById("updateBar")) return;
   NTApp._waitingWorker = worker;
   var bar = document.createElement("div");
   bar.id = "updateBar";
-  bar.setAttribute("role", "region");
-  bar.setAttribute("aria-label", "Update available — Reload");
+  bar.setAttribute("role", "status");
+  bar.setAttribute("aria-live", "polite");
   bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--accent);border-radius:var(--r-md);padding:10px 14px;margin:10px auto;max-width:1180px;font-size:15px";
   var txt = document.createElement("span");
   txt.textContent = "Update available — Reload";
@@ -273,8 +276,13 @@ function showUpdateBanner(worker) {
   bar.appendChild(updateBarButton("Dismiss", function () {
     var el = document.getElementById("updateBar");
     if (el && el.parentNode) el.parentNode.removeChild(el);
+    NTApp._waitingWorker = null;
+    var main = document.getElementById("main") || document.querySelector("main");
+    if (main) { main.setAttribute("tabindex", "-1"); main.focus(); }
   }));
-  document.body.insertBefore(bar, document.body.firstChild);
+  var header = document.querySelector("header");
+  if (header && header.parentNode) header.parentNode.insertBefore(bar, header.nextSibling);
+  else document.body.insertBefore(bar, document.body.firstChild);
 }
 function watchInstalling(reg) {
   var w = reg.installing;

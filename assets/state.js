@@ -38,7 +38,7 @@ function defaultTheme() {
   return "light";
 }
 function emptyStore() {
-  return { cards: {}, done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, activityDays: [], recent: [], todayReviews: { date: "", count: 0 }, todayNew: { date: "", refs: [] }, freezesUsed: 0, ui: { font: "serif", theme: defaultTheme(), size: "m", newLimit: 10, reviewLimit: 50, comeback: false, comebackCap: 15, weeklyGoal: 5, resume: null } };
+  return { cards: {}, done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, customPlans: [], planPause: {}, planSkipped: {}, planSpread: {}, activityDays: [], recent: [], todayReviews: { date: "", count: 0 }, todayNew: { date: "", refs: [] }, freezesUsed: 0, ui: { font: "serif", theme: defaultTheme(), size: "m", newLimit: 10, reviewLimit: 50, comeback: false, comebackCap: 15, weeklyGoal: 5, resume: null } };
 }
 function isPlainObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
 function verseExists(book, ch, v) {
@@ -73,8 +73,7 @@ function safeKeys(obj) {
 }
 function pickCards(raw, s) {
   if (!isPlainObj(raw.cards)) return;
-  var keys = safeKeys(raw.cards).slice(0, 5000);
-  keys.forEach(function (k) { if (validCardKey(k) && validCard(raw.cards[k])) s.cards[k] = raw.cards[k]; });
+  safeKeys(raw.cards).slice(0, 5000).forEach(function (k) { if (validCardKey(k) && validCard(raw.cards[k])) s.cards[k] = raw.cards[k]; });
 }
 function validReadKey(k) {
   var p = k.split("|");
@@ -85,9 +84,7 @@ function validReadKey(k) {
 function pickRead(raw, s) {
   if (!isPlainObj(raw.read)) return;
   safeKeys(raw.read).slice(0, 1000).forEach(function (k) {
-    if (!validReadKey(k)) return;
-    if (typeof raw.read[k] === "number" && isFinite(raw.read[k])) s.read[k] = raw.read[k];
-    else if (raw.read[k]) s.read[k] = true;
+    if (!validReadKey(k)) return; if (typeof raw.read[k] === "number" && isFinite(raw.read[k])) s.read[k] = raw.read[k]; else if (raw.read[k]) s.read[k] = true;
   });
 }
 function pickVisited(raw, s) {
@@ -100,10 +97,21 @@ function pickVisited(raw, s) {
 }
 function pickDone(raw, s) {
   if (!isPlainObj(raw.done)) return;
-  safeKeys(raw.done).slice(0, 500).forEach(function (k) {
-    if (/^plan(7|30|90)-\d+$/.test(k) && typeof raw.done[k] === "boolean") s.done[k] = raw.done[k];
-  });
+  safeKeys(raw.done).slice(0, 500).forEach(function (k) { if (/^(plan(7|30|90)|preset-[a-z]+)-\d+$/.test(k) && typeof raw.done[k] === "boolean") s.done[k] = raw.done[k]; });
 }
+function planKeyOk(k) { return /^(plan(7|30|90)|preset-[a-z]+)$/.test(k); }
+function validPlanIdxList(x) { if (!Array.isArray(x)) return []; var seen = {}, out = []; x.slice(0, 500).forEach(function (i) { if (Number.isInteger(i) && i >= 0 && i < 1000 && !seen[i]) { seen[i] = 1; out.push(i); } }); out.sort(function (a, b) { return a - b; }); return out; }
+function validPlanDays(x) { if (!Array.isArray(x)) return null; var out = []; x.slice(0, 400).forEach(function (d) { if (!Array.isArray(d)) return; var day = d.filter(function (k) { return typeof k === "string" && validReadKey(k); }).slice(0, 60); if (day.length) out.push(day); }); return out.length ? out : null; }
+function validPlanItems(x) { if (!Array.isArray(x)) return []; return x.filter(function (it) { return isPlainObj(it) && !!NTApp.BOOK_INDEX[it.b] && Number.isInteger(it.c) && it.c >= 1 && it.c <= NTApp.chapterCount(it.b); }).slice(0, 260).map(function (it) { return { b: it.b, c: it.c }; }); }
+function planClampNum(v, lo, hi, def) { return typeof v === "number" && isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : def; }
+function validPlanDates(x) { return Array.isArray(x) ? x.slice(0, 400).filter(function (d) { return validDay(d); }) : []; }
+function validCustomPlan(x) { if (!isPlainObj(x) || typeof x.id !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(x.id)) return null; var items = validPlanItems(x.items); if (!items.length) return null;
+  var out = { id: x.id, name: typeof x.name === "string" ? x.name.slice(0, 80) : "", items: items, perWeek: Number.isInteger(x.perWeek) ? Math.min(7, Math.max(1, x.perWeek)) : 7, perDay: planClampNum(x.perDay, 1, 480, 15), start: validDay(x.start) ? x.start : "", doneDays: validPlanIdxList(x.doneDays), skippedDays: validPlanIdxList(x.skippedDays), paused: validDay(x.paused) ? x.paused : null };
+  var dd = validPlanDays(x.days); if (dd) out.days = dd; out.dates = validPlanDates(x.dates); return out; }
+function pickCustomPlans(raw, s) { if (Array.isArray(raw.customPlans)) s.customPlans = raw.customPlans.slice(0, 20).map(validCustomPlan).filter(Boolean); }
+function pickPlanSpread(raw, s) { if (isPlainObj(raw.planSpread)) Object.keys(raw.planSpread).slice(0, 100).forEach(function (k) { var v = raw.planSpread[k]; if (planKeyOk(k) && isPlainObj(v)) { var d = validPlanDays(v.days); if (d) s.planSpread[k] = { perDay: planClampNum(v.perDay, 1, 480, 15), days: d, dates: validPlanDates(v.dates) }; } }); }
+function pickPlanMaps(raw, s) { pickPlanSpread(raw, s);
+  if (isPlainObj(raw.planPause)) Object.keys(raw.planPause).slice(0, 100).forEach(function (k) { if (planKeyOk(k) && validDay(raw.planPause[k])) s.planPause[k] = raw.planPause[k]; }); if (isPlainObj(raw.planSkipped)) Object.keys(raw.planSkipped).slice(0, 100).forEach(function (k) { if (planKeyOk(k)) { var v = validPlanIdxList(raw.planSkipped[k]); if (v.length) s.planSkipped[k] = v; } }); }
 function pickUi(raw, s) {
   if (isPlainObj(raw.planStart)) s.planStart = raw.planStart;
   if (!isPlainObj(raw.ui)) return;
@@ -123,6 +131,7 @@ function pickUiNum(u, key, lo, hi, s) { var v = u[key]; if (Number.isInteger(v) 
 function pickUiProgress(raw, s) {
   pickUiNum(raw.ui, "newLimit", 0, 500, s); pickUiNum(raw.ui, "reviewLimit", 0, 5000, s); pickUiNum(raw.ui, "comebackCap", 1, 500, s); pickUiNum(raw.ui, "weeklyGoal", 1, 7, s);
   if (typeof raw.ui.comeback === "boolean") s.ui.comeback = raw.ui.comeback; if (validDay(raw.ui.comebackPushedDay)) s.ui.comebackPushedDay = raw.ui.comebackPushedDay;
+  if (["off", "10", "20", "30", "chapter"].indexOf(raw.ui.sleep) >= 0) s.ui.sleep = raw.ui.sleep; if (typeof raw.ui.autoNext === "boolean") s.ui.autoNext = raw.ui.autoNext;
   pickResume(raw.ui.resume, s);
 }
 function pickResume(r, s) {
@@ -130,9 +139,7 @@ function pickResume(r, s) {
   var y = typeof r.y === "number" && isFinite(r.y) && r.y >= 0 ? Math.min(r.y, 10000000) : 0;
   s.ui.resume = { book: r.book, ch: r.ch, v: Number.isInteger(r.v) && r.v >= 1 && verseExists(r.book, r.ch, r.v) ? r.v : null, y: y };
 }
-function validChNote(e) {
-  return isPlainObj(e) && typeof e.t === "number" && isFinite(e.t) && typeof e.x === "string" && e.x.length > 0;
-}
+function validChNote(e) { return isPlainObj(e) && typeof e.t === "number" && isFinite(e.t) && typeof e.x === "string" && e.x.length > 0; }
 function pickChNotes(raw, s) {
   if (!isPlainObj(raw.chNotes)) return;
   safeKeys(raw.chNotes).slice(0, 500).forEach(function (k) {
@@ -144,11 +151,9 @@ function pickChNotes(raw, s) {
 }
 function pickLast(raw, s) {
   if (!isPlainObj(raw.last) || !NTApp.BOOK_INDEX[raw.last.book]) return;
-  if (Number.isInteger(raw.last.ch) && raw.last.ch >= 1 && raw.last.ch <= NTApp.chapterCount(raw.last.book)) {
-    s.last = { book: raw.last.book, ch: raw.last.ch };
-  }
+  if (Number.isInteger(raw.last.ch) && raw.last.ch >= 1 && raw.last.ch <= NTApp.chapterCount(raw.last.book)) s.last = { book: raw.last.book, ch: raw.last.ch };
 }
-function validDay(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && +s.slice(5, 7) >= 1 && +s.slice(5, 7) <= 12 && +s.slice(8, 10) >= 1 && +s.slice(8, 10) <= 31; }
+function validDay(s) { if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; var y = +s.slice(0, 4), m = +s.slice(5, 7), d = +s.slice(8, 10), t = new Date(y, m - 1, d); return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d; }
 function dayListOf(x) { if (Array.isArray(x)) return x.filter(validDay); if (isPlainObj(x)) return Object.keys(x).filter(function (k) { return validDay(k) && !!x[k]; }); return []; }
 function pickActivityDays(raw, s) {
   var seen = {}, out = [];
@@ -177,7 +182,7 @@ function normalizeStore(raw) {
   pickChNotes(raw, s);
   pickDone(raw, s);
   pickUi(raw, s);
-  pickLast(raw, s); pickActivityDays(raw, s); pickRecent(raw, s); pickTodayReviews(raw, s); pickTodayNew(raw, s);
+  pickLast(raw, s); pickActivityDays(raw, s); pickRecent(raw, s); pickTodayReviews(raw, s); pickTodayNew(raw, s); pickCustomPlans(raw, s); pickPlanMaps(raw, s);
   if (Number.isInteger(raw.freezesUsed) && raw.freezesUsed >= 0) s.freezesUsed = Math.min(raw.freezesUsed, 100);
   if (Array.isArray(raw.favs)) s.favs = raw.favs.filter(validFav).slice(0, 5000);
   if (typeof raw.notes === "string") s.notes = raw.notes.slice(0, 200000);
@@ -272,6 +277,7 @@ NTApp.mergeStore = function (cur, inc) {
   out.chNotes = mergeChNotes(cur.chNotes || {}, inc.chNotes || {});
   out.done = mergeDone(cur.done, inc.done);
   out.planStart = mergePlanStart(cur.planStart, inc.planStart);
+  out.customPlans = mergeCustomPlans(cur.customPlans, inc.customPlans); out.planPause = mergePlanKeyed(cur.planPause, inc.planPause, "min"); out.planSkipped = mergePlanKeyed(cur.planSkipped, inc.planSkipped, "union"); out.planSpread = mergePlanKeyed(cur.planSpread, inc.planSpread, "cur");
   out.favs = mergeFavs(cur.favs || [], inc.favs || []);
   out.notes = mergeNotesText(cur.notes, inc.notes);
   out.activityDays = mergeDayLists(cur.activityDays, inc.activityDays); out.recent = mergeRecentLists(cur.recent, inc.recent);
@@ -346,10 +352,12 @@ NTApp.activeDaySet = function () {
   Object.values(NTApp.S.read || {}).forEach(function (v) { if (typeof v === "number") set.add(NTApp.localDay(v)); });
   return set;
 };
+function bridgedGap(set) { var d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 1); var y1 = NTApp.localDay(d.getTime()); d.setDate(d.getDate() - 1); return !set.has(y1) && set.has(NTApp.localDay(d.getTime())); }
 NTApp.recordActivity = function () {
   NTApp.S.activityDays = dayListOf(NTApp.S.activityDays);
   var t = NTApp.todayKey();
   if (NTApp.S.activityDays.indexOf(t) >= 0) return;
+  if (bridgedGap(NTApp.activeDaySet()) && NTApp.freezesRemaining() > 0) NTApp.S.freezesUsed = (NTApp.S.freezesUsed || 0) + 1;
   NTApp.S.activityDays.push(t); NTApp.S.activityDays.sort(); NTApp.S.activityDays = NTApp.S.activityDays.slice(-400); NTApp.persist();
 };
 NTApp.pushRecent = function (bookId, ch) {
@@ -476,7 +484,8 @@ NTApp.openBook = function (bookId, ch, verse) {
   var hash = "#" + bookId + "." + clamped + (verse ? "." + verse : "");
   try { window.history.replaceState(null, "", hash); } catch (e) { /* file:// may refuse */ }
   NTApp.switchView("read");
-  window.scrollTo(0, 0);
+  var resume = (NTApp.S.ui || {}).resume, restoring = !verse && resume && resume.book === bookId && resume.ch === clamped;
+  if (!restoring) window.scrollTo(0, 0);
   if (verse) NTApp.highlightVerse(verse);
 };
 NTApp.highlightVerse = function (v) {
