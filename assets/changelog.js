@@ -37,8 +37,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
 
 /* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
    honest wave label as `version` rather than an invented calendar date. */
-var CHANGELOG_ENTRIES = [ {
-    id: "wave-37", version: "Co-reading, kids limits & guardian tools", date: "Wave 37",
+var CHANGELOG_ENTRIES = [
+  { id: "wave-38", version: "Continue, pseudonyms & OG images", date: "Wave 38",
+    bullets: [
+      "Flagged passages gain a grown-up-gated Continue (PIN or recorded consent opens that one verse; refusals queue a signal for a grown-up), and Skip-for-now deferrals now persist across reloads with a guardian reset.",
+      "Profiles get pseudonym defaults for sharing, decks can report-and-hide entries, and the guardian queue can be unlocked by PIN to read a child's signals (acknowledgement waits on a minors API that does not exist yet, labelled honestly).",
+      "Prerendered pages now carry 1200×630 social-preview images, citations carry their emission date with a data-pack gate in the checker, and NOTICE maps every tracked file to its licence row with a completeness gate."
+    ]
+  }, { id: "wave-37", version: "Co-reading, kids limits & guardian tools", date: "Wave 37",
     bullets: [
       "Kids modes gain short-verse limits for new cards (12 words or fewer in the younger bands) and a calmer streak experience, and a co-read mode lets a grown-up and a child take turns reading verse by verse with a typed discussion prompt and PIN-gated exit.",
       "New arrivals get a dismissible orientation bar when they land mid-chapter, and if saving is blocked by the browser the app says so plainly instead of pretending.",
@@ -146,16 +152,14 @@ var CHANGELOG_ENTRIES = [ {
       "An honest feasibility audit of every remaining story is published in the repo docs: 125 stories verified complete in code, 91 feasible tails scheduled, 12 waiting on illustration tooling, 25 blocked on decisions outside the codebase. Luna illustration generation was probed twice and is currently unavailable (provider start failure, then usage limit), so the illustration set waits on tooling."
     ]
   },
-  {
-    id: "wave-21", version: "Word highlight, certificates & floating reader", date: "Wave 21",
+  { id: "wave-21", version: "Word highlight, certificates & floating reader", date: "Wave 21",
     bullets: [
       "While listening, the current word lights up in many browsers so your eyes can follow along word by word (verse highlighting everywhere else, unchanged).",
       "Settings gains Certificates (earned milestones you can print with your name), Reset one book (clear a single book after seeing exact counts), and a Floating reader that pops the chapter into picture-in-picture where supported.",
       "All settings and tab labels now translate with the language toggle, the audio popover surfaces pause/resume and voice choices, and parallel passages gained synoptic cross-references."
     ]
   },
-  {
-    id: "wave-20", version: "Scanning everywhere & exports", date: "Wave 20",
+  { id: "wave-20", version: "Scanning everywhere & exports", date: "Wave 20",
     bullets: [
       "Switch scanning now travels with you: start it on any screen and it highlights that screen's buttons, re-collecting automatically when you move.",
       "Backup reminders grow up: wording escalates after 90 days, a snooze of 30 days follows an ignored reminder, and your first starred verse earns its own gentle prompt.",
@@ -163,16 +167,14 @@ var CHANGELOG_ENTRIES = [ {
       "Zooming to 200% now keeps sheet headers, the progress percentage and the scan bar usable instead of squeezing them off screen."
     ]
   },
-  {
-    id: "wave-19", version: "Imports, notices & polish", date: "Wave 19",
+  { id: "wave-19", version: "Imports, notices & polish", date: "Wave 19",
     bullets: [
       "Paste a list of references from notes or another app and import the valid ones straight into your starred verses, with a preview of what was skipped.",
       "A Privacy & notices sheet now explains exactly what is stored on your device, the text licences, and accessibility features - no tracking, ever.",
       "Memorize cards can now be heard aloud, keyboard focus is clearer everywhere, and small tap targets were brought up to size."
     ]
   },
-  {
-    id: "wave-18", version: "Age profiles, packets & icons", date: "Wave 18",
+  { id: "wave-18", version: "Age profiles, packets & icons", date: "Wave 18",
     bullets: [
       "Reader age presets (6-9, 10-12, 13-17) simplify the home screen and hide adult surfaces for younger readers - a comfort preset, not parental controls, and always reversible.",
       "Build a printable study packet for any passage: text, summary, discussion questions and lined note pages.",
@@ -180,8 +182,7 @@ var CHANGELOG_ENTRIES = [ {
       "Proper install icons, a sitemap, and a stricter security policy (CSP) ship with this release."
     ]
   },
-  {
-    id: "wave-17", version: "Scanning, lite mode & visiting", date: "Wave 17",
+  { id: "wave-17", version: "Scanning, lite mode & visiting", date: "Wave 17",
     bullets: [
       "Switch scanning highlights verses one by one so you can choose with a single key or tap, and simple voice commands like next verse and memorize now work where supported.",
       "Lite mode turns off pictures and animation for slow connections or older phones, without changing anything you have saved.",
@@ -189,24 +190,21 @@ var CHANGELOG_ENTRIES = [ {
       "Sources & citations lists exactly what this reader is built from, with stable IDs you can quote."
     ]
   },
-  {
-    id: "wave-16", version: "Languages, questions & card tags", date: "Wave 16",
+  { id: "wave-16", version: "Languages, questions & card tags", date: "Wave 16",
     bullets: [
       "Chrome labels now switch between English and Spanish, with a right-to-left layout option for Arabic, Hebrew, Persian and Urdu readers (the Bible text itself stays in English).",
       "Some chapters end with friendly check questions, and group discussion questions sit beside the Listen button.",
       "Your audio choices gained a small popover, flashcards gained tags and tiny memory hooks, and there is a printable kids checklist for all 260 chapters."
     ]
   },
-  {
-    id: "wave-11", version: "What's new in About", date: "Wave 11",
+  { id: "wave-11", version: "What's new in About", date: "Wave 11",
     bullets: [
       "A What's new list now lives in About, so you can see what changed without leaving the app.",
       "A small dot marks the button while there is an entry you have not opened yet; opening the list clears it.",
       "Reading this list changes nothing you have saved - bookmarks, highlights, plans and progress stay as they are."
     ]
   },
-  {
-    id: "wave-10", version: "Accessibility & comfort", date: "Wave 10",
+  { id: "wave-10", version: "Accessibility & comfort", date: "Wave 10",
     bullets: [
       "A Comfort button opens calming passages in large text, with Listen, Read and Share one tap away and no streak demands attached.",
       "Focus mode clears the clutter down to plain text, and a reading ruler dims everything except the line you are on.",

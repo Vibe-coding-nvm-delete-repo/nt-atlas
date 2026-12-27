@@ -59,7 +59,19 @@
    app tag or version, refs not an array, over 1000 refs) are rejected;
    individual unresolvable, duplicate, or already-starred refs are
    counted as skipped. Extra fields in an incoming file (progress,
-   leech, ...) are ignored, never imported. */
+   leech, ...) are ignored, never imported.
+   US-112 pseudonym + report-and-hide: exports carry sharedBy set to
+   NTApp.pseudonymFor() (state.js own-key identity, never a real-name
+   assumption) when that API is present and sharing is enabled
+   (NTApp.profileIdentity().sharing === true; sharing:false/minor-off
+   omits sharedBy, absent identity keeps the legacy stamp), and
+   exclude hidden card refs
+   and cards in hidden decks by default (NTApp.hiddenShares() own-key
+   set: {kind:"deck"|"card",id,at} only -- no journal/note text).
+   opts {includeHidden:true} overrides; excluded count is reported
+   honestly as hiddenExcluded on the file and in the download toast.
+   Imports likewise skip hidden card refs (counted in skipped and
+   hiddenSkipped) and merge no sidecar text for them. */
 window.NTApp = window.NTApp || {};
 var DS_TAG = "nt-atlas-deck", DS_VERSION = 1, DS_MAX_REFS = 1000, DS_MAX_CLOZE = 500;
 var DS_MAX_HOOK = 500, DS_MAX_IMAGE = 500;
@@ -194,6 +206,48 @@ function dsSourceRefs(opts) {
   var favs = (store && Array.isArray(store.favs)) ? store.favs : [];
   return favs.length ? favs : dsFallbackRefs();
 }
+function dsHiddenAdd(sets, e) {
+  if (!e) return;
+  if (typeof e === "string") {
+    var p = dsParseRefString(e);
+    if (p) { sets.cards[dsFavKey(p)] = true; sets.cards[dsRefLabel(p)] = true; }
+    else sets.decks[e] = true;
+    return;
+  }
+  if (typeof e !== "object" || typeof e.id !== "string" || !e.id) return;
+  if (e.kind === "card") {
+    sets.cards[e.id] = true;
+    var p2 = dsParseRefString(e.id);
+    if (p2) { sets.cards[dsFavKey(p2)] = true; sets.cards[dsRefLabel(p2)] = true; }
+  } else sets.decks[e.id] = true;
+}
+function dsHiddenSets(opts) {
+  var sets = { decks: {}, cards: {} };
+  if (typeof NTApp.hiddenShares === "function") {
+    try { (NTApp.hiddenShares() || []).forEach(function (e) { dsHiddenAdd(sets, e); }); } catch (err) { /* treat as none hidden */ }
+  }
+  if (opts) {
+    [opts.hidden, opts.hiddenRefs, opts.hiddenCards].forEach(function (l) { if (Array.isArray(l)) l.forEach(function (e) { dsHiddenAdd(sets, e); }); });
+    if (Array.isArray(opts.hiddenDecks)) opts.hiddenDecks.forEach(function (e) { dsHiddenAdd(sets, { kind: "deck", id: String(e && e.id ? e.id : e) }); });
+  }
+  return sets;
+}
+function dsRefHidden(p, ref, sets) {
+  if (sets.cards[ref] || sets.cards[dsFavKey(p)]) return true;
+  var store = dsStore(), card = store && store.cards ? store.cards[ref] : null;
+  var deckId = card && typeof card.deckId === "string" ? card.deckId : null;
+  return !!(deckId && sets.decks[deckId]);
+}
+function dsSharedBy() {
+  if (typeof NTApp.profileIdentity === "function") {
+    try {
+      var ident = NTApp.profileIdentity();
+      if (ident && typeof ident === "object" && ident.sharing !== true) return null;
+    } catch (e) { /* absent/failed identity keeps legacy behaviour below */ }
+  }
+  if (typeof NTApp.pseudonymFor !== "function") return null;
+  try { var s = NTApp.pseudonymFor(); return typeof s === "string" && s ? s : null; } catch (e) { return null; }
+}
 function dsCardEntry(ref, p, clozeMap, hookMap, imageMap, incHook, incImage) {
   var entry = {};
   var cloze = dsClozeUsable(p, clozeMap[ref]);
@@ -211,7 +265,7 @@ function dsCardEntry(ref, p, clozeMap, hookMap, imageMap, incHook, incImage) {
   }
   return entry;
 }
-NTApp.buildDeckFile = function (opts) {
+function dsPickedRefs(opts) {
   var order = dsBookOrder(), seen = {}, picked = [];
   dsSourceRefs(opts).forEach(function (e) {
     var p = dsNormRef(e);
@@ -222,18 +276,31 @@ NTApp.buildDeckFile = function (opts) {
     picked.push(p);
   });
   picked.sort(function (a, b) { return dsCmpRefs(order, a, b); });
+  return picked;
+}
+function dsExportCards(picked, opts) {
   var clozeMap = dsClozeMap(opts), hookMap = dsHookMap(opts), imageMap = dsImageMap(opts);
   var incHook = dsIncludeHook(opts), incImage = dsIncludeImage(opts);
-  var refs = [], cards = {};
+  var hideSets = (opts && opts.includeHidden === true) ? null : dsHiddenSets(opts);
+  var refs = [], cards = {}, hiddenExcluded = 0;
   picked.forEach(function (p) {
     var ref = dsRefLabel(p);
+    if (hideSets && dsRefHidden(p, ref, hideSets)) { hiddenExcluded++; return; }
     refs.push(ref);
     var entry = dsCardEntry(ref, p, clozeMap, hookMap, imageMap, incHook, incImage);
     if (Object.keys(entry).length) cards[ref] = entry;
   });
+  return { refs: refs, cards: cards, hiddenExcluded: hiddenExcluded };
+}
+NTApp.buildDeckFile = function (opts) {
+  var picked = dsExportCards(dsPickedRefs(opts), opts);
   var exported = (opts && typeof opts.exported === "string" && opts.exported)
     ? opts.exported : new Date().toISOString();
-  return JSON.stringify({ app: DS_TAG, v: DS_VERSION, exported: exported, refs: refs, cards: cards }, null, 2) + "\n";
+  var file = { app: DS_TAG, v: DS_VERSION, exported: exported, refs: picked.refs, cards: picked.cards };
+  var sharedBy = dsSharedBy();
+  if (sharedBy) file.sharedBy = sharedBy;
+  if (picked.hiddenExcluded) file.hiddenExcluded = picked.hiddenExcluded;
+  return JSON.stringify(file, null, 2) + "\n";
 };
 function dsDownload(text) {
   if (typeof document === "undefined" || typeof Blob === "undefined" || typeof URL === "undefined") return false;
@@ -251,8 +318,8 @@ function dsDownload(text) {
 NTApp.downloadDeckFile = function (opts) {
   var text = NTApp.buildDeckFile(opts);
   if (!dsDownload(text)) return false;
-  var n = 0; try { n = (JSON.parse(text).refs || []).length; } catch (e) { n = 0; }
-  if (typeof NTApp.toast === "function") NTApp.toast(n ? "Deck file downloaded (" + n + " verses)" : "Deck file downloaded");
+  var n = 0, hex = 0; try { var parsed = JSON.parse(text); n = (parsed.refs || []).length; hex = parsed.hiddenExcluded || 0; } catch (e) { n = 0; }
+  if (typeof NTApp.toast === "function") NTApp.toast((n ? "Deck file downloaded (" + n + " verses)" : "Deck file downloaded") + (hex ? ", " + hex + " hidden excluded" : ""));
   return true;
 };
 function dsReadInput(input) {
@@ -349,7 +416,8 @@ function dsApplyDeck(deck) {
   var store = dsStore();
   if (!store) throw new Error("No app store available to import into");
   dsInitStore(store);
-  var have = dsFavSet(store), seen = {}, added = 0, skipped = 0;
+  var have = dsFavSet(store), seen = {}, added = 0, skipped = 0, hiddenSkipped = 0;
+  var hideSets = dsHiddenSets(null);
   var maps = {
     clozeMap: dsClozeMap(null), hookMap: dsHookMap(null), imageMap: dsImageMap(null),
     clozeDirty: false, hookDirty: false, imageDirty: false
@@ -360,6 +428,7 @@ function dsApplyDeck(deck) {
     var key = dsFavKey(p), ref = dsRefLabel(p);
     if (seen[key]) { skipped++; return; }
     seen[key] = true;
+    if (dsRefHidden(p, ref, hideSets)) { skipped++; hiddenSkipped++; return; }
     if (dsMergeCloze(ref, p, deck.cards[ref], maps.clozeMap)) maps.clozeDirty = true;
     if (dsMergeHook(ref, deck.cards[ref], deck, maps.hookMap)) maps.hookDirty = true;
     if (dsMergeImage(ref, deck.cards[ref], deck, maps.imageMap)) maps.imageDirty = true;
@@ -368,7 +437,7 @@ function dsApplyDeck(deck) {
     added++;
   });
   var after = dsAfterImport(added, maps);
-  return { added: added, skipped: skipped, sidecarsSkipped: after.sidecarsSkipped, guest: after.guest };
+  return { added: added, skipped: skipped, hiddenSkipped: hiddenSkipped, sidecarsSkipped: after.sidecarsSkipped, guest: after.guest };
 }
 NTApp.importDeckFile = function (input) {
   return dsReadInput(input).then(function (data) {

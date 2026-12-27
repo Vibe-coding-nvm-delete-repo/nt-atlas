@@ -1,9 +1,10 @@
 "use strict";
 /* Citation-ready export (US-060): a passage copied with its section notes, chapter
    context and named sources as clean plain text for handouts (no app markup).
-   API: NTApp.buildCitation(book, ch, startV, endV, opts) -> string, or null when
-   the book/chapter/verse range is invalid or has no text.
-   opts: { notes (default true), context (default true), sources (default true) }.
+   API: NTApp.buildCitation(book, ch, startV, endV, opts, dateISO) -> string, or null when
+   the book/chapter/verse range is invalid or has no text. The text ends with
+   ", emitted YYYY-MM-DD": dateISO (or opts.dateISO) when a valid ISO date, else today (UTC).
+   opts: { notes (default true), context (default true), sources (default true), dateISO }.
    NTApp.copyCitation(...) -> Promise<boolean>; NTApp.downloadCitation(...) -> boolean.
    NTApp.stripHtml(s) -> plain text with tags removed and entities decoded once. */
 window.NTApp = window.NTApp || {};
@@ -88,7 +89,17 @@ function citSourceLines(meta) {
   });
   return lines;
 }
-NTApp.buildCitation = function (book, ch, startV, endV, opts) {
+function citEmittedDate(dateISO, opts) {
+  var cand = dateISO !== undefined ? dateISO : (opts ? opts.dateISO : undefined);
+  if (typeof cand === "string" && /^\d{4}-\d{2}-\d{2}$/.test(cand)) {
+    var p = cand.split("-"), y = Number(p[0]), m = Number(p[1]), dnum = Number(p[2]);
+    var d = new Date(Date.UTC(2000, m - 1, dnum));
+    d.setUTCFullYear(y);
+    if (d.getUTCFullYear() === y && d.getUTCMonth() === m - 1 && d.getUTCDate() === dnum) return cand;
+  }
+  return new Date().toISOString().slice(0, 10);
+}
+NTApp.buildCitation = function (book, ch, startV, endV, opts, dateISO) {
   var o = opts || {};
   ch = Number(ch); startV = Number(startV); endV = Number(endV);
   var meta = citBook(book);
@@ -109,7 +120,7 @@ NTApp.buildCitation = function (book, ch, startV, endV, opts) {
     var src = citSourceLines(meta);
     if (src.length) { lines.push("", "Sources", ""); src.forEach(function (l) { lines.push(l); }); }
   }
-  return lines.join("\n") + "\n";
+  return lines.join("\n") + ", emitted " + citEmittedDate(dateISO, o) + "\n";
 };
 function citFileName(meta, ch, startV, endV) {
   var slug = (meta.name || meta.id).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

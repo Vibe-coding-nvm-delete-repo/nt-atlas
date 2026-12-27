@@ -12,85 +12,73 @@ MAT: [
  {a:"R.T. France", w:"The Gospel of Matthew (NICNT)", y:"2007", n:"Intermediate and technical readers: careful on the fulfilment quotes and the five teaching blocks.", k:"commentary", s:"NICNT"},
  {a:"Craig S. Keener", w:"The IVP Bible Background Commentary: New Testament", y:"1998", n:"Reference shelf: one-page notes on customs and settings behind verses that puzzle modern readers.", k:"background"},
  {a:"Walter Bauer and others", w:"A Greek-English Lexicon of the New Testament (BDAG)", y:"2000, 3rd edition", n:"Technical word study: what key Greek words meant then, with examples from the period.", k:"reference", s:"BDAG"}
-],
-MRK: [
+], MRK: [
  {a:"N.T. Wright", w:"Mark for Everyone", y:"early 2000s", n:"Beginners: a fast, friendly tour of the shortest Gospel, following its rush to the cross.", k:"devotional"},
  {a:"John Calvin", w:"Commentary on a Harmony of the Gospels: Mark", y:"Reformation era", n:"Classic for preachers: compact notes on Jesus acting at once and calling disciples to take up a cross.", k:"commentary"},
  {a:"Robert A. Guelich", w:"Mark 1-8:26 and 8:27-16:8 (Word Biblical Commentary)", y:"1989-1990", n:"Intermediate readers: a clear verse-by-verse account from a mainstream critical scholar.", k:"commentary", s:"Word Biblical Commentary"},
  {a:"James R. Edwards", w:"The Gospel according to Mark (Pillar)", y:"2002", n:"Deeper study: Mark's secrecy theme and cross-shaped discipleship, argued with close attention to the text.", k:"commentary", s:"Pillar"},
  {a:"James H. Moulton and George Milligan", w:"The Vocabulary of the Greek Testament", y:"early 20th century", n:"Reference shelf: everyday Greek words in dated documents, handy when a Gospel word feels loaded.", k:"reference"}
-],
-LUK: [
+], LUK: [
  {a:"N.T. Wright", w:"Luke for Everyone", y:"early 2000s", n:"Beginners: gentle chapter walks that show why Luke puts the poor, women and outsiders up front.", k:"devotional"},
  {a:"Johann Albrecht Bengel", w:"Gnomon of the New Testament", y:"1742", n:"Classic for careful readers: very brief, sharp notes on the Greek that still repay slow reading.", k:"commentary"},
  {a:"Joel B. Green", w:"The Gospel of Luke (NICNT)", y:"1997", n:"Intermediate readers: Luke's good news for marginal people, explained with historical care.", k:"commentary", s:"NICNT"},
  {a:"Darrell L. Bock", w:"Luke (Baker Exegetical Commentary)", y:"1990s", n:"Technical readers: Luke's research habits, Spirit, prayer and money themes, in full detail.", k:"commentary", s:"Baker Exegetical Commentary"},
  {a:"Walter Bauer and others", w:"A Greek-English Lexicon of the New Testament (BDAG)", y:"2000, 3rd edition", n:"Reference shelf: word meanings with period examples, for checking Luke's precise vocabulary.", k:"reference", s:"BDAG"}
-],
-JHN: [
+], JHN: [
  {a:"N.T. Wright", w:"John for Everyone", y:"early 2000s", n:"Beginners: the signs and I-am sayings explained in plain words, one short chapter at a time.", k:"devotional"},
  {a:"Augustine of Hippo", w:"Tractates on the Gospel of John", y:"4th-5th century", n:"Classic for reflective readers: sermon-style readings of the discourses that shaped centuries of preaching.", k:"commentary"},
  {a:"Raymond E. Brown", w:"The Gospel according to John (Anchor Bible)", y:"1966-1970", n:"Technical readers: the landmark critical study of John's community, signs and long discourses.", k:"commentary", s:"Anchor Bible"},
  {a:"D.A. Carson", w:"The Gospel according to John (Pillar)", y:"1991", n:"Intermediate study: John as theological portrait, sign by sign, with background teachers welcome too.", k:"commentary", s:"Pillar"},
  {a:"Walter Bauer and others", w:"A Greek-English Lexicon of the New Testament (BDAG)", y:"2000, 3rd edition", n:"Reference shelf: key Johannine words such as believing, life and world, with dated examples.", k:"reference", s:"BDAG"}
-],
-ACT: [
+], ACT: [
  {a:"N.T. Wright", w:"Acts for Everyone", y:"early 2000s", n:"Beginners: follow the Spirit from Jerusalem to Rome in short, encouraging daily sections.", k:"devotional"},
  {a:"John Chrysostom", w:"Homilies on the Acts of the Apostles", y:"4th century", n:"Classic for preachers: warm pulpit exposition on Peter, Paul and the early church's bold speech.", k:"commentary"},
  {a:"Eckhard J. Schnabel", w:"Acts (Zondervan Exegetical Commentary)", y:"2018", n:"Intermediate readers: Acts 1:8 geography traced stop by stop, city by city, as promised.", k:"commentary", s:"Zondervan Exegetical Commentary"},
  {a:"Craig S. Keener", w:"Acts: An Exegetical Commentary, 4 volumes", y:"2012-2015", n:"Technical readers: the huge background-packed commentary for anyone teaching Acts in depth.", k:"commentary"},
  {a:"Craig S. Keener", w:"The IVP Bible Background Commentary: New Testament", y:"1998", n:"Reference shelf: settings for councils, synagogues, trials and voyages that Acts assumes.", k:"background"}
-],
-ROM: [
+], ROM: [
  {a:"N.T. Wright", w:"Romans for Everyone", y:"early 2000s", n:"Beginners: Paul's big argument retold in short sections, chapters 1-8 and 9-16 kept together.", k:"introduction"},
  {a:"John Calvin", w:"Commentary on the Epistle to the Romans", y:"Reformation era", n:"Classic for students of doctrine: concise notes on justification, sin and life in the Spirit.", k:"commentary"},
  {a:"James D.G. Dunn", w:"Romans (Word Biblical Commentary)", y:"1988", n:"Technical readers: a major critical reading, including the chapters 9-11 debate on Israel.", k:"commentary", s:"Word Biblical Commentary"},
  {a:"Douglas J. Moo", w:"Romans (NICNT)", y:"2018", n:"Intermediate study: Jew and Gentile together by faith, with hard verses weighed patiently.", k:"commentary", s:"NICNT"},
  {a:"Walter Bauer and others", w:"A Greek-English Lexicon of the New Testament (BDAG)", y:"2000, 3rd edition", n:"Reference shelf: righteousness, faith and flesh in Paul's Greek, with period examples.", k:"reference", s:"BDAG"}
-],
-"1CO": [
+], "1CO": [
  {a:"Mark Allan Powell", w:"Introducing the New Testament", y:"2007", n:"Beginners: a textbook introduction whose chapters set Corinth's factions and questions in their world.", k:"introduction"},
  {a:"John Calvin", w:"Commentary on the Epistles to the Corinthians", y:"Reformation era", n:"Classic and compact: Paul correcting gifts, love and resurrection claims, clause by clause.", k:"commentary"},
  {a:"Gordon D. Fee", w:"The First Epistle to the Corinthians (NICNT)", y:"1987", n:"Intermediate readers: chapters 12-14 read together, gifts used in love for building up.", k:"commentary", s:"NICNT"},
  {a:"Anthony C. Thiselton", w:"The First Epistle to the Corinthians (NIGTC)", y:"2000", n:"Technical readers: the fullest modern treatment, very thorough on chapter 15 and worship order.", k:"commentary", s:"NIGTC"},
  {a:"Joseph Henry Thayer", w:"A Greek-English Lexicon of the New Testament", y:"late 19th century", n:"Reference shelf: the classic lexicon behind many English tools, useful for word-for-word checks.", k:"reference"}
-],
-"2CO": [
+], "2CO": [
  {a:"Mark Allan Powell", w:"Introducing the New Testament", y:"2007", n:"Beginners: its Paul chapters explain the painful visit and rivals behind this personal letter.", k:"introduction"},
  {a:"John Calvin", w:"Commentary on the Epistles to the Corinthians", y:"Reformation era", n:"Classic for pastors: Paul's authority defended through weakness, suffering and generous giving.", k:"commentary"},
  {a:"Paul Barnett", w:"The Second Epistle to the Corinthians (PNTC)", y:"1997", n:"Intermediate readers: suffering as Paul's credential, treasure in clay jars, chapters 8-9 on giving.", k:"commentary", s:"PNTC"},
  {a:"Murray J. Harris", w:"The Second Epistle to the Corinthians (NICNT)", y:"2005", n:"Deeper study: verse-by-verse defence of Paul's ministry against the super-apostles.", k:"commentary", s:"NICNT"},
  {a:"Richard Chenevix Trench", w:"Synonyms of the New Testament", y:"19th century", n:"Reference shelf: close Greek word distinctions, handy for comfort, boast and ministry terms.", k:"reference"}
-],
-GAL: [
+], GAL: [
  {a:"N.T. Wright", w:"Paul for Everyone: Galatians and Thessalonians", y:"early 2000s", n:"Beginners: freedom from added rules retold as Abraham's family story, in short daily sections.", k:"devotional"},
  {a:"Martin Luther", w:"Commentary on St Paul's Epistle to the Galatians", y:"1535", n:"Classic for the Reformation debate: faith against earning, in Luther's pulpit voice.", k:"commentary"},
  {a:"J.B. Lightfoot", w:"St Paul's Epistle to the Galatians", y:"1865", n:"Victorian classic for technical readers: text, background and argument in exemplary detail.", k:"commentary"},
  {a:"J. Louis Martyn", w:"Galatians (Anchor Bible)", y:"1997", n:"Advanced critical reading: Paul's two gospels contrasted, influential and demanding.", k:"commentary", s:"Anchor Bible"},
  {a:"Walter Bauer and others", w:"A Greek-English Lexicon of the New Testament (BDAG)", y:"2000, 3rd edition", n:"Reference shelf: justification, faith and freedom words in Paul's Greek, with period examples.", k:"reference", s:"BDAG"}
-],
-EPH: [
+], EPH: [
  {a:"John R.W. Stott", w:"God's New Society: The Message of Ephesians", y:"1979", n:"Beginners: the Bible Speaks walk through blessing in Christ and the armour of God, warmly told.", k:"devotional"},
  {a:"John Calvin", w:"Commentary on Ephesians", y:"Reformation era", n:"Classic and brief: blessing, one new humanity and household duties, in clear doctrinal notes.", k:"commentary"},
  {a:"Markus Barth", w:"Ephesians (Anchor Bible)", y:"1974", n:"Technical readers: the cosmic scope of Jew and Gentile made one, in a massive critical study.", k:"commentary", s:"Anchor Bible"},
  {a:"Peter T. O'Brien", w:"The Letter to the Ephesians (Pillar)", y:"1999", n:"Intermediate study: the long first sentence of chapter 1 opened blessing by blessing.", k:"commentary", s:"Pillar"},
  {a:"Craig S. Keener", w:"The IVP Bible Background Commentary: New Testament", y:"1998", n:"Reference shelf: household codes, magic at Ephesus and armour imagery in their first-century setting.", k:"background"}
-],
-PHP: [
+], PHP: [
  {a:"Stephen L. Harris", w:"Understanding the Bible", y:"recent editions", n:"Beginners: a textbook introduction that sets a prison friendship letter in Paul's mission world.", k:"introduction"},
  {a:"J.B. Lightfoot", w:"St Paul's Epistle to the Philippians", y:"1868", n:"Victorian classic: text and notes on the Christ hymn of chapter 2, still a model of clarity.", k:"commentary"},
  {a:"Gordon D. Fee", w:"Paul's Letter to the Philippians (NICNT)", y:"1995", n:"Intermediate readers: joy from prison, heard as a friendship letter under pressure.", k:"commentary", s:"NICNT"},
  {a:"Peter T. O'Brien", w:"The Epistle to the Philippians (NIGTC)", y:"1991", n:"Deeper study: Philippians 2:6-11 and the letter's thanksgiving and unity themes, in detail.", k:"commentary", s:"NIGTC"},
  {a:"James H. Moulton and George Milligan", w:"The Vocabulary of the Greek Testament", y:"early 20th century", n:"Reference shelf: everyday words for joy, partnership and citizenship in dated examples.", k:"reference"}
-],
-COL: [
+], COL: [
  {a:"Mark Allan Powell", w:"Introducing the New Testament", y:"2007", n:"Beginners: its overview helps first-time readers hear Christ-is-enough against added rules.", k:"introduction"},
  {a:"J.B. Lightfoot", w:"St Paul's Epistles to the Colossians and to Philemon", y:"1875", n:"Classic sermons published as commentary: fullness, angels and the Head of the body explained.", k:"commentary"},
  {a:"Douglas J. Moo", w:"The Letters to the Colossians and to Philemon (PNTC)", y:"2008", n:"Intermediate readers: the Colossian error reconstructed, hymn of chapter 1 verse by verse.", k:"commentary", s:"PNTC"},
  {a:"David E. Garland", w:"Colossians and Philemon (Zondervan Exegetical Commentary)", y:"1998", n:"Deeper study: fullness language borrowed from the teachers and turned back on them.", k:"commentary", s:"Zondervan Exegetical Commentary"},
  {a:"Craig S. Keener", w:"The IVP Bible Background Commentary: New Testament", y:"1998", n:"Reference shelf: food rules, festivals and angel worship in their first-century setting.", k:"background"}
-],
-"1TH": [
+], "1TH": [
  {a:"D.A. Carson and Douglas J. Moo", w:"An Introduction to the New Testament", y:"2005", n:"Beginners: a chapter on this early letter, its Thessalonian church and the return of Christ.", k:"introduction"},
  {a:"John Calvin", w:"Commentaries on Thessalonians", y:"Reformation era", n:"Classic and pastoral: comfort for grief over dead believers, and steady daily work meanwhile.", k:"commentary"},
  {a:"Gene L. Green", w:"The Letters to the Thessalonians (PNTC)", y:"2002", n:"Intermediate readers: each chapter ending with Jesus' coming, faith, love and hope together.", k:"commentary", s:"PNTC"},
@@ -273,19 +261,28 @@ function biblioCitationVerse(meta, ch, verse, ref, key, url) {
   if (typeof NTApp.verseExists === "function" && !NTApp.verseExists(meta.id, ch, v)) return null;
   return { ref: ref + ":" + v, key: key + "|" + v, url: url + "." + v };
 }
+function biblioEmittedDate(dateISO) {
+  if (typeof dateISO === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateISO)) {
+    var p = dateISO.split("-"), y = Number(p[0]), m = Number(p[1]), dnum = Number(p[2]);
+    var d = new Date(Date.UTC(2000, m - 1, dnum));
+    d.setUTCFullYear(y);
+    if (d.getUTCFullYear() === y && d.getUTCMonth() === m - 1 && d.getUTCDate() === dnum) return dateISO;
+  }
+  return new Date().toISOString().slice(0, 10);
+}
 /* Persistent, copyable citation for a passage/note: book + chapter[:verse], the
    BSB and commentary-tradition ids, the passage note key, data-pack version and
-   the resolving hash link. Returns null for an unknown book or chapter/verse. */
-NTApp.citationFor = function (book, ch, verse) {
+   the resolving hash link, and the emission date: verse's 4th arg dateISO (ISO YYYY-MM-DD) when valid, else today (UTC). Returns null for an unknown book or chapter/verse. */
+NTApp.citationFor = function (book, ch, verse, dateISO) {
   var meta = biblioBook(book);
-  ch = Number(ch);
+  ch = Number(ch); var emitted = biblioEmittedDate(dateISO);
   if (!meta || !Number.isInteger(ch) || ch < 1) return null;
   if (typeof NTApp.chapterCount === "function" && NTApp.chapterCount(meta.id) < ch) return null;
   var parts = biblioCitationVerse(meta, ch, verse, meta.name + " " + ch, meta.id + "|" + ch, "#" + meta.id + "." + ch);
   if (!parts) return null;
   return parts.ref + " - Berean Standard Bible [BSB-2020]; NT Atlas note " + parts.key +
     ", original wording after named commentaries [COM-TRAD]; data pack v" +
-    NTApp.DATA_PACK.version + " [NTA-2026]: " + parts.url;
+    NTApp.DATA_PACK.version + " [NTA-2026], emitted " + emitted + ": " + parts.url;
 };
 function biblioEntryLine(e) {
   return "<li><b>" + biblioEsc(e.id) + "</b> - " + biblioEsc(e.title) +

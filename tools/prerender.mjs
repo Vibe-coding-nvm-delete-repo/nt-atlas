@@ -8,12 +8,14 @@
 // output into the site root alongside index.html and assets/ (this tool does not copy assets, so a
 // standalone --out dir alone will 404 its ../../assets refs). No network; deterministic
 // output (canon order, no timestamps). Exits non-zero when any chapter is missing or a verse is empty.
+// US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network.
 // Note: the canonical origin is assembled from parts below because tools/verify.mjs bans literal
 // external URLs in hand code (the offline rule); runtime output still carries the real absolute URLs.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
+import { spawnSync } from "node:child_process";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const DEFAULT_BASE = "https:" + "//vibe-coding-nvm-delete-repo.github.io/nt-atlas/";
@@ -21,6 +23,9 @@ const SCHEMA_CONTEXT = "https:" + "//schema.org";
 const EXPECTED_BOOKS = 27;
 const EXPECTED_CHAPTERS = 260;
 const MAIN_OPEN = '<main id="main" role="main" tabindex="-1">';
+const OG_W = 1200, OG_H = 630, OG_MAX_PNG = 200 * 1024;
+const OG_XMLNS = "http:" + "//www.w3.org/2000/svg"; const OG_GROUP_COLORS = { Gospels: "#0066cc", History: "#8a5a12", "Paul's letters": "#3d348b", "General letters": "#0e7a5f", Prophecy: "#92215c" };
+const OG_BOOK_PATHS = '<path d="M2 4.5C4.5 3 7 3 12 6c5-3 7.5-3 10-1.5v15c-2.5-1.5-5-1.5-10 1.5-5-3-7.5-3-10-1.5z"/><path d="M12 6v15"/>';
 
 function escHtml(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -164,6 +169,11 @@ function applyHead(html, page) {
   out = setMeta(out, "property", "og:title", page.title);
   out = setMeta(out, "property", "og:url", page.canonical);
   out = setMeta(out, "property", "og:description", page.description);
+  if (page.ogImage) {
+    out = setMeta(out, "property", "og:image", page.ogImage);
+    out = setMeta(out, "property", "og:image:width", String(OG_W));
+    out = setMeta(out, "property", "og:image:height", String(OG_H));
+  }
   out = setMeta(out, "name", "twitter:title", page.title);
   out = setMeta(out, "name", "twitter:description", page.description);
   return injectLd(out, page.graph);
@@ -297,6 +307,69 @@ function bookArticle(app, entry, prefix, prevBook, nextBook) {
     "</article>",
   ].join("\n");
 }
+function wrapOgText(text, maxChars, maxLines) {
+  const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const word of words) {
+    if (line && (line + " " + word).length > maxChars) { lines.push(line); line = word; }
+    else line = line ? line + " " + word : word;
+    if (lines.length >= maxLines) break;
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  return lines;
+}
+function ogCard(card) {
+  const color = OG_GROUP_COLORS[card.group] || "#0066cc";
+  const size = card.title.length <= 14 ? 88 : card.title.length <= 22 ? 68 : 54;
+  const sub = wrapOgText(card.subtitle, 54, 3)
+    .map((l, i) => '<tspan x="80" dy="' + (i === 0 ? 0 : 42) + '">' + escHtml(l) + "</tspan>").join("");
+  return [
+    '<svg xmlns="' + OG_XMLNS + '" width="1200" height="630" viewBox="0 0 1200 630">',
+    '<rect width="1200" height="630" fill="#faf7f0"/><rect y="616" width="1200" height="14" fill="' + color + '"/>',
+    '<g transform="translate(864,168) scale(13)" fill="none" stroke="' + color + '" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">' + OG_BOOK_PATHS + "</g>",
+    '<text x="80" y="118" font-family="Georgia,serif" font-size="27" letter-spacing="3" fill="' + color + '">' + escHtml(card.kicker) + "</text>",
+    '<text x="80" y="292" font-family="Georgia,serif" font-weight="bold" font-size="' + size + '" fill="#1a1a2e">' + escHtml(card.title) + "</text>",
+    '<text x="80" y="368" font-family="Georgia,serif" font-size="30" fill="#444455">' + sub + "</text>",
+    '<text x="80" y="572" font-family="Georgia,serif" font-size="24" fill="#777788">Berean Standard Bible (BSB) · New Testament Atlas</text>',
+    "</svg>",
+  ].join("\n") + "\n";
+}
+function findChrome() {
+  const env = process.env;
+  const candidates = [env.CHROME_PATH, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    env.ProgramFiles && env.ProgramFiles + "\\Google\\Chrome\\Application\\chrome.exe",
+    env["ProgramFiles(x86)"] && env["ProgramFiles(x86)"] + "\\Microsoft\\Edge\\Application\\msedge.exe",
+    env.LOCALAPPDATA && env.LOCALAPPDATA + "\\Google\\Chrome\\Application\\chrome.exe", "google-chrome-stable", "google-chrome", "chrome", "chromium", "msedge"];
+  for (const c of candidates) {
+    if (!c) continue;
+    if (c.includes("\\") || c.includes("/")) { if (existsSync(c)) return c; continue; }
+    if (spawnSync(c, ["--version"], { timeout: 5000 }).status === 0) return c;
+  }
+  return null;
+}
+function isValidOgPng(png) { return png.length >= 24 && png.length <= OG_MAX_PNG && png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) && png.readUInt32BE(16) === OG_W && png.readUInt32BE(20) === OG_H; }
+function renderOgPng(browser, svgFile, pngFile) {
+  rmSync(pngFile, { force: true });
+  const args = ["--headless", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "--disable-extensions", "--no-first-run",
+    "--window-size=1200,630", "--force-device-scale-factor=1",
+    "--screenshot=" + pngFile, pathToFileURL(svgFile).href];
+  let ok = false;
+  try { ok = spawnSync(browser, args, { encoding: "utf8", timeout: 30000 }).status === 0 && isValidOgPng(readFileSync(pngFile)); } catch { ok = false; }
+  if (!ok) rmSync(pngFile, { force: true });
+  return ok;
+}
+function writeOgAssets(pages, browser) {
+  let pngs = 0, fails = 0;
+  for (const p of pages) { mkdirSync(dirname(p.og.svgFile), { recursive: true }); writeFileSync(p.og.svgFile, p.og.svg, "utf8"); rmSync(p.og.pngFile, { force: true }); }
+  if (!browser) { console.log("og: SKIP png (no headless Chrome/Edge found or --no-og-png; og:image uses .svg)"); return { pngs: 0, fails: 0 }; }
+  for (const p of pages) {
+    if (renderOgPng(browser, p.og.svgFile, p.og.pngFile)) { pngs++; p.html = setMeta(p.html, "property", "og:image", p.og.pngUrl); }
+    else if (++fails <= 3) console.log("og: SKIP png render failed for " + p.og.pngFile + " (og:image uses .svg)");
+  }
+  console.log("og: wrote " + pages.length + " svg cards; png " + pngs + " rendered, " + fails + " failed (browser " + browser + ")");
+  return { pngs: pngs, fails: fails };
+}
 function buildPages(shell, app, books, flat, base, outDir) {
   const pages = [];
   let verseCount = 0;
@@ -313,9 +386,11 @@ function buildPages(shell, app, books, flat, base, outDir) {
         description: entry.book.name + " in the New Testament Atlas: " + snippet(intro, 150) + " Read all " + entry.chapters.length + " chapters in the Berean Standard Bible (BSB).",
         canonical: base + entry.slug + "/",
         ogType: "book",
+        ogImage: base + entry.slug + "/og.svg",
         graph: bookGraph(entry, base),
         article: bookArticle(app, entry, prefix, i > 0 ? books[i - 1] : null, i + 1 < books.length ? books[i + 1] : null),
       }),
+      og: { svgFile: join(outDir, entry.slug, "og.svg"), pngFile: join(outDir, entry.slug, "og.png"), pngUrl: base + entry.slug + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + String(entry.book.group || "").toUpperCase(), title: entry.book.name, subtitle: intro, group: entry.book.group }) },
     });
   }
   for (const entry of flat) {
@@ -329,9 +404,11 @@ function buildPages(shell, app, books, flat, base, outDir) {
         description: "Read " + refName(entry) + " in the Berean Standard Bible (BSB): " + snippet(entry.verses[0].text, 120) + " (" + entry.verses.length + " verses)",
         canonical: base + entry.slug + "/" + entry.ch + "/",
         ogType: "article",
+        ogImage: base + entry.slug + "/" + entry.ch + "/og.svg",
         graph: chapterGraph(entry, base),
         article: chapterArticle(entry, prefix),
       }),
+      og: { svgFile: join(outDir, entry.slug, String(entry.ch), "og.svg"), pngFile: join(outDir, entry.slug, String(entry.ch), "og.png"), pngUrl: base + entry.slug + "/" + entry.ch + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + String(entry.book.group || "").toUpperCase() + " · CHAPTER " + entry.ch + " OF " + entry.bookTotal, title: refName(entry), subtitle: entry.verses[0].text, group: entry.book.group }) },
     });
   }
   return { pages: pages, verseCount: verseCount };
@@ -348,7 +425,7 @@ function sitemapXml(books, base) {
   return { xml: xml, count: urls.length };
 }
 function parseArgs(argv) {
-  const opts = { outDir: null, base: DEFAULT_BASE, help: false };
+  const opts = { outDir: null, base: DEFAULT_BASE, help: false, noOgPng: false };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") opts.help = true;
@@ -356,6 +433,7 @@ function parseArgs(argv) {
     else if (arg.startsWith("--out=")) opts.outDir = arg.slice(6);
     else if (arg === "--base") { i++; if (!argv[i]) throw new Error("--base needs a URL"); opts.base = argv[i]; }
     else if (arg.startsWith("--base=")) opts.base = arg.slice(7);
+    else if (arg === "--no-og-png") opts.noOgPng = true;
     else throw new Error("unknown argument: " + arg);
   }
   return opts;
@@ -377,7 +455,7 @@ function writePages(pages, outDir, sitemap) {
   writeFileSync(sitemapPath, sitemap.xml, "utf8");
 }
 function printUsage() {
-  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>]");
+  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>] [--no-og-png]\nEach page also gets og.svg plus og.png (1200x630) via a probed headless Chrome/Edge when available; --no-og-png skips PNG rendering (og:image then points at the .svg).");
   console.log("Writes prerendered book/chapter pages plus sitemap.xml. Defaults: prerender/, canonical site origin.");
   console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
 }
@@ -400,9 +478,12 @@ function main() {
     process.exitCode = 1;
     return;
   }
+  const browser = opts.noOgPng ? null : findChrome();
   const built = buildPages(shell, app, books, flat, base, outDir);
   const sitemap = sitemapXml(books, base);
+  const og = writeOgAssets(built.pages, browser);
   writePages(built.pages, outDir, sitemap);
+  if (og.fails > 0) process.exitCode = 1;
   console.log("prerender: wrote " + flat.length + " chapter pages + " + books.length + " book pages (" + built.pages.length + " pages, " + built.verseCount + " verses) to " + outDir);
   console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")");
 }

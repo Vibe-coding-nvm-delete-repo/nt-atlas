@@ -1,30 +1,43 @@
 NT Atlas — NOTICE inventory (US-249)
 
-This file inventories the bundled text, font and image classes in NT
-Atlas that have been mapped to a row below, with its licence position,
-so that reuse rights are as unambiguous as those rows allow. It does
-not guarantee that every bundled asset is mapped: anything without a
-row is licence-choice-pending under row 10, and no restricted asset
-should be assumed cleared merely because it ships. Wording below
-matches the source records in assets/bibliography.js
-(NTApp.BIBLIOGRAPHY and
-NTApp.DATA_PACK) and the reader notices in assets/notices.js; quoted
-phrases are those sources' own words. Stable citation ids are given
-in brackets. Where the repository states authorship or origin but no
-reuse licence, the row is marked licence-choice-pending — nothing is
-invented here, and no rights should be assumed (see LICENSE).
+This file inventories every bundled text, font, image, code, data and
+documentation asset class shipped in NT Atlas, mapped to a row below
+with its licence position, so reuse rights are as unambiguous as those
+rows allow. Completeness scope: the "Complete tracked-file map" at the
+end of this file lists every file tracked in git (`git ls-files`) in
+this repository exactly once, under its primary NOTICE row, so every
+tracked bundled asset maps to a row. A mixed-content file (for example
+assets/meta.js, whose GREEK table is Strong's-keyed under row 3 while
+its book data is original under row 4) maps to every row its content
+touches; the map's primary row is for coverage checking and does not
+narrow the other rows. Files generated at build time into gitignored
+directories are mapped under row 19; they are not tracked assets.
+Wording below matches the source records in assets/bibliography.js
+(NTApp.BIBLIOGRAPHY and NTApp.DATA_PACK) and the reader notices in
+assets/notices.js where quoted; quoted phrases are those sources' own
+words. Stable citation ids are given in brackets. Where the repository
+states authorship or origin but no reuse licence, the row is marked
+licence-choice-pending — nothing is invented here, and no rights should
+be assumed (see LICENSE, which grants nothing until the maintainers
+file a licence choice there).
 
 1. Reader text — Berean Standard Bible (BSB) [BSB-2020]
    Bundled New Testament text (assets/nt-data.js), generated from the
    BSB USFX via eBible.org/open-bibles; NA28-based Greek text, 7,941
    verses. Source record: "Free to copy and share as bundled - cite
    this id for the wording used." Reader notice adds: "for wider
-   reuse, check the publisher's terms."
+   reuse, check the publisher's terms." tools/build-data.py's header
+   describes the same USFX source as "public domain / CC0 via
+   eBible.org, mirrored in seven1m/open-bibles"; this inventory does
+   not choose between or beyond those wordings — the row's licence
+   position is the BIBLIOGRAPHY record quoted here.
 
 2. Compare pilot verses — King James Version (KJV) [KJV-1611]
    "Public-domain KJV wording for a handful of key verses in the
    Compare pilot (assets/translations-compare.js) only; the full KJV
-   text is not bundled and is not the reader text."
+   text is not bundled and is not the reader text." KJV also appears
+   in the short OT excerpts of assets/ot-quote.js (row 14); no other
+   KJV text is bundled.
 
 3. Greek word keys — Strong's numbering [STR-1890]
    "Greek terms are keyed by Strong's G-numbers with
@@ -32,6 +45,10 @@ invented here, and no rights should be assumed (see LICENSE).
    meta.js GREEK). Only the numbering/alignment is Strong's-derived;
    definitions and notes here are this app's own wording." Reader
    notice: "Greek terms use Strong's G-numbers as reference keys only."
+   The same keys-only position covers assets/lexicon.js ("Definitions
+   and notes are this app's own") and the two TERM_EXTRA_GREEK terms
+   in assets/views-terms.js (503 anothen, 3874 parakletos), which
+   assets/greek-occurrences.js aligns with meta.js GREEK.
 
 4. Original notes, study data and code — NT Atlas [NTA-2026]
    "This app's own verse notes, chapter summaries and study data,
@@ -40,7 +57,18 @@ invented here, and no rights should be assumed (see LICENSE).
    versions, so record the version with any quotation." Author of
    record: "NT Atlas maintainers". Licence-choice-pending: the
    repository records original authorship but states no licence for
-   reusing this material; see LICENSE.
+   reusing this material; see LICENSE. This row is the primary row
+   for every app code file and study-data file not primarily mapped
+   to rows 1-3 or 6-18 (see the map): app bootstrap, state, utility
+   and view code; the meta/character/teaching/place/doctrine/
+   glossary-adjacent study datasets; verse notes (also row 5);
+   quizzes, plans, journal/prayer/care features; search, audio,
+   print, presenter, export and accessibility features; and the
+   Spanish chrome strings in assets/i18n.js (the UI strings the
+   app itself wrote; Bible text remains BSB English). Runtime
+   outputs a reader generates (backups, exports, verse-card images,
+   QR images) are not bundled assets; their BSB verse text follows
+   row 1 and the app's own framing around it follows this row.
 
 5. Named commentaries behind the notes [COM-TRAD]
    Per-book scholar lines and reading lists name real commentaries
@@ -49,7 +77,9 @@ invented here, and no rights should be assumed (see LICENSE).
    short wording informed by those traditions; they do not copy
    commentary text. Check the originals before teaching or
    publishing." Reader notice: "informed by the commentaries named
-   per book — credited, not copied."
+   per book — credited, not copied." Copyright in the named
+   commentaries themselves stays with their own publishers; no
+   commentary text is bundled.
 
 6. Lectionary pattern credit [LEC-RCL]
    "The Sunday pilot (assets/lectionary.js) follows the Revised
@@ -61,15 +91,28 @@ invented here, and no rights should be assumed (see LICENSE).
    "Links to publisher sites (only when you turn them on) are
    outbound navigation only; no ESV, NRSVue or other publisher text
    ships in this app." Linked sites remain under their own terms.
+   The link-building code is assets/translation-links.js (row 4
+   code); the linked text is never bundled or fetched into the app.
 
 8. Fonts and icons — system fonts, self-drawn icons
-   No third-party font or icon files are bundled. Text renders in
-   system font stacks named in assets/style.css (e.g. -apple-system,
-   "Segoe UI", Georgia, Verdana); there is no @font-face webfont.
-   Icons are the app's own inline SVG set (assets/icons.js, 24x24
-   stroke style) plus the app's own icon image files (assets/icon.svg
-   and the PNGs generated from it by tools/make-icons.mjs).
+   No third-party font or icon files are bundled, and there is no
+   @font-face webfont anywhere in the tracked files. Text renders in
+   system font stacks named in assets/style.css (--font-ui and
+   --font-read, e.g. -apple-system, "Segoe UI", Georgia, Verdana);
+   the reader's three font choices only re-point --font-read at
+   other system stacks. Icons are the app's own inline SVG set
+   (assets/icons.js, 24x24 stroke style) plus the app's own brand
+   mark and its rasterisations: assets/icon.svg and the six PNGs
+   generated from it by tools/make-icons.mjs (assets/icon-16.png,
+   assets/icon-32.png, assets/icon-192.png, assets/icon-512.png,
+   assets/icon-maskable-512.png, assets/apple-touch-icon.png).
    Licence-choice-pending for reuse, as with other original material.
+   The only other tracked image files are the test baselines of
+   row 16; every other image in the app is inline SVG drawn by the
+   app itself (rows 8 and 11, the schematic map in
+   assets/places-map.js / assets/views-map.js, the print covers in
+   assets/print-covers.js, and the chevron data-URI in
+   assets/style.css) — no third-party image set ships.
 
 9. Data-pack file map (NTApp.DATA_PACK, assets/bibliography.js)
    text: assets/nt-data.js — "Berean Standard Bible text; free to
@@ -81,7 +124,10 @@ invented here, and no rights should be assumed (see LICENSE).
      [COM-TRAD, NTA-2026]."
    ot-quotes-and-cross-refs: assets/ot-quotes.js, assets/ot-quote.js,
      assets/cross-refs.js — "NT Atlas original notes keyed by
-     passage [NTA-2026]."
+     passage [NTA-2026]." For assets/ot-quote.js that DATA_PACK
+     string covers its own one-sentence notes; its excerpt text
+     (Septuagint Greek and KJV English) is mapped separately at
+     row 14, per that file's own header.
    translation-pilot: assets/translations-compare.js — "King James
      Version pilot verses only; public domain [KJV-1611]."
    glossary-and-lexicon: assets/glossary-terms.js, assets/lexicon.js,
@@ -92,13 +138,22 @@ invented here, and no rights should be assumed (see LICENSE).
      reproduced [LEC-RCL]."
    bibliography: assets/bibliography.js — "Structured records in
      this file; per-book notes above are original [COM-TRAD]."
+   This DATA_PACK manifest (version "1") covers only the files it
+   lists; the Complete tracked-file map below is the full-repo
+   inventory, including the many app code and study-data files the
+   data pack does not list (row 4).
 
 10. Anything not mapped above — licence-choice-pending
-    Bundled material with no row in this inventory has no recorded
-    licence and no licence is granted for it (see LICENSE). US-249
-    acceptance requires every bundled asset to map to a NOTICE row;
-    until a maintainer maps it here, treat it as unlicensed and do
-    not redistribute it.
+   The Complete tracked-file map below maps every file tracked in git
+   at this writing to a primary row, so no tracked bundled asset is
+   currently unmapped. A future tracked file with no map entry has
+   no recorded licence and no licence is granted for it (see
+   LICENSE): add its NOTICE row and map entry before shipping it,
+   and treat it as unlicensed — do not redistribute it — until then.
+   The genuine remainders that mapping cannot close from repository
+   records alone are stated at rows 1, 12, 14 and 19; they are
+   mapped classes with an unrecorded particular (publisher terms,
+   per-item translator, LXX edition), not unmapped assets.
 
 11. Decorative illustrations — assets/illustrations.js
     "Decorative inline SVG illustrations (geometric, minimal)" plus,
@@ -119,6 +174,9 @@ invented here, and no rights should be assumed (see LICENSE).
     is never presented as a verbatim quote from the ancient author."
     Excerpts reuse public-domain translations as described;
     paraphrases are original wording, licence-choice-pending.
+    Remainder: the per-item translator beyond that header (for
+    example which older rendering stands behind a given Pliny
+    excerpt) is not recorded per item in this repository.
 
 13. Hymn and song index — assets/hymns.js
     "Licence-safe by construction: this file carries only titles, tune
@@ -127,3 +185,155 @@ invented here, and no rights should be assumed (see LICENSE).
     links, so it works fully offline and reproduces no restricted
     text." Titles/tunes/refs are reference data; the theme labels are
     this app's own wording, licence-choice-pending for reuse.
+
+14. OT quotation excerpts — assets/ot-quote.js [LXX/KJV]
+    The file's own header: "Curated short excerpts only (1-2 clauses):
+    Greek from the Septuagint (LXX, public-domain text) and English
+    from the King James Version (public domain), each labelled with
+    source + licence in the panel." Coverage is the 15 entries of
+    NTApp.OT_QUOTE_TEXTS; the one-sentence notes beside them are
+    this app's own wording (row 4). Remainder: the file records no
+    specific LXX edition, so no edition-specific term beyond the
+    file's own "public-domain text" claim is recorded here.
+    assets/ot-quotes.js (the 49-row index) and assets/quote-tiers.js
+    carry refs and this app's own connection notes only — no OT
+    passage text (row 4).
+
+15. Site shell, styles and meta files — NT Atlas [NTA-2026]
+    index.html (page shell, script load order, canonical/JSON-LD
+    metadata), 404.html, assets/style.css (all styling, including
+    the system font stacks of row 8), sw.js (offline service
+    worker), manifest.webmanifest (installable-app manifest naming
+    the row 8 icons), robots.txt, sitemap.xml and package.json are
+    this app's own files: licence-choice-pending for reuse, as with
+    other original material (see LICENSE). No webfont, image or
+    stylesheet is loaded from outside the repository.
+
+16. Tracked derived sidecars and test baselines
+    assets/verse-hashes.json is generated by tools/build-data.py
+    from the same BSB USFX source as row 1 (its source URL and
+    sha256 algorithm are recorded in the file): per-verse hashes of
+    the BSB text, so its licence position follows row 1; the app
+    never reads it at runtime. tools/baselines/manifest.json and
+    the four PNG screenshots in tools/baselines/ (overview and
+    read-john3 at 1280x900 and 390x844) are test fixtures generated
+    by tools/e2e-smoke.mjs (driver recorded in the manifest as
+    playwright-chromium) from this app's own rendering; the BSB
+    words visible in them follow row 1 and the captures themselves
+    are licence-choice-pending original material (see LICENSE).
+    They are verification fixtures, not app assets.
+
+17. Build and verification tools — NT Atlas [NTA-2026]
+    tools/build-data.py (row 1/16 generator), tools/build-data-pack.mjs,
+    tools/static-api.mjs, tools/prerender.mjs, tools/make-icons.mjs
+    (row 8 generator), tools/server.mjs, tools/verify.mjs,
+    tools/a11y-check.mjs, tools/e2e-smoke.mjs (row 16 generator),
+    tools/perf-baseline.mjs and tools/perf-throttled.mjs are this
+    app's own scripts, dependency-free apart from Node/Python
+    standard libraries and the browser harness e2e-smoke.mjs can
+    drive: licence-choice-pending for reuse (see LICENSE). Their
+    generated outputs are mapped at row 19.
+
+18. Documentation and project files — NT Atlas [NTA-2026]
+    README.md, CONTRIBUTING.md, EPIC.md, LICENSE (the grants-nothing
+    notice itself), this NOTICE file, .gitignore and docs/*.md
+    (a11y-checklist, charter, code-of-conduct, credits, errata,
+    feasibility-audit, perf-baseline, support, testing) are this
+    project's own documentation: licence-choice-pending for reuse
+    (see LICENSE). docs/credits.md is an opt-in contributor registry
+    and currently lists no credited contributors.
+
+19. Generated outputs in gitignored directories — not tracked assets
+    dist/, api/, prerender/, node_modules/ and tools/__pycache__/
+    are gitignored build outputs, not tracked bundled assets, and
+    are excluded from the map below. When regenerated they contain
+    only mapped material re-emitted by row 17 tools:
+    tools/build-data-pack.mjs writes dist/nt-data-pack.json,
+    dist/nt-atlas.usfm (the row 1 BSB text as USFM), a verbatim copy
+    of LICENSE as dist/LICENCE.txt, dist/CITATION.txt and
+    dist/checksums.sha256; tools/static-api.mjs writes the api/v1/
+    JSON chapter files (row 1 text with row 4 metadata);
+    tools/prerender.mjs writes prerender/ chapter pages likewise.
+    If any such output is redistributed, its licence position
+    follows its source rows above plus LICENSE — redistribution
+    does not clear the licence-choice-pending rows. Remainder:
+    row 1's wider-reuse caveat applies to every BSB-bearing output.
+
+Complete tracked-file map (primary NOTICE row per tracked file)
+BEGIN-TRACKED-FILE-MAP
+Row 1: assets/nt-data.js
+Row 2: assets/translations-compare.js
+Row 3: assets/glossary-terms.js, assets/greek-occurrences.js,
+  assets/lexicon.js
+Row 4: assets/acts-speeches.js, assets/allusions.js,
+  assets/app.js, assets/argument-outlines.js, assets/art-toggle.js,
+  assets/audio-extras.js, assets/background-cards.js,
+  assets/backup-reminder.js, assets/bookmarks.js,
+  assets/calendar-export.js, assets/care.js, assets/changelog.js,
+  assets/chapter-quiz.js, assets/chapter-summaries.js,
+  assets/character-arcs.js, assets/characters.js, assets/citation.js,
+  assets/comfort.js, assets/contested-passages.js, assets/cross-refs.js,
+  assets/deck-share.js, assets/diagnostics.js,
+  assets/difficult-passages.js, assets/discussion.js,
+  assets/doctrines.js, assets/epistle-occasions.js,
+  assets/evangelist-itineraries.js, assets/evangelist-uniques.js,
+  assets/focus-mode.js, assets/foundations.js, assets/genealogies.js,
+  assets/genre-guides.js, assets/goto-resolve.js, assets/highlights.js,
+  assets/i18n.js, assets/journal-export.js, assets/journal-templates.js,
+  assets/kids-print.js, assets/lite-mode.js, assets/meta.js,
+  assets/migration-import.js, assets/minors.js, assets/notices.js,
+  assets/ot-quotes.js, assets/packet.js, assets/parallel-context.js,
+  assets/paul-chronology.js, assets/pip-reader.js, assets/places-map.js,
+  assets/places.js, assets/prayer-tracker.js, assets/presenter.js,
+  assets/print-covers.js,
+  assets/progress-export.js, assets/qr-presenter.js,
+  assets/question-paths.js, assets/quote-tiers.js,
+  assets/reading-ruler.js, assets/reading-scaffold.js,
+  assets/remainder-101-102.js, assets/rev-symbols.js,
+  assets/shortcuts.js, assets/single-verse-notes.js, assets/state.js,
+  assets/switch-nav.js, assets/teachings.js, assets/textual-variants.js,
+  assets/theme-trails.js, assets/thumb-sheet.js, assets/util.js,
+  assets/verse-actions.js, assets/verse-card.js, assets/verse-range.js,
+  assets/verse-notes-acts.js, assets/verse-notes-gospels.js,
+  assets/verse-notes-hebrews.js, assets/verse-notes-paul.js,
+  assets/verse-notes-paul2.js, assets/verse-notes-revelation.js,
+  assets/views-bookmarks.js, assets/views-characters.js,
+  assets/views-context.js, assets/views-difficult.js,
+  assets/views-doctrines.js, assets/views-map.js,
+  assets/views-memorize.js, assets/views-missing.js, assets/views-notes.js,
+  assets/views-overview.js, assets/views-parallels.js,
+  assets/views-places.js, assets/views-plans.js, assets/views-quotes.js,
+  assets/views-read.js, assets/views-search.js, assets/views-speeches.js,
+  assets/views-symbols.js, assets/views-teachings.js, assets/views-terms.js,
+  assets/views-timeline.js, assets/views-trails.js, assets/welcome.js
+Row 6: assets/lectionary.js
+Row 7: assets/translation-links.js
+Row 8: assets/apple-touch-icon.png, assets/icon-16.png, assets/icon-192.png,
+  assets/icon-32.png, assets/icon-512.png, assets/icon-maskable-512.png,
+  assets/icon.svg, assets/icons.js
+Row 9: assets/bibliography.js
+Row 11: assets/illustrations.js
+Row 12: assets/ancient-excerpts.js
+Row 13: assets/hymns.js
+Row 14: assets/ot-quote.js
+Row 15: 404.html, assets/style.css, index.html, manifest.webmanifest,
+  package.json, robots.txt, sitemap.xml, sw.js
+Row 16: assets/verse-hashes.json, tools/baselines/manifest.json,
+  tools/baselines/overview-1280x900.png,
+  tools/baselines/overview-390x844.png,
+  tools/baselines/read-john3-1280x900.png,
+  tools/baselines/read-john3-390x844.png
+Row 17: tools/a11y-check.mjs, tools/build-data-pack.mjs, tools/build-data.py,
+  tools/e2e-smoke.mjs, tools/make-icons.mjs, tools/perf-baseline.mjs,
+  tools/perf-throttled.mjs, tools/prerender.mjs, tools/server.mjs,
+  tools/static-api.mjs, tools/verify.mjs
+Row 18: .gitignore, CONTRIBUTING.md, EPIC.md, LICENSE, NOTICE, README.md,
+  docs/a11y-checklist.md, docs/charter.md, docs/code-of-conduct.md,
+  docs/credits.md, docs/errata.md, docs/feasibility-audit.md,
+  docs/perf-baseline.md, docs/support.md, docs/testing.md
+END-TRACKED-FILE-MAP
+Rows 5 and 10 have no primary-row files: row 5 informs the row 4
+notes and the row 9 bibliography, and row 10 is the rule for any
+future tracked file absent from this map.
+
+

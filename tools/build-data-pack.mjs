@@ -1,5 +1,5 @@
 // US-246 (data-pack slice): build a versioned, reproducible data pack from
-// the shipped app data. Regenerate: node tools/build-data-pack.mjs [--out PATH]
+// the shipped app data. Regenerate: node tools/build-data-pack.mjs [--out PATH] [--date=YYYY-MM-DD]
 // Default output: dist/nt-data-pack.json (parent-owned; see gitignore note
 // printed by this tool). Pure Node, no dependencies, no network.
 //
@@ -22,8 +22,11 @@
 // the ot-quote UI module) are checksum-pinned only, not embedded.
 //
 // Determinism: object keys are sorted recursively, books/chapters/verses are
-// emitted in canonical order, and no timestamp is written, so identical
-// inputs produce byte-identical output. Self-gate: exits non-zero without
+// emitted in canonical order, and no timestamp is written into the pack, so
+// identical inputs produce byte-identical pack output. CITATION.txt alone
+// carries an emitted date ("--date=YYYY-MM-DD", default today UTC; invalid
+// values fall back to today), so pin --date for a byte-identical CITATION.txt.
+// Self-gate: exits non-zero without
 // writing the pack if the verse count is not 7,941 or any checksum is bad.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -252,6 +255,31 @@ function buildCitation(dataPack, pkgVersion, counts) {
     "version and the checksums in this file with any quotation.";
 }
 
+function isValidISODate(s) {
+  if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const p = s.split("-");
+  const y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+  const dt = new Date(Date.UTC(2000, m - 1, d));
+  dt.setUTCFullYear(y);
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function todayUTC() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function parseDateArg(argv) {
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--date" && argv[i + 1]) return isValidISODate(argv[i + 1]) ? argv[i + 1] : todayUTC();
+    if (arg.startsWith("--date=")) {
+      const v = arg.slice(7);
+      return isValidISODate(v) ? v : todayUTC();
+    }
+  }
+  return todayUTC();
+}
+
 function parseOutArg(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -285,9 +313,9 @@ function collectFailures(counts, checksums, usfmVerses, usfmHeadings, sourceHead
   return failures;
 }
 
-function buildCitationText(dataPack, pkgVersion, counts, usfmHeadings) {
+function buildCitationText(dataPack, pkgVersion, counts, usfmHeadings, emittedDate) {
   const lines = [
-    buildCitation(dataPack, pkgVersion, counts),
+    buildCitation(dataPack, pkgVersion, counts) + ", emitted " + emittedDate,
     "",
     "Release: NT Atlas " + pkgVersion + "; data pack " + dataPack.name + " v" + dataPack.version + ".",
     "Contents: " + counts.books + " books / " + counts.chapters + " chapters / " + counts.verses +
@@ -317,7 +345,7 @@ function buildPack(app, dataPack, includes, counts, usfm, checksums, generatedFr
     licenceByGroup: licenceByGroup(includes),
     name: dataPack.name,
     notesByFile,
-    scope: "Embedded: BSB text as USFM (with \\s5 section headings from the shipped nt-data headings), merged verse notes, OT-quotes rows, cross-references. Sidecars written alongside this pack: nt-atlas.usfm (same USFM text), LICENCE.txt (verbatim copy of repo LICENSE), CITATION.txt (recommended citation), checksums.sha256 (source pins incl LICENSE/NOTICE plus pack and sidecars; excludes itself and the payload/usfm pseudo-entry). Checksum-pinned only (see generatedFrom): remaining DATA_PACK groups and the ot-quote UI module. Licence texts are pinned by checksum (LICENSE, NOTICE) and copied as LICENCE.txt. No timestamp is emitted, for byte-determinism.",
+    scope: "Embedded: BSB text as USFM (with \\s5 section headings from the shipped nt-data headings), merged verse notes, OT-quotes rows, cross-references. Sidecars written alongside this pack: nt-atlas.usfm (same USFM text), LICENCE.txt (verbatim copy of repo LICENSE), CITATION.txt (recommended citation), checksums.sha256 (source pins incl LICENSE/NOTICE plus pack and sidecars; excludes itself and the payload/usfm pseudo-entry). Checksum-pinned only (see generatedFrom): remaining DATA_PACK groups and the ot-quote UI module. Licence texts are pinned by checksum (LICENSE, NOTICE) and copied as LICENCE.txt. No timestamp is emitted in the pack, for byte-determinism; CITATION.txt carries an emitted date (default today UTC, pin with --date=YYYY-MM-DD).",
     version: dataPack.version
   };
   return {
@@ -364,7 +392,8 @@ function main() {
   // failure (or a missing LICENSE) leaves the output directory untouched.
   const licenceBytes = readFileSync(join(ROOT, "LICENSE"));
   const pkgVersion = pkg.version || "unknown";
-  const citationText = buildCitationText(dataPack, pkgVersion, counts, usfmHeadings);
+  const emittedDate = parseDateArg(process.argv.slice(2));
+  const citationText = buildCitationText(dataPack, pkgVersion, counts, usfmHeadings, emittedDate);
   const pack = buildPack(app, dataPack, includes, counts, usfm, checksums, generatedFrom, notesByFile, pkgVersion);
   const packJson = JSON.stringify(sortDeep(pack), null, 2) + "\n";
   const outPath = parseOutArg(process.argv.slice(2));
@@ -389,6 +418,7 @@ function main() {
   console.log("books/chapters/verses: " + counts.books + "/" + counts.chapters + "/" + counts.verses);
   console.log("usfmVerses/usfmHeadings: " + usfmVerses + "/" + usfmHeadings);
   console.log("verseNotes/otQuotes/xrefs: " + counts.verseNotes + "/" + counts.otQuotes + "/" + counts.xrefs);
+  console.log("citation emitted: " + emittedDate);
   printLines("sha256 ", Object.keys(checksums).sort().map((key) => checksums[key] + "  " + key));
   console.log("NOTE gitignore: " + gitignoreNote() + " - dist/ is ignored when .gitignore mentions dist; the generated pack is a build artefact, regenerate with this tool.");
 }

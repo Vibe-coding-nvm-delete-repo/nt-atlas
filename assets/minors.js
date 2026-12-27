@@ -8,7 +8,16 @@
      of own key "nt-atlas-minor-flagged" when present and well-formed and
      S.minorFlagged; an absent/malformed own key contributes nothing and
      never hides S entries). state.js does not yet whitelist
-     S.minorFlagged, so the own key is the durable store.
+     S.minorFlagged, so the own key is the durable store. US-227 remainder:
+     Continue/Skip-for-now and persisted deferral live in views-read.js;
+     this file owns the durable deferred set under own key
+     "nt-atlas-minor-flagged-deferred" (NTApp.MINOR_DEFERRED_KEY) via
+     NTApp.minorDeferred()/minorDeferFlagged(key)/minorUndeferFlagged(key)/
+     isFlaggedDeferred(key)/minorDeferredCount(), plus the guardian-list
+     fragment NTApp.minorDeferredHtml() + NTApp.wireMinorDeferred(el) and
+     NTApp.resetMinorDeferred(pin) (PIN-checked when a PIN is set, plain
+     reset honestly when none is; Promise<boolean>). Deferral is not a
+     read mark and never opens a verse by itself.
    - US-228 slice (this file): NTApp.minorConsent()/setMinorConsent(given, by?)
      under own key "nt-atlas-minor-consent" ({given, by, at}; only the band
      string lives in ui.minorBand, never a birthdate) and async
@@ -82,7 +91,8 @@ var MINOR_CSS = "@media screen{"
   + "html[data-minor=\"6-9\"] [data-care-open],html[data-minor=\"10-12\"] [data-care-open],"
   + "html[data-minor=\"6-9\"] [data-va-pub-toggle],html[data-minor=\"10-12\"] [data-va-pub-toggle],"
   + "body[data-minor=\"young\"] #discussionBtn,body[data-minor=\"young\"] [data-care-open],"
-  + "body[data-minor=\"young\"] [data-va-pub-toggle]{display:none!important}}";
+  + "body[data-minor=\"young\"] [data-va-pub-toggle]{display:none!important}"
+  + ".minor-deferred{scroll-margin-top:calc(var(--anchor-offset,150px) + 104px)}}";
 
 NTApp.MINOR_BANDS = {
   "none": { label: "Off", simpleHome: false, hideAdultSurfaces: false, listenDefault: false, kidsShortVerses: false, suppressBrokenStreak: false },
@@ -99,23 +109,11 @@ function minorNormalize(band) { if (band === "off") return "none"; return (typeo
 function minorBand() { var ui = NTApp.S && NTApp.S.ui; var v = ui ? minorNormalize(ui.minorBand) : null; return v || "none"; }
 function minorSettings(band) { var b = (band === undefined) ? minorBand() : minorNormalize(band); if (!b) return null; var s = NTApp.MINOR_BANDS[b]; return { label: s.label, simpleHome: s.simpleHome, hideAdultSurfaces: s.hideAdultSurfaces, listenDefault: s.listenDefault, kidsShortVerses: !!s.kidsShortVerses, suppressBrokenStreak: !!s.suppressBrokenStreak }; }
 function minorDocEl() { return (typeof document !== "undefined" && document.documentElement) || null; }
-function minorEnsureStyle() {
-  if (typeof document === "undefined" || !document.createElement) return;
-  try { if (document.getElementById && document.getElementById("minorStyle")) return; var el = document.createElement("style"); el.id = "minorStyle"; el.textContent = MINOR_CSS; var host = document.head || document.documentElement || document.body; if (host && host.appendChild) host.appendChild(el); } catch (e) { /* minimal mock document: CSS is best-effort */ }
-}
+function minorEnsureStyle() { if (typeof document === "undefined" || !document.createElement) return; try { if (document.getElementById && document.getElementById("minorStyle")) return; var el = document.createElement("style"); el.id = "minorStyle"; el.textContent = MINOR_CSS; var host = document.head || document.documentElement || document.body; if (host && host.appendChild) host.appendChild(el); } catch (e) { /* minimal mock document: CSS is best-effort */ } }
 function minorSetElAttr(el, value) { if (!el) return; if (el.setAttribute) el.setAttribute("data-minor", value); else if (el.dataset) el.dataset.minor = value; }
-function minorSetAttrs(band) {
-  minorSetElAttr(minorDocEl(), band); var isYoung = band === "6-9" || band === "10-12"; minorSetElAttr((typeof document !== "undefined" && document.body) || null, isYoung ? "young" : band); var root = minorDocEl();
-  if (root && root.classList) { if (isYoung && root.classList.add) root.classList.add("minor-simple-home"); if (!isYoung && root.classList.remove) root.classList.remove("minor-simple-home"); }
-}
-function minorSyncControls(band) {
-  if (typeof document === "undefined" || !document.querySelectorAll) return;
-  document.querySelectorAll("[data-minor-band]").forEach(function (el) { if (!el || !el.setAttribute) return; var v = minorNormalize(el.getAttribute ? el.getAttribute("data-minor-band") : null); el.setAttribute("aria-pressed", v === band ? "true" : "false"); });
-}
-function minorEmit(band) {
-  if (typeof document === "undefined" || !document.dispatchEvent) return; var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null); if (!Ctor) return;
-  try { document.dispatchEvent(new Ctor("nt-minor-band-changed", { detail: { band: band } })); } catch (e) { /* no event surface, e.g. a minimal mock document */ }
-}
+function minorSetAttrs(band) { minorSetElAttr(minorDocEl(), band); var isYoung = band === "6-9" || band === "10-12"; minorSetElAttr((typeof document !== "undefined" && document.body) || null, isYoung ? "young" : band); var root = minorDocEl(); if (root && root.classList) { if (isYoung && root.classList.add) root.classList.add("minor-simple-home"); if (!isYoung && root.classList.remove) root.classList.remove("minor-simple-home"); } }
+function minorSyncControls(band) { if (typeof document === "undefined" || !document.querySelectorAll) return; document.querySelectorAll("[data-minor-band]").forEach(function (el) { if (!el || !el.setAttribute) return; var v = minorNormalize(el.getAttribute ? el.getAttribute("data-minor-band") : null); el.setAttribute("aria-pressed", v === band ? "true" : "false"); }); }
+function minorEmit(band) { if (typeof document === "undefined" || !document.dispatchEvent) return; var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null); if (!Ctor) return; try { document.dispatchEvent(new Ctor("nt-minor-band-changed", { detail: { band: band } })); } catch (e) { /* no event surface, e.g. a minimal mock document */ } }
 function minorApplySimpleHome(band) { var s = NTApp.MINOR_BANDS[band]; if (s) minorUi().simpleHome = !!s.simpleHome; }
 function minorPersist() { if (!NTApp.persist) return; try { NTApp.persist(); } catch (e) { /* in-memory band still set */ } }
 function applyMinorBand() { var band = minorBand(); minorApplySimpleHome(band); minorEnsureStyle(); minorSetAttrs(band); minorSyncControls(band); return band; }
@@ -124,58 +122,99 @@ function minorBandEl(node) { var cur = node; while (cur) { if (cur.getAttribute 
 function minorOnClick(e) { if (!e || !e.target) return; var t = minorBandEl(e.target); if (!t) return; setMinorBand(t.getAttribute("data-minor-band")); }
 function minorWireDelegation() { if (minorWired || typeof document === "undefined" || !document.addEventListener) return; minorWired = true; document.addEventListener("click", minorOnClick); }
 var MINOR_SIGNALS_KEY = "nt-atlas-minor-signals";
-function minorFlaggedOwn() {
-  try {
-    var st = minorSignalsStorage();
-    var rawKey = (st && st.getItem) ? st.getItem("nt-atlas-minor-flagged") : null;
-    if (rawKey === null || rawKey === undefined) return [];
-    var parsed = JSON.parse(rawKey);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (e) { return []; }
-}
-function minorFlaggedUnion(own, fromS) {
-  var seen = {}, out = [];
-  own.concat(fromS).forEach(function (e) {
-    if (e === null || e === undefined) return;
-    var k = null;
-    try { k = (typeof e === "string") ? "s:" + e : "j:" + JSON.stringify(e); } catch (err) { return; }
-    if (!seen[k]) { seen[k] = 1; out.push(e); }
-  });
-  return out;
-}
+function minorFlaggedOwn() { try { var st = minorSignalsStorage(); var rawKey = (st && st.getItem) ? st.getItem("nt-atlas-minor-flagged") : null; if (rawKey === null || rawKey === undefined) return []; var parsed = JSON.parse(rawKey); return Array.isArray(parsed) ? parsed : []; } catch (e) { return []; } }
+function minorFlaggedUnion(own, fromS) { var seen = {}, out = []; own.concat(fromS).forEach(function (e) { if (e === null || e === undefined) return; var k = null; try { k = (typeof e === "string") ? "s:" + e : "j:" + JSON.stringify(e); } catch (err) { return; } if (!seen[k]) { seen[k] = 1; out.push(e); } }); return out; }
 NTApp.flaggedPassages = function () {
   var fromS = (NTApp.S && Array.isArray(NTApp.S.minorFlagged)) ? NTApp.S.minorFlagged : [];
   return minorFlaggedUnion(minorFlaggedOwn(), fromS);
 };
+/* US-227 remainder: persisted Skip-for-now deferral. Own key (state.js
+   pick* whitelists drop unknown S keys on load, same constraint as the
+   signals queue). Keys are canonical "BOOK|ch|v" strings; the stored set
+   wins when the own key is present, the in-memory copy is the fallback
+   (and the only store in a guest session, which never writes the key). */
+var MINOR_DEFERRED_KEY = "nt-atlas-minor-flagged-deferred";
+var MINOR_DEFERRED_MAX = 500;
+var minorDeferredMem = [];
+function minorNormalizeDeferredKey(key) {
+  if (typeof key !== "string") return null;
+  var m = /^([A-Za-z0-9]{2,4})\|(\d{1,3})\|(\d{1,3})$/.exec(key.trim().slice(0, 40));
+  if (!m) return null;
+  return m[1].toUpperCase() + "|" + (+m[2]) + "|" + (+m[3]);
+}
+function minorNormalizeDeferred(raw) { var seen = {}, out = []; (Array.isArray(raw) ? raw : []).forEach(function (e) { var k = minorNormalizeDeferredKey(e); if (k && !seen[k]) { seen[k] = 1; out.push(k); } }); return out.slice(-MINOR_DEFERRED_MAX); }
+function minorDeferredKeys() { if (minorIsGuest()) return minorDeferredMem.slice(); var st = minorSignalsStorage(), raw = null; if (st && st.getItem) { try { raw = st.getItem(MINOR_DEFERRED_KEY); } catch (e) { raw = null; } } if (raw === null || raw === undefined) return minorDeferredMem.slice(); var parsed = null; try { parsed = JSON.parse(raw); } catch (e) { return []; } return minorNormalizeDeferred(parsed); }
+function minorWriteDeferred(list) { var out = minorNormalizeDeferred(list); minorDeferredMem = out.slice(); var st = minorSignalsStorage(); if (st && st.setItem && !minorIsGuest()) { try { st.setItem(MINOR_DEFERRED_KEY, JSON.stringify(out)); } catch (e) { /* mem copy still holds the set */ } } return out; }
+function minorEmitDeferred(keys) { if (typeof document === "undefined" || !document.dispatchEvent) return; var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null); if (!Ctor) return; try { document.dispatchEvent(new Ctor("nt-minor-flagged-deferred-changed", { detail: { keys: keys.slice(), count: keys.length } })); } catch (e) { /* no event surface */ } }
+function minorDeferFlagged(key) {
+  var k = minorNormalizeDeferredKey(key);
+  if (!k) return minorDeferredKeys();
+  var list = minorDeferredKeys();
+  if (list.indexOf(k) === -1) list.push(k);
+  var out = minorWriteDeferred(list);
+  minorEmitDeferred(out);
+  return out.slice();
+}
+function minorUndeferFlagged(key) {
+  var k = minorNormalizeDeferredKey(key);
+  if (!k) return minorDeferredKeys();
+  var out = minorWriteDeferred(minorDeferredKeys().filter(function (e) { return e !== k; }));
+  minorEmitDeferred(out);
+  return out.slice();
+}
+function minorClearDeferred() {
+  minorDeferredMem = [];
+  minorRemoveOwn(MINOR_DEFERRED_KEY);
+  minorEmitDeferred([]);
+}
+function minorBandActiveForDeferred() { try { if (typeof NTApp.minorBandActive === "function" && NTApp.minorBandActive()) return true; } catch (e) { /* fall through to band */ } var b = minorBand(); return b !== "none" && b !== "off"; }
+function minorRefTextTry(book, ch, v) { try { if (typeof NTApp.refText !== "function") return ""; var t = String(NTApp.refText(book, ch, v) || "").trim(); if (!t) return ""; if (t === book + " " + ch + ":" + v) return ""; return t; } catch (e) { return ""; } }
+function minorBookNameTry(key, book, ch, v) { try { if (typeof NTApp.bookById !== "function") return key; var b = NTApp.bookById(book); if (!b) return key; if (!b.name) return key; return b.name + " " + ch + ":" + v; } catch (e) { return key; } }
+function minorHumanRef(key) { var parts = String(key).split("|"); if (parts.length !== 3) return key; var book = parts[0]; var ch = +parts[1]; var v = +parts[2]; if (!book) return key; if (!isFinite(ch)) return key; if (!isFinite(v)) return key; var t = minorRefTextTry(book, ch, v); if (t) return t; return minorBookNameTry(key, book, ch, v); }
+function minorDeferredHtml() { var keys = minorDeferredKeys(); if (!keys.length && !minorBandActiveForDeferred()) return ""; var esc = function (s) { return minorEsc(s); }; var items = keys.length ? keys.map(function (k) { return "<li>" + esc(minorHumanRef(k)) + "</li>"; }).join("") : "<li>No deferred passages.</li>"; var pinNote = hasGuardianPin() ? "Enter the guardian PIN to reset." : "No guardian PIN is set, so this reset has no PIN protection."; return "<div class='minor-deferred'><h3>Deferred flagged passages</h3><ul>" + items + "</ul>" + "<p><label>Guardian PIN <input type='password' data-minor-deferred-pin autocomplete='current-password'></label> " + "<button type='button' class='btn' data-minor-deferred-reset>Reset deferred passages</button></p>" + "<p class='muted'>" + esc(pinNote) + "</p></div>"; }
+function minorWireResetButton(btn, root) { if (!btn || !btn.addEventListener || btn.__ntDeferredBtnWired) return; try { btn.__ntDeferredBtnWired = true; } catch (e) { /* wire anyway */ } btn.addEventListener("click", function (e) { minorDeferredClick(root, e); }); }
+function minorHasClass(el, cls) { try { return !!(el && el.classList && el.classList.contains && el.classList.contains(cls)); } catch (e) { return false; } }
+function minorQueryOne(root, sel) { try { if (!root) return null; if (!root.querySelector) return null; return root.querySelector(sel) || null; } catch (e) { return null; } }
+function minorDeferredFragment(root, pinEl) { if (minorHasClass(root, "minor-deferred")) return root; var f = minorQueryOne(root, ".minor-deferred"); if (f) return f; var c = null; try { if (pinEl && pinEl.closest) c = pinEl.closest(".minor-deferred"); } catch (e) { c = null; } if (c) return c; var cur = pinEl; while (cur) { if (minorHasClass(cur, "minor-deferred")) return cur; cur = cur.parentNode; } return null; }
+function minorFindResetButton(root, frag) { var btn = minorQueryOne(root, "[data-minor-deferred-reset]"); if (btn) return btn; btn = minorQueryOne(frag.parentNode, "[data-minor-deferred-reset]"); if (btn) return btn; return minorQueryOne(frag, "[data-minor-deferred-reset]"); }
+function minorDeferredRerenderBtn(root, frag) { var btn = minorFindResetButton(root, frag); if (!btn) return null; minorWireResetButton(btn, root); try { if (btn.focus) btn.focus(); } catch (e) { /* focus best-effort */ } return btn; }
+function minorDeferredRerender(root, pinEl) { var frag = minorDeferredFragment(root, pinEl); if (!frag) return null; var html = minorDeferredHtml(); try { frag.outerHTML = html; } catch (e) { try { frag.innerHTML = html; } catch (e2) { return null; } } return minorDeferredRerenderBtn(root, frag); }
+function minorFocusResetButton(root) { var btn = minorQueryOne(root, "[data-minor-deferred-reset]"); if (!btn) return; try { if (btn.focus) btn.focus(); } catch (e) { /* ignore */ } }
+function minorDeferredFailToast(reason) { if (!NTApp.toast) return; if (reason === "guest") { NTApp.toast("Deferred passages not reset — guest sessions cannot reset deferred passages."); return; } if (reason === "unavailable") { NTApp.toast("Deferred passages not reset — PIN check unavailable, try again."); return; } NTApp.toast("Deferred passages not reset — guardian PIN did not match."); }
+function minorDeferredResetDone(reason, pinEl, root) { var ok = (reason === true); if (reason === "ok") ok = true; if (!ok) { minorDeferredFailToast(reason); return; } if (pinEl) pinEl.value = ""; var btn = minorDeferredRerender(root, pinEl); if (!btn) minorFocusResetButton(root); if (NTApp.toast) NTApp.toast("Deferred passages reset — flagged verses show their preview cards again."); }
+function minorDeferredPin(pinEl) { var pin = pinEl ? (pinEl.value || "") : ""; if (!pinEl && typeof window.prompt === "function" && hasGuardianPin()) pin = window.prompt("Grown-up only: enter the guardian PIN to reset deferred passages.") || ""; return pin; }
+function minorDeferredClick(el, e) { if (e && e.stopPropagation) { try { e.stopPropagation(); } catch (err) { /* ignore */ } } var pinEl = el.querySelector ? el.querySelector("[data-minor-deferred-pin]") : null; var pin = minorDeferredPin(pinEl); resetMinorDeferredReason(pin).then(function (reason) { minorDeferredResetDone(reason, pinEl, el); }, function () { minorDeferredResetDone("unavailable", pinEl, el); }); }
+function minorFixCardRole(el) { try { if (!el) return; if (!el.getAttribute) return; if (el.getAttribute("role") !== "listitem") return; if (!el.setAttribute) return; el.setAttribute("role", "group"); } catch (e) { /* ignore */ } }
+function minorFixFlaggedCardRoles(root) {
+  if (minorHasClass(root, "flagged-card")) minorFixCardRole(root);
+  try { if (root && root.querySelectorAll) root.querySelectorAll(".flagged-card").forEach(minorFixCardRole); } catch (e) { /* ignore */ }
+}
+function wireMinorDeferred(el) {
+  if (!el || !el.querySelectorAll) return false;
+  minorFixFlaggedCardRoles(el);
+  if (el.__ntDeferredWired) return true;
+  try { el.__ntDeferredWired = true; } catch (e) { /* unfrozen guard unavailable; wire anyway */ }
+  el.querySelectorAll("[data-minor-deferred-reset]").forEach(function (b) { minorWireResetButton(b, el); });
+  return true;
+}
+function resetMinorDeferredReason(pin) {
+  if (minorIsGuest()) return Promise.resolve("guest");
+  var gate = (typeof NTApp.hasGuardianPin === "function") ? NTApp.hasGuardianPin : hasGuardianPin;
+  var hasPin = false; try { hasPin = !!gate(); } catch (e) { hasPin = false; }
+  if (!hasPin) { minorClearDeferred(); return Promise.resolve("ok"); }
+  var checker = (typeof NTApp.checkGuardianPin === "function") ? NTApp.checkGuardianPin : checkGuardianPin;
+  var attempt = null; try { attempt = checker(pin); } catch (e) { return Promise.resolve("unavailable"); }
+  return Promise.resolve(attempt).then(function (ok) { if (ok) { minorClearDeferred(); return "ok"; } return "wrongpin"; }, function () { return "unavailable"; });
+}
+function resetMinorDeferred(pin) { return resetMinorDeferredReason(pin).then(function (reason) { return reason === "ok"; }, function () { return false; }); }
 var MINOR_SIGNALS_MAX = 200;
 function minorSignalsStorage() {
   try { return (typeof localStorage === "undefined") ? null : localStorage; }
   catch (e) { return null; }
 }
-function minorNormalizeSignal(e) {
-  if (!e || typeof e !== "object" || Array.isArray(e)) return null;
-  var ref = (typeof e.ref === "string") ? e.ref.trim().slice(0, 200) : "";
-  if (!ref) return null;
-  return {
-    t: (typeof e.t === "number" && isFinite(e.t)) ? e.t : 0,
-    ref: ref,
-    note: (typeof e.note === "string") ? e.note.trim().slice(0, 280) : ""
-  };
-}
-function minorNormalizeSignals(raw) {
-  if (!Array.isArray(raw)) return [];
-  var out = [];
-  raw.forEach(function (e) { var s = minorNormalizeSignal(e); if (s) out.push(s); });
-  return out.slice(-MINOR_SIGNALS_MAX);
-}
-function minorReadStoredSignals() {
-  var st = minorSignalsStorage();
-  if (!st || !st.getItem) return [];
-  var raw = null;
-  try { raw = st.getItem(MINOR_SIGNALS_KEY); } catch (e) { return []; }
-  if (!raw) return [];
-  try { return minorNormalizeSignals(JSON.parse(raw)); } catch (e) { return []; }
-}
+function minorNormalizeSignal(e) { if (!e || typeof e !== "object" || Array.isArray(e)) return null; var ref = (typeof e.ref === "string") ? e.ref.trim().slice(0, 200) : ""; if (!ref) return null; return { t: (typeof e.t === "number" && isFinite(e.t)) ? e.t : 0, ref: ref, note: (typeof e.note === "string") ? e.note.trim().slice(0, 280) : "" }; }
+function minorNormalizeSignals(raw) { if (!Array.isArray(raw)) return []; var out = []; raw.forEach(function (e) { var s = minorNormalizeSignal(e); if (s) out.push(s); }); return out.slice(-MINOR_SIGNALS_MAX); }
+function minorReadStoredSignals() { var st = minorSignalsStorage(); if (!st || !st.getItem) return []; var raw = null; try { raw = st.getItem(MINOR_SIGNALS_KEY); } catch (e) { return []; } if (!raw) return []; try { return minorNormalizeSignals(JSON.parse(raw)); } catch (e) { return []; } }
 function minorSignalsList() {
   var seen = {}, out = [];
   function add(list) {
@@ -363,7 +402,7 @@ function minorWriteChildIds(list) { var out = minorCleanChildIds(list); minorChi
 function minorTrackChildId(id) { if (minorIsGuest() || typeof id !== "string" || !id || id === "main") return; var list = minorReadChildIds(); if (list.indexOf(id) === -1) { list.push(id); minorWriteChildIds(list); } }
 function minorDeleteChildPartition(id) { var S = NTApp.S; if (!S || typeof S !== "object") return; if (S.partitions && typeof S.partitions === "object" && !Array.isArray(S.partitions)) { try { delete S.partitions[id]; } catch (e) { /* frozen store: best-effort */ } } if (Array.isArray(S.profiles)) { S.profiles = S.profiles.filter(function (p) { return !(p && p.id === id); }); } }
 function minorResetActiveIfDeleted(ids) { var S = NTApp.S; if (!S || typeof S !== "object") return; if (ids.indexOf(S.activeProfileId) === -1) return; if (NTApp.switchProfile) { try { NTApp.switchProfile("main"); } catch (e) { /* manual fallback below */ } } if (S.activeProfileId === "main") return; S.activeProfileId = "main"; var main = (S.partitions && typeof S.partitions === "object") ? S.partitions.main : null; if (main && typeof main === "object" && !Array.isArray(main)) { Object.keys(main).forEach(function (k) { S[k] = main[k]; }); } }
-function minorDoWithdraw() { minorClearConsent(); var ids = minorReadChildIds(); minorResetActiveIfDeleted(ids); ids.forEach(minorDeleteChildPartition); minorChildrenMem = []; minorRemoveOwn(MINOR_CHILDREN_KEY); minorPersist(); return true; }
+function minorDoWithdraw() { minorClearConsent(); minorClearDeferred(); var ids = minorReadChildIds(); minorResetActiveIfDeleted(ids); ids.forEach(minorDeleteChildPartition); minorChildrenMem = []; minorRemoveOwn(MINOR_CHILDREN_KEY); minorPersist(); return true; }
 function withdrawMinorConsent(pin) { if (minorIsGuest()) return Promise.resolve(false); if (!hasGuardianPin()) return Promise.resolve(minorDoWithdraw()); return checkGuardianPin(pin).then(function (ok) { return ok ? minorDoWithdraw() : false; }, function () { return false; }); }
 function minorProfilesList() {
   if (NTApp.profilesList) { try { var listed = NTApp.profilesList(); if (Array.isArray(listed)) return listed.filter(function (p) { return p && typeof p.id === "string"; }); } catch (e) { /* fall through to S.profiles */ } }
@@ -404,6 +443,15 @@ function childProfileId(name) {
   minorTrackChildId(id);
   return id;
 }
+NTApp.MINOR_DEFERRED_KEY = MINOR_DEFERRED_KEY;
+NTApp.minorDeferred = function () { return minorDeferredKeys(); };
+NTApp.minorDeferFlagged = minorDeferFlagged;
+NTApp.minorUndeferFlagged = minorUndeferFlagged;
+NTApp.isFlaggedDeferred = function (key) { var k = minorNormalizeDeferredKey(key); return !!k && minorDeferredKeys().indexOf(k) >= 0; };
+NTApp.minorDeferredCount = function () { return minorDeferredKeys().length; };
+NTApp.resetMinorDeferred = resetMinorDeferred;
+NTApp.minorDeferredHtml = minorDeferredHtml;
+NTApp.wireMinorDeferred = wireMinorDeferred;
 NTApp.MINOR_SIGNALS_KEY = MINOR_SIGNALS_KEY;
 NTApp.MINOR_CONSENT_KEY = MINOR_CONSENT_KEY;
 NTApp.MINOR_CHILDREN_KEY = MINOR_CHILDREN_KEY;

@@ -1,5 +1,5 @@
 "use strict";
-/* App state + persistence. One store object, saved to localStorage; a failed save shows a visible warning (never silently dropped). US-225 sensitive notes: chNotes entries and prayers carry sensitive (only ===true sets it; normalize defaults absent/non-true to false); NTApp.setEntrySensitive(id,on) sets it via id "book|ch|index" (chapter note) or prayer id; NTApp.stripSensitive(store,opts)/NTApp.buildBackupData(opts) drop sensitive entries unless opts.includeSensitive===true; deviceOnly (US-225 device-only): chNotes {t,x,deviceOnly} + prayers {deviceOnly} (only ===true sets it, normalize defaults absent/non-true to false); NTApp.setEntryDeviceOnly(kind,id,on) sets it for kind chNotes|prayers via entryById; stripSensitive(store,{deviceOnly:true}) drops deviceOnly entries regardless of includeSensitive (in addition to sensitive behaviour, partitions included); buildBackupData(opts) ALWAYS excludes deviceOnly (forces deviceOnly:true even when opts.includeSensitive===true -- explicit sensitive opt-in never carries device-only entries). Backup coverage: this file has NO backup builder -- the live builder backupPayload() is in views-missing.js (not owned here) and stays UNCOVERED until the parent wires NTApp.stripSensitive there; S.notes free-journal text has no per-entry flag (uncovered). US-106 profiles: partitions[profileId] holds cards/read/favs/chNotes/prayers/activityDays/recent/done/visited/todayReviews/todayNew/freezesUsed per profile (notes journal stays shared top-level only), active profile mirrored on S top level and synced at persist/switch/backup (persisted+backup JSON therefore carries active progress twice: top level + its partition); profiles/activeProfileId normalize (absent->main only, malformed filtered/deduped cap 20, active forced valid); optional PINs NOT implemented in this slice; backup includes partitions as-is and stripSensitive strips sensitive entries in every partition. US-115 guest session: NTApp.startGuestSession() deep-clones (JSON) the entire store S after syncPart into an in-memory-only guestSnapFull snapshot (never persisted, so a reload drops guest mode entirely); during guest mode persist() serializes a fresh clone of that whole-store snapshot, byte-identical to the pre-guest persist output, so no guest mutation (notes journal, decks, ui, plans, profiles incl. non-active partitions) reaches storage, and switchProfile/createProfile/createDeck/renameDeck/deleteDeck refuse (false) during guest while NTApp.isGuestSession() exposes the flag for separate-key writers; NTApp.endGuestSession() restores the whole store field-by-field onto NTApp.S (deleting keys absent from the snapshot, assigning clones), clears the guest flag before persisting, calls updateOverallProgress, and persists the restored state, and re-starting while already guest is a no-op that keeps the original snapshot. US-090 tail: NTApp.deleteDeck(id) refuses "main" and unknown ids (false), otherwise moves that deck's cards to "main" in every partition, removes the deck, persists, and returns true. */
+/* App state + persistence. One store object, saved to localStorage; a failed save shows a visible warning (never silently dropped). US-225 sensitive notes: chNotes entries and prayers carry sensitive (only ===true sets it; normalize defaults absent/non-true to false); NTApp.setEntrySensitive(id,on) sets it via id "book|ch|index" (chapter note) or prayer id; NTApp.stripSensitive(store,opts)/NTApp.buildBackupData(opts) drop sensitive entries unless opts.includeSensitive===true; deviceOnly (US-225 device-only): chNotes {t,x,deviceOnly} + prayers {deviceOnly} (only ===true sets it, normalize defaults absent/non-true to false); NTApp.setEntryDeviceOnly(kind,id,on) sets it for kind chNotes|prayers via entryById; stripSensitive(store,{deviceOnly:true}) drops deviceOnly entries regardless of includeSensitive (in addition to sensitive behaviour, partitions included); buildBackupData(opts) ALWAYS excludes deviceOnly (forces deviceOnly:true even when opts.includeSensitive===true -- explicit sensitive opt-in never carries device-only entries). Backup coverage: this file has NO backup builder -- the live builder backupPayload() is in views-missing.js (not owned here) and stays UNCOVERED until the parent wires NTApp.stripSensitive there; S.notes free-journal text has no per-entry flag (uncovered). US-106 profiles: partitions[profileId] holds cards/read/favs/chNotes/prayers/activityDays/recent/done/visited/todayReviews/todayNew/freezesUsed per profile (notes journal stays shared top-level only), active profile mirrored on S top level and synced at persist/switch/backup (persisted+backup JSON therefore carries active progress twice: top level + its partition); profiles/activeProfileId normalize (absent->main only, malformed filtered/deduped cap 20, active forced valid); optional PINs NOT implemented in this slice; backup includes partitions as-is and stripSensitive strips sensitive entries in every partition. US-115 guest session: NTApp.startGuestSession() deep-clones (JSON) the entire store S after syncPart into an in-memory-only guestSnapFull snapshot (never persisted, so a reload drops guest mode entirely); during guest mode persist() serializes a fresh clone of that whole-store snapshot, byte-identical to the pre-guest persist output, so no guest mutation (notes journal, decks, ui, plans, profiles incl. non-active partitions) reaches storage, and switchProfile/createProfile/createDeck/renameDeck/deleteDeck refuse (false) during guest while NTApp.isGuestSession() exposes the flag for separate-key writers; NTApp.endGuestSession() restores the whole store field-by-field onto NTApp.S (deleting keys absent from the snapshot, assigning clones), clears the guest flag before persisting, calls updateOverallProgress, and persists the restored state, and re-starting while already guest is a no-op that keeps the original snapshot. US-090 tail: NTApp.deleteDeck(id) refuses "main" and unknown ids (false), otherwise moves that deck's cards to "main" in every partition, removes the deck, persists, and returns true. US-112 pseudonym defaults + report-and-hide: own keys nt-atlas-pseudonym ({profileId:{name,sharing,minor}}) and nt-atlas-hidden-shares ({entries:[{kind,id,at}]}, no journal/note text); new profiles get a generated "Reader-XXXX" pseudonym (blank name uses it as the profile name; under-13 bands 6-9/10-12 default sharing:false) via NTApp.pseudonymFor/profileIdentity/setPseudonym/setSharingEnabled/generatePseudonym; NTApp.reportAndHide(target)/unhide/isHidden/hiddenShares hide a deck or card ref locally, decksList() filters hidden decks, and deck-share export excludes hidden refs by default. Guest sessions keep both sets memory-only like co-read. */
 window.NTApp = window.NTApp || {};
 NTApp.BOOK_INDEX = {};
 NTApp.NAME_INDEX = {};
@@ -14,24 +14,9 @@ NTApp.NAME_INDEX.jhn = "JHN";
 NTApp.NT_ORDER = NTApp.BOOKS.map(function (b) { return b.id; });
 var STORE_KEY = "nt-atlas-v2";
 var LEGACY_KEY = "nt-atlas-v1";
-function showSaveWarn() {
-  if (typeof document === "undefined") return;
-  var el = document.getElementById("saveWarn");
-  if (el) el.style.display = "block";
-  NTApp.storeOK = false; }
-function readStore(key) {
-  try {
-    var raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null; } catch (e) {
-    showSaveWarn();
-    return null; }
-}
-function defaultTheme() {
-  try {
-    if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark";
-  } catch (e) { /* no media info available */ }
-  return "light";
-}
+function showSaveWarn() { if (typeof document === "undefined") return; var el = document.getElementById("saveWarn"); if (el) el.style.display = "block"; NTApp.storeOK = false; }
+function readStore(key) { try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; } catch (e) { showSaveWarn(); return null; } }
+function defaultTheme() { try { if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) return "dark"; } catch (e) { /* no media info available */ } return "light"; }
 function emptyStore() {
   return { cards: {}, decks: [{ id: "main", name: "Main deck" }], done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, customPlans: [], planPause: {}, planOffset: {}, planSkipped: {}, planSpread: {}, activityDays: [], recent: [], prayers: [], todayReviews: { date: "", count: 0 }, todayNew: { date: "", refs: [] }, freezesUsed: 0, profiles: [{ id: "main", name: "Main" }], activeProfileId: "main", partitions: { main: { cards: {}, read: {}, favs: [], chNotes: {}, prayers: [], activityDays: [], recent: [], done: {}, visited: {}, todayReviews: { date: "", count: 0 }, todayNew: { date: "", refs: [] }, freezesUsed: 0 } }, ui: { font: "serif", theme: defaultTheme(), size: "m", newLimit: 10, reviewLimit: 50, comeback: false, comebackCap: 15, weeklyGoal: 5, resume: null } };
 }
@@ -41,35 +26,19 @@ function verseExists(book, ch, v) {
   var vs = NTApp.verses(book, ch);
   return Object.prototype.hasOwnProperty.call(vs, String(v));
 } NTApp.verseExists = verseExists;
-function validCardKey(k) {
-  if (!NTApp.parseRef) return false;
-  var p = NTApp.parseRef(k);
-  return !!p && !!p.v && verseExists(p.book, p.ch, p.v);
-}
-function validFav(f) {
-  if (!isPlainObj(f)) return false;
-  return validReadKey(f.book + "|" + f.ch) && Number.isInteger(f.v) && f.v >= 1 &&
-    verseExists(f.book, f.ch, f.v);
-}
+function validCardKey(k) { if (!NTApp.parseRef) return false; var p = NTApp.parseRef(k); return !!p && !!p.v && verseExists(p.book, p.ch, p.v); }
+function validFav(f) { if (!isPlainObj(f)) return false; return validReadKey(f.book + "|" + f.ch) && Number.isInteger(f.v) && f.v >= 1 && verseExists(f.book, f.ch, f.v); }
 var CARD_FIELD_OK = {
   due: function (v) { return typeof v === "number" && isFinite(v); },
   ef: function (v) { return typeof v === "number" && v >= 1 && v <= 5; },
   rep: function (v) { return Number.isInteger(v) && v >= 0 && v <= 1000; },
   gap: function (v) { return typeof v === "number" && v >= 0 && v <= 3650; }
 };
-function validCard(c) {
-  if (!isPlainObj(c)) return false;
-  return Object.keys(CARD_FIELD_OK).every(function (k) {
-    return c[k] === undefined || CARD_FIELD_OK[k](c[k]);
-  });
-}
+function validCard(c) { if (!isPlainObj(c)) return false; return Object.keys(CARD_FIELD_OK).every(function (k) { return c[k] === undefined || CARD_FIELD_OK[k](c[k]); }); }
 function safeKeys(obj) {
   return Object.keys(obj).filter(function (k) { return k !== "__proto__" && k !== "constructor" && k !== "prototype"; });
 }
-function pickCards(raw, s) {
-  if (!isPlainObj(raw.cards)) return;
-  safeKeys(raw.cards).slice(0, 5000).forEach(function (k) { if (validCardKey(k) && validCard(raw.cards[k])) { var c = Object.assign({}, raw.cards[k]); c.deckId = normDeckId(s, c.deckId); s.cards[k] = c; } });
-}
+function pickCards(raw, s) { if (!isPlainObj(raw.cards)) return; safeKeys(raw.cards).slice(0, 5000).forEach(function (k) { if (validCardKey(k) && validCard(raw.cards[k])) { var c = Object.assign({}, raw.cards[k]); c.deckId = normDeckId(s, c.deckId); s.cards[k] = c; } }); }
 function normDeckId(s, id) { return typeof id === "string" && (s.decks || []).some(function (d) { return d.id === id; }) ? id : "main"; }
 function validDeck(d) { return isPlainObj(d) && typeof d.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(d.id) && typeof d.name === "string" && !!d.name.trim(); }
 function pickDecks(raw, s) { var seen = {}, out = []; if (Array.isArray(raw.decks)) raw.decks.slice(0, 50).forEach(function (d) { if (validDeck(d) && !seen[d.id]) { seen[d.id] = 1; out.push({ id: d.id, name: d.name.trim().slice(0, 80) }); } }); s.decks = out.length ? out : [{ id: "main", name: "Main deck" }]; if (out.length && !seen.main) s.decks.unshift({ id: "main", name: "Main deck" }); }
@@ -79,23 +48,10 @@ function pickProfiles(raw, s) { var seen = {}, out = []; if (Array.isArray(raw.p
 function normPartition(rawP, decks) { var p = emptyPartition(); if (!isPlainObj(rawP)) return p; var t = emptyPartition(); t.decks = decks; pickCards(rawP, t); pickRead(rawP, t); pickChNotes(rawP, t); pickDone(rawP, t); pickActivityDays(rawP, t); pickRecent(rawP, t); pickPrayers(rawP, t); pickVisited(rawP, t); pickTodayReviews(rawP, t); pickTodayNew(rawP, t); if (Number.isInteger(rawP.freezesUsed) && rawP.freezesUsed >= 0) t.freezesUsed = Math.min(rawP.freezesUsed, 100); if (Array.isArray(rawP.favs)) t.favs = rawP.favs.filter(validFav).slice(0, 5000); PROG_KEYS.forEach(function (k) { p[k] = t[k]; }); return p; }
 function syncPart(s) { if (!isPlainObj(s) || typeof s.activeProfileId !== "string") return null; if (!isPlainObj(s.partitions)) s.partitions = {}; var p = s.partitions[s.activeProfileId]; if (!isPlainObj(p)) p = s.partitions[s.activeProfileId] = emptyPartition(); PROG_KEYS.forEach(function (k) { p[k] = s[k] === undefined ? emptyPartition()[k] : s[k]; }); return p; }
 function pickPartitions(raw, s) { var parts = isPlainObj(raw.partitions) ? raw.partitions : null; s.partitions = {}; s.profiles.forEach(function (pr) { var sp = parts ? parts[pr.id] : null; if (isPlainObj(sp)) s.partitions[pr.id] = normPartition(sp, s.decks); else if (pr.id === s.activeProfileId) s.partitions[pr.id] = normPartition(raw, s.decks); else s.partitions[pr.id] = emptyPartition(); }); var a = s.partitions[s.activeProfileId]; PROG_KEYS.forEach(function (k) { s[k] = a[k]; }); }
-function validReadKey(k) {
-  var p = k.split("|");
-  if (p.length !== 2 || !NTApp.BOOK_INDEX[p[0]]) return false;
-  var ch = +p[1];
-  return Number.isInteger(ch) && ch >= 1 && ch <= NTApp.chapterCount(p[0]);
-}
-function pickRead(raw, s) {
-  if (!isPlainObj(raw.read)) return;
-  safeKeys(raw.read).slice(0, 1000).forEach(function (k) {
-    if (!validReadKey(k)) return; if (typeof raw.read[k] === "number" && isFinite(raw.read[k])) s.read[k] = raw.read[k]; else if (raw.read[k]) s.read[k] = true;
-  });
-}
+function validReadKey(k) { var p = k.split("|"); if (p.length !== 2 || !NTApp.BOOK_INDEX[p[0]]) return false; var ch = +p[1]; return Number.isInteger(ch) && ch >= 1 && ch <= NTApp.chapterCount(p[0]); }
+function pickRead(raw, s) { if (!isPlainObj(raw.read)) return; safeKeys(raw.read).slice(0, 1000).forEach(function (k) { if (!validReadKey(k)) return; if (typeof raw.read[k] === "number" && isFinite(raw.read[k])) s.read[k] = raw.read[k]; else if (raw.read[k]) s.read[k] = true; }); }
 function pickVisited(raw, s) { if (!isPlainObj(raw.visited)) return; safeKeys(raw.visited).slice(0, 1000).forEach(function (k) { if (!validReadKey(k)) return; if (typeof raw.visited[k] === "number" && isFinite(raw.visited[k])) s.visited[k] = raw.visited[k]; else if (raw.visited[k]) s.visited[k] = true; }); }
-function pickDone(raw, s) {
-  if (!isPlainObj(raw.done)) return;
-  safeKeys(raw.done).slice(0, 500).forEach(function (k) { if (/^(plan(7|30|90)|preset-[a-z]+)-\d+$/.test(k) && typeof raw.done[k] === "boolean") s.done[k] = raw.done[k]; });
-}
+function pickDone(raw, s) { if (!isPlainObj(raw.done)) return; safeKeys(raw.done).slice(0, 500).forEach(function (k) { if (/^(plan(7|30|90)|preset-[a-z]+)-\d+$/.test(k) && typeof raw.done[k] === "boolean") s.done[k] = raw.done[k]; }); }
 function planKeyOk(k) { return /^(plan(7|30|90)|preset-[a-z]+)$/.test(k); }
 function validPlanIdxList(x) { if (!Array.isArray(x)) return []; var seen = {}, out = []; x.slice(0, 500).forEach(function (i) { if (Number.isInteger(i) && i >= 0 && i < 1000 && !seen[i]) { seen[i] = 1; out.push(i); } }); out.sort(function (a, b) { return a - b; }); return out; }
 function validPlanDays(x) { if (!Array.isArray(x)) return null; var out = []; x.slice(0, 400).forEach(function (d) { if (!Array.isArray(d)) return; var day = d.filter(function (k) { return typeof k === "string" && validReadKey(k); }).slice(0, 60); if (day.length) out.push(day); }); return out.length ? out : null; }
@@ -137,27 +93,12 @@ function pickResume(r, s) { if (!isPlainObj(r) || !NTApp.BOOK_INDEX[r.book] || !
   var y = typeof r.y === "number" && isFinite(r.y) && r.y >= 0 ? Math.min(r.y, 10000000) : 0;
   s.ui.resume = { book: r.book, ch: r.ch, v: Number.isInteger(r.v) && r.v >= 1 && verseExists(r.book, r.ch, r.v) ? r.v : null, y: y }; }
 function validChNote(e) { return isPlainObj(e) && typeof e.t === "number" && isFinite(e.t) && typeof e.x === "string" && e.x.length > 0; }
-function pickChNotes(raw, s) {
-  if (!isPlainObj(raw.chNotes)) return;
-  safeKeys(raw.chNotes).slice(0, 500).forEach(function (k) {
-    if (!validReadKey(k) || !Array.isArray(raw.chNotes[k])) return;
-    var list = raw.chNotes[k].filter(validChNote).slice(0, 50)
-      .map(function (e) { return { t: e.t, x: e.x.slice(0, 2000), sensitive: e.sensitive === true, deviceOnly: e.deviceOnly === true }; });
-    if (list.length) s.chNotes[k] = list;
-  });
-}
+function pickChNotes(raw, s) { if (!isPlainObj(raw.chNotes)) return; safeKeys(raw.chNotes).slice(0, 500).forEach(function (k) { if (!validReadKey(k) || !Array.isArray(raw.chNotes[k])) return; var list = raw.chNotes[k].filter(validChNote).slice(0, 50) .map(function (e) { return { t: e.t, x: e.x.slice(0, 2000), sensitive: e.sensitive === true, deviceOnly: e.deviceOnly === true }; }); if (list.length) s.chNotes[k] = list; }); }
 function pickPrayers(raw, s) { if (!Array.isArray(raw.prayers)) return; var seen = {}; s.prayers = raw.prayers.filter(function (e) { return isPlainObj(e) && typeof e.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(e.id) && !seen[e.id] && (seen[e.id] = 1); }).slice(0, 500).map(function (e) { return { id: e.id, person: String(e.person || "").trim().slice(0, 80), text: String(e.text || "").trim().slice(0, 1000), added: validDay(e.added) ? e.added : "", prayed: dayListOf(e.prayed).filter(function (d, i, a) { return a.indexOf(d) === i; }).sort().slice(0, 365), status: e.status === "answered" ? "answered" : "open", updated: Number.isFinite(e.updated) ? e.updated : 0, sensitive: e.sensitive === true, deviceOnly: e.deviceOnly === true }; }); }
-function pickLast(raw, s) {
-  if (!isPlainObj(raw.last) || !NTApp.BOOK_INDEX[raw.last.book]) return;
-  if (Number.isInteger(raw.last.ch) && raw.last.ch >= 1 && raw.last.ch <= NTApp.chapterCount(raw.last.book)) s.last = { book: raw.last.book, ch: raw.last.ch };
-}
+function pickLast(raw, s) { if (!isPlainObj(raw.last) || !NTApp.BOOK_INDEX[raw.last.book]) return; if (Number.isInteger(raw.last.ch) && raw.last.ch >= 1 && raw.last.ch <= NTApp.chapterCount(raw.last.book)) s.last = { book: raw.last.book, ch: raw.last.ch }; }
 function validDay(s) { if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false; var y = +s.slice(0, 4), m = +s.slice(5, 7), d = +s.slice(8, 10), t = new Date(y, m - 1, d); return t.getFullYear() === y && t.getMonth() === m - 1 && t.getDate() === d; }
 function dayListOf(x) { if (Array.isArray(x)) return x.filter(validDay); if (isPlainObj(x)) return Object.keys(x).filter(function (k) { return validDay(k) && !!x[k]; }); return []; }
-function pickActivityDays(raw, s) {
-  var seen = {}, out = [];
-  dayListOf(raw.activityDays).slice(0, 5000).forEach(function (d) { if (!seen[d]) { seen[d] = true; out.push(d); } });
-  out.sort(); s.activityDays = out.slice(-400);
-}
+function pickActivityDays(raw, s) { var seen = {}, out = []; dayListOf(raw.activityDays).slice(0, 5000).forEach(function (d) { if (!seen[d]) { seen[d] = true; out.push(d); } }); out.sort(); s.activityDays = out.slice(-400); }
 function pickRecent(raw, s) {
   if (!Array.isArray(raw.recent)) return;
   var seen = {}, out = [];
@@ -428,13 +369,13 @@ NTApp.deckRefs = function () { var set = new Set(NTApp.KEY_VERSES);
   return Array.from(set).filter(function (r) { return NTApp.parseRef(r); }); };
 NTApp.cardFor = function (ref) { if (!NTApp.S.cards[ref]) NTApp.S.cards[ref] = { due: 0, ef: 2.5, rep: 0, gap: 0, deckId: "main" }; return NTApp.S.cards[ref]; };
 function liveDecks() { if (!Array.isArray(NTApp.S.decks) || !NTApp.S.decks.length) NTApp.S.decks = [{ id: "main", name: "Main deck" }]; return NTApp.S.decks; }
-NTApp.decksList = function () { return liveDecks().map(function (d) { return { id: d.id, name: d.name }; }); };
+NTApp.decksList = function (opts) { var hidden = {}; if (!(opts && opts.includeHidden === true)) hiddenEntries().forEach(function (e) { if (e.kind === "deck") hidden[e.id] = true; }); return liveDecks().filter(function (d) { return !hidden[d.id]; }).map(function (d) { return { id: d.id, name: d.name }; }); };
 NTApp.createDeck = function (name) { if (guestSnapFull) return false; var n = String(name || "").trim().slice(0, 80); if (!n) return null; var decks = liveDecks(), base = n.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "deck", id = base, k = 2; while (decks.some(function (d) { return d.id === id; })) id = base + "-" + k++; var deck = { id: id, name: n }; decks.push(deck); NTApp.persist(); return { id: deck.id, name: deck.name }; };
 NTApp.renameDeck = function (id, name) { if (guestSnapFull) return false; var d = liveDecks().filter(function (x) { return x.id === id; })[0], n = String(name || "").trim().slice(0, 80); if (!d || !n) return false; d.name = n; NTApp.persist(); return true; };
 NTApp.setCardDeck = function (ref, deckId) { if (!ref || !NTApp.parseRef || !NTApp.parseRef(ref) || !liveDecks().some(function (d) { return d.id === deckId; })) return false; NTApp.cardFor(ref).deckId = deckId; NTApp.persist(); return true; };
 NTApp.deleteDeck = function (id) { if (guestSnapFull) return false; var decks = liveDecks(); if (id === "main" || !decks.some(function (d) { return d.id === id; })) return false; decks.splice(decks.findIndex(function (d) { return d.id === id; }), 1); function move(cards) { Object.keys(cards || {}).forEach(function (k) { if (cards[k] && cards[k].deckId === id) cards[k].deckId = "main"; }); } Object.keys(NTApp.S.partitions || {}).forEach(function (pid) { move(NTApp.S.partitions[pid] && NTApp.S.partitions[pid].cards); }); move(NTApp.S.cards); NTApp.persist(); return true; };
 function liveProfiles() { if (!Array.isArray(NTApp.S.profiles) || !NTApp.S.profiles.length) NTApp.S.profiles = [{ id: "main", name: "Main" }]; if (!isPlainObj(NTApp.S.partitions)) NTApp.S.partitions = {}; if (!NTApp.S.profiles.some(function (p) { return p.id === NTApp.S.activeProfileId; })) NTApp.S.activeProfileId = "main"; return NTApp.S.profiles; } NTApp.profilesList = function () { return liveProfiles().map(function (p) { return { id: p.id, name: p.name }; }); }; NTApp.renameProfile = function (id, name) { var p = liveProfiles().filter(function (x) { return x.id === id; })[0], n = String(name || "").trim().slice(0, 80); if (!p || !n) return false; p.name = n; NTApp.persist(); return true; };
-NTApp.createProfile = function (name) { if (guestSnapFull) return false; var n = String(name || "").trim().slice(0, 80); if (!n) return null; var list = liveProfiles(); if (list.length >= 20) return null; var base = n.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "profile"; if (base === "__proto__" || base === "constructor" || base === "prototype") base += "-p"; var id = base, k = 2; while (list.some(function (p) { return p.id === id; })) id = base + "-" + k++; var pr = { id: id, name: n }; list.push(pr); NTApp.S.partitions[id] = emptyPartition(); NTApp.persist(); return { id: pr.id, name: pr.name }; };
+NTApp.createProfile = function (name) { if (guestSnapFull) return false; var n = String(name || "").trim().slice(0, 80), auto = !n; if (!n) n = pseudonymGenerate(); var list = liveProfiles(); if (list.length >= 20) return null; var base = n.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "profile"; if (base === "__proto__" || base === "constructor" || base === "prototype") base += "-p"; var id = base, k = 2; while (list.some(function (p) { return p.id === id; })) id = base + "-" + k++; var pr = { id: id, name: n }; list.push(pr); NTApp.S.partitions[id] = emptyPartition(); var rec = ensurePseudonymRecord(id); if (auto) { rec.name = n; pseudoPersistRecords(); } NTApp.persist(); return { id: pr.id, name: pr.name, pseudonym: rec.name }; };
 NTApp.switchProfile = function (id) { if (guestSnapFull) return false; if (!liveProfiles().some(function (p) { return p.id === id; })) return false; if (id === NTApp.S.activeProfileId) return true; syncPart(NTApp.S); NTApp.S.activeProfileId = id; var t = NTApp.S.partitions[id]; if (!isPlainObj(t)) t = NTApp.S.partitions[id] = emptyPartition(); PROG_KEYS.forEach(function (k) { if (t[k] === undefined) t[k] = emptyPartition()[k]; NTApp.S[k] = t[k]; }); NTApp.persist(); if (NTApp.updateOverallProgress) NTApp.updateOverallProgress(); return true; };
 NTApp.startGuestSession = function () { if (guestSnapFull) return true; syncPart(NTApp.S); guestSnapFull = JSON.parse(JSON.stringify(NTApp.S)); return true; }; NTApp.isGuestSession = function () { return !!guestSnapFull; }; NTApp.endGuestSession = function () { if (!guestSnapFull) return false; var snap = JSON.parse(JSON.stringify(guestSnapFull)); guestSnapFull = null; Object.keys(NTApp.S).forEach(function (k) { if (!Object.prototype.hasOwnProperty.call(snap, k)) delete NTApp.S[k]; }); Object.keys(snap).forEach(function (k) { NTApp.S[k] = snap[k]; }); NTApp.persist(); if (NTApp.updateOverallProgress) NTApp.updateOverallProgress(); return true; };
 /* Grades: 0 = again (due in 10 minutes), 1 = good (1d, 3d, then x ef), 2 = easy (longer gap, raises ef). */
@@ -495,3 +436,42 @@ NTApp.advanceCoReadTurn = function (nextVerse) { var r = coReadRead(); if (!r ||
 NTApp.setCoReadAnswer = function (text) { var r = coReadRead(); if (!r) return null; r.promptAnswer = String(text || "").trim().slice(0, 500); r.updatedAt = Date.now(); return coReadWrite(r); };
 function coReadFinish() { var r = coReadRead(); if (!r || !r.active) return false; r.active = false; r.completed = true; r.updatedAt = Date.now(); coReadWrite(r); return true; }
 NTApp.exitCoRead = function (pin) { var r = coReadRead(); if (!r || !r.active) return Promise.resolve(false); if (!NTApp.coReadExitGated() || typeof NTApp.checkGuardianPin !== "function") return Promise.resolve(coReadFinish()); return NTApp.checkGuardianPin(pin).then(function (ok) { return ok ? coReadFinish() : false; }, function () { return false; }); };
+/* US-112 pseudonym defaults + report-and-hide. Own keys (like co-read above):
+   nt-atlas-pseudonym {profileId:{name,sharing,minor}} and
+   nt-atlas-hidden-shares {entries:[{kind:"deck"|"card",id,at}]}. Hidden
+   entries store only kind+id+timestamp -- never journal/note text. Guest
+   sessions keep both in memory only. Under-13 = minor bands 6-9/10-12 via
+   NTApp.minorBand() (US-228) when loaded, else S.ui.minorBand read-only. */
+var PSEUDONYM_KEY = "nt-atlas-pseudonym", HIDDEN_SHARES_KEY = "nt-atlas-hidden-shares", pseudoMemMap = null, hiddenMem = [];
+function pseudoStorage() { try { if (typeof localStorage !== "undefined" && localStorage) return localStorage; } catch (e) { /* no storage */ } return null; }
+function pseudoReadOwn(key) { var st = pseudoStorage(), raw = null; if (!st || !st.getItem) return null; try { raw = st.getItem(key); } catch (e) { return null; } if (!raw) return null; try { var v = JSON.parse(raw); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
+function pseudoWriteOwn(key, val) { var st = pseudoStorage(); if (!st || !st.setItem) return false; try { st.setItem(key, JSON.stringify(val)); return true; } catch (e) { return false; } }
+function pseudoMinorBand() { try { if (typeof NTApp.minorBand === "function") { var b = NTApp.minorBand(); if (typeof b === "string" && b) return b; } } catch (e) { /* fall through to ui */ } var ui = NTApp.S && NTApp.S.ui, v = ui ? ui.minorBand : null; return v === "off" ? "none" : (typeof v === "string" && v ? v : "none"); }
+function pseudoIsMinorBand(b) { return b === "6-9" || b === "10-12"; }
+function pseudoRecords() { if (!guestSnapFull) { var raw = pseudoReadOwn(PSEUDONYM_KEY); if (raw) { pseudoMemMap = raw; return raw; } } if (!pseudoMemMap || typeof pseudoMemMap !== "object") pseudoMemMap = {}; return pseudoMemMap; }
+function pseudoPersistRecords() { if (!pseudoMemMap || typeof pseudoMemMap !== "object") pseudoMemMap = {}; if (guestSnapFull) return; pseudoWriteOwn(PSEUDONYM_KEY, pseudoMemMap); }
+function pseudoRandom4() { try { var c = (typeof window !== "undefined" && window.crypto) || (typeof crypto !== "undefined" ? crypto : null); if (c && typeof c.getRandomValues === "function" && typeof Uint8Array !== "undefined") { var a = new Uint8Array(2); c.getRandomValues(a); return (a[0] * 256 + a[1]) % 10000; } } catch (e) { /* fall through */ } return Math.floor(Math.random() * 10000); }
+function pseudonymGenerate() { var recs = pseudoRecords(), tries = 0; while (tries < 24) { var cand = "Reader-" + ("0000" + pseudoRandom4()).slice(-4), clash = false; Object.keys(recs).forEach(function (k) { if (recs[k] && recs[k].name === cand) clash = true; }); if (!clash) return cand; tries++; } return "Reader-" + ("0000" + (Date.now() % 10000)).slice(-4); }
+function pseudoProfileId(pid) { if (typeof pid === "string" && pid) return pid; return (NTApp.S && NTApp.S.activeProfileId) || "main"; }
+function ensurePseudonymRecord(pid) { var id = pseudoProfileId(pid), recs = pseudoRecords(), cur = recs[id]; if (cur && typeof cur.name === "string" && cur.name.trim()) { cur.name = cur.name.trim().slice(0, 40); cur.sharing = cur.sharing === true; cur.minor = cur.minor === true; return cur; } var minor = pseudoIsMinorBand(pseudoMinorBand()); var rec = { name: pseudonymGenerate(), sharing: !minor, minor: minor }; recs[id] = rec; pseudoPersistRecords(); return rec; }
+function hiddenClean(list) { var seen = {}, out = []; (Array.isArray(list) ? list : []).forEach(function (e) { if (!e || typeof e.id !== "string" || !e.id.trim()) return; var kind = e.kind === "card" ? "card" : "deck", id = e.id.trim().slice(0, 120), key = kind + "|" + id; if (seen[key]) return; seen[key] = true; out.push({ kind: kind, id: id, at: typeof e.at === "number" && isFinite(e.at) ? e.at : 0 }); }); return out.slice(-500); }
+function hiddenEntries() { if (!guestSnapFull) { var raw = pseudoReadOwn(HIDDEN_SHARES_KEY); if (raw && Array.isArray(raw.entries)) { hiddenMem = hiddenClean(raw.entries); return hiddenMem; } } return hiddenMem; }
+function hiddenPersist() { hiddenMem = hiddenClean(hiddenMem); if (!guestSnapFull) pseudoWriteOwn(HIDDEN_SHARES_KEY, { entries: hiddenMem }); }
+function hiddenNormString(t) { var s = t.trim(); if (!s) return null; var isRef = false; try { isRef = typeof NTApp.parseRef === "function" && !!NTApp.parseRef(s); } catch (e) { isRef = false; } return { kind: isRef ? "card" : "deck", id: s.slice(0, 120) }; }
+function hiddenNormBook(target) { if (!(typeof target.book === "string" && Number.isInteger(target.ch) && Number.isInteger(target.v))) return null; var label = ""; try { label = typeof NTApp.refText === "function" ? NTApp.refText(target.book, target.ch, target.v) : ""; } catch (e) { label = ""; } return { kind: "card", id: String(label || (target.book + " " + target.ch + ":" + target.v)).slice(0, 120) }; }
+function hiddenNormRef(target) { if (!(typeof target.ref === "string" && target.ref.trim())) return null; return { kind: "card", id: target.ref.trim().slice(0, 120) }; }
+function hiddenNormId(target) { var id = target.deckId || target.id || target.deck; if (!(typeof id === "string" && id.trim())) return null; return { kind: target.kind === "card" ? "card" : "deck", id: id.trim().slice(0, 120) }; }
+function hiddenNorm(target) { if (!target) return null; if (typeof target === "string") return hiddenNormString(target); if (typeof target !== "object") return null; return hiddenNormBook(target) || hiddenNormRef(target) || hiddenNormId(target); }
+function hiddenHas(list, n) { return list.some(function (e) { return e.kind === n.kind && e.id === n.id; }); }
+NTApp.PSEUDONYM_KEY = PSEUDONYM_KEY; NTApp.HIDDEN_SHARES_KEY = HIDDEN_SHARES_KEY;
+NTApp.generatePseudonym = function () { return pseudonymGenerate(); };
+NTApp.pseudonymFor = function (pid) { return ensurePseudonymRecord(pid).name; };
+NTApp.profileIdentity = function (pid) { var id = pseudoProfileId(pid), r = ensurePseudonymRecord(id); return { id: id, pseudonym: r.name, sharing: r.sharing === true, minor: r.minor === true }; };
+NTApp.setPseudonym = function (name, pid) { var n = String(name || "").trim().slice(0, 40); if (!n) return false; var id = pseudoProfileId(pid), rec = ensurePseudonymRecord(id); rec.name = n; pseudoPersistRecords(); return n; };
+NTApp.setSharingEnabled = function (on, pid) { var id = pseudoProfileId(pid), rec = ensurePseudonymRecord(id); rec.sharing = on === true; pseudoPersistRecords(); return rec.sharing; };
+NTApp.hiddenShares = function () { return hiddenEntries().map(function (e) { return { kind: e.kind, id: e.id, at: e.at }; }); };
+NTApp.hiddenDeckIds = function () { return hiddenEntries().filter(function (e) { return e.kind === "deck"; }).map(function (e) { return e.id; }); };
+NTApp.isHidden = function (target) { var n = hiddenNorm(target); return !!n && hiddenHas(hiddenEntries(), n); };
+NTApp.reportAndHide = function (target) { var n = hiddenNorm(target); if (!n) return false; var list = hiddenEntries().slice(); if (!hiddenHas(list, n)) list.push({ kind: n.kind, id: n.id, at: Date.now() }); hiddenMem = list; hiddenPersist(); return true; };
+NTApp.unhide = function (target) { var n = hiddenNorm(target); if (!n) return false; var before = hiddenEntries().length; hiddenMem = hiddenEntries().filter(function (e) { return !(e.kind === n.kind && e.id === n.id); }); hiddenPersist(); return hiddenMem.length < before; };
+NTApp.visibleDecksList = function () { return NTApp.decksList(); };
