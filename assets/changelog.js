@@ -38,6 +38,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
 /* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
+  {
+    id: "wave-40", version: "Book intros & offline pack", date: "Wave 40",
+    bullets: [
+      "Every book page now opens with a full guided introduction (200+ words, drawn from the book's own summary data), and the sitemap is gated to match the generated page manifest exactly.",
+      "The portable data pack ships as a ZIP (USFM, checksums, licence and citation) with per-item ready status, and Diagnostics can verify the pack from cache alone in airplane mode.",
+      "Checker coverage grew: service-worker update simulation and a keyboard-only grading journey in the smoke tests, a documented Lighthouse-proxy measurement run, and a safe prerender-merge tool for publishing clean chapter URLs."
+    ]
+  },
   { id: "wave-39", version: "Guardian queue & care scopes", date: "Wave 39",
     bullets: [
       "Guardians can now acknowledge a child's signals from the PIN-unlocked queue (recorded on this device, guest-safe), and sharing in any younger-reader band asks for the guardian PIN first — one share per correct PIN, nothing copies on cancel or a wrong PIN.",
@@ -409,8 +417,7 @@ function changelogOnDocClick(e) {
   changelogClose(false);
 }
 function changelogDotOf(btn) {
-  if (!btn || !btn.querySelectorAll) return null;
-  var dots = btn.querySelectorAll(".changelog-new-dot");
+  if (!btn || !btn.querySelectorAll) return null; var dots = btn.querySelectorAll(".changelog-new-dot");
   return dots && dots.length ? dots[0] : null;
 }
 function changelogSyncBadge(btn, unseen) {
@@ -438,9 +445,7 @@ function changelogUpdateBadges() {
   }
 }
 function changelogEnsureStyle() {
-  if (document.getElementById("changelogStyle")) return true;
-  var el = document.createElement("style");
-  el.id = "changelogStyle";
+  if (document.getElementById("changelogStyle")) return true; var el = document.createElement("style"); el.id = "changelogStyle";
   el.type = "text/css";
   el.textContent = CHANGELOG_CSS;
   var host = document.head || document.documentElement;
@@ -474,8 +479,7 @@ function changelogWire() {
   if (typeof document === "undefined" || !document.body || !document.createElement) return false;
   if (!changelogEnsureEls()) return false;
   changelogUpdateBadges();
-  if (changelogWired) return true;
-  changelogWired = true;
+  if (changelogWired) return true; changelogWired = true;
   document.addEventListener("click", changelogOnDocClick, false);
   document.addEventListener("keydown", changelogOnKeydown, false);
   if (typeof MutationObserver === "function" && document.body) {

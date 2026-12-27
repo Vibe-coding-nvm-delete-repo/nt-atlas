@@ -9,10 +9,12 @@
 // standalone --out dir alone will 404 its ../../assets refs). No network; deterministic
 // output (canon order, no timestamps). Exits non-zero when any chapter is missing or a verse is empty.
 // US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network.
+// US-146: book intros are composed in-tool only from shipped fields (theme, summary, hook, question, author/date/audience/group, key-verse text/refs, CH_SUM chapter gists) plus original connective template wording; generation fails if any intro is under 120 words or duplicated.
+// US-148: sitemap URLs come from the generated page list only (no entity URLs while this tool generates no entity pages); the same counts are recorded in prerender-manifest.json.
 // Note: the canonical origin is assembled from parts below because tools/verify.mjs bans literal
 // external URLs in hand code (the offline rule); runtime output still carries the real absolute URLs.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 import { spawnSync } from "node:child_process";
@@ -24,6 +26,7 @@ const EXPECTED_BOOKS = 27;
 const EXPECTED_CHAPTERS = 260;
 const MAIN_OPEN = '<main id="main" role="main" tabindex="-1">';
 const OG_W = 1200, OG_H = 630, OG_MAX_PNG = 200 * 1024;
+const INTRO_MIN = 120;
 const OG_XMLNS = "http:" + "//www.w3.org/2000/svg"; const OG_GROUP_COLORS = { Gospels: "#0066cc", History: "#8a5a12", "Paul's letters": "#3d348b", "General letters": "#0e7a5f", Prophecy: "#92215c" };
 const OG_BOOK_PATHS = '<path d="M2 4.5C4.5 3 7 3 12 6c5-3 7.5-3 10-1.5v15c-2.5-1.5-5-1.5-10 1.5-5-3-7.5-3-10-1.5z"/><path d="M12 6v15"/>';
 
@@ -47,7 +50,7 @@ function loadData() {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  for (const rel of ["assets/util.js", "assets/meta.js", "assets/nt-data.js"]) {
+  for (const rel of ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/nt-data.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   const app = sandbox.NTApp;
@@ -112,6 +115,17 @@ function keyVerseText(app, book) {
   const parsed = app.parseRef(book.key);
   if (!parsed) return "";
   return app.verseText(parsed.book, parsed.ch, parsed.v) || "";
+}
+function wordCount(text) { return String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean).length; }
+function chapGist(app, book, ch) { const sums = app.CH_SUM || {}; return sums[book.id + "|" + ch] || ""; }
+function buildBookIntro(app, entry) {
+  const book = entry.book, lastCh = entry.chapters.length, verseTotal = entry.chapters.reduce((a, c) => a + c.verses.length, 0), gist = (ch) => chapGist(app, book, ch);
+  const gistPara = [gist(1) ? "What happens opens in " + book.name + " 1 with this: " + gist(1) : "", lastCh > 1 ? (gist(lastCh) ? "The book closes in " + book.name + " " + lastCh + " with this: " + gist(lastCh) : "") : ""].filter(Boolean).join(" ");
+  const paras = [book.name + " is in the " + book.group + " group of the New Testament, attributed to " + book.author + ", dated " + book.date + ", and written for " + book.audience + ". This atlas runs it to " + lastCh + (lastCh === 1 ? " chapter" : " chapters") + " and " + verseTotal + " verses, and states its theme as: " + book.theme, gistPara, book.hook || "", "A verse often used as a doorway into the whole book is " + book.key + ": \u201C" + keyVerseText(app, book) + "\u201D Read in context, it is a prompt to watch for the book's recurring concerns rather than a substitute for reading the chapters around it.", "By comparison, scholars summarised in this atlas describe " + book.name + " in these words (a comparison summary, not this atlas's own words): " + book.summary + " It also asks the reader: " + book.question].filter(Boolean);
+  const text = paras.join("\n\n");
+  const slug = entry.slug || slugify(book.name), headingId = "intro-heading-" + slug, introLabel = "Introduction to " + book.name;
+  const heading = '<h2 class="visually-hidden" id="' + headingId + '" style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">' + escHtml(introLabel) + "</h2>";
+  return { words: wordCount(text), text: text, html: '<section class="book-intro" data-book-intro aria-label="' + escHtml(introLabel) + '" aria-labelledby="' + headingId + '">\n' + heading + "\n" + paras.map((p) => "<p>" + escHtml(p) + "</p>").join("\n") + "\n</section>" };
 }
 function spliceBetween(html, open, close, replacement) {
   const a = html.indexOf(open);
@@ -265,14 +279,10 @@ function chapterArticle(entry, prefix) {
     "</article>",
   ].join("\n");
 }
-function bookArticle(app, entry, prefix, prevBook, nextBook) {
+function bookArticle(app, entry, prefix, prevBook, nextBook, introHtml) {
   const book = entry.book;
   const rows = [["Author", book.author], ["Date", book.date], ["Audience", book.audience], ["Group", book.group], ["Key verse", book.key]]
     .filter((row) => row[1]).map((row) => "<dt>" + escHtml(row[0]) + "</dt><dd>" + escHtml(row[1]) + "</dd>").join("\n");
-  const paras = [book.theme, book.summary, book.hook, book.question]
-    .filter(Boolean).map((text) => "<p>" + escHtml(text) + "</p>").join("\n");
-  const keyText = keyVerseText(app, book);
-  const keyHtml = keyText ? '<p><strong>Key verse (' + escHtml(book.key) + "):</strong> “" + escHtml(keyText) + "”</p>" : "";
   const items = entry.chapters
     .map((chapter) => '<li><a href="' + chapter.ch + '/">' + escHtml(book.name + " " + chapter.ch) + "</a> (" + chapter.verses.length + " verses)</li>")
     .join("\n");
@@ -289,8 +299,7 @@ function bookArticle(app, entry, prefix, prevBook, nextBook) {
     '<li aria-current="page">' + escHtml(book.name) + "</li>",
     "</ol></nav>",
     "<h1>" + escHtml(book.name) + "</h1>",
-    paras,
-    keyHtml,
+    introHtml,
     "<dl>",
     rows,
     "</dl>",
@@ -372,13 +381,13 @@ function writeOgAssets(pages, browser) {
 }
 function buildPages(shell, app, books, flat, base, outDir) {
   const pages = [];
-  let verseCount = 0;
+  let verseCount = 0; const introSeen = new Set();
   for (let i = 0; i < books.length; i++) {
     const entry = books[i];
     const prefix = "../";
-    const title = entry.book.name + " — New Testament Atlas";
+    const title = entry.book.name + " — New Testament Atlas"; const bookIntro = buildBookIntro(app, entry); if (bookIntro.words < INTRO_MIN) throw new Error("US-146: " + entry.book.name + " intro has " + bookIntro.words + " words (< " + INTRO_MIN + ")"); if (introSeen.has(bookIntro.text)) throw new Error("US-146: duplicate intro text for " + entry.book.name); introSeen.add(bookIntro.text);
     const intro = entry.book.theme || entry.book.summary || "";
-    pages.push({
+    pages.push({ url: base + entry.slug + "/", type: "book", introWords: bookIntro.words,
       file: join(outDir, entry.slug, "index.html"),
       html: renderPage(shell, {
         prefix: prefix,
@@ -388,7 +397,7 @@ function buildPages(shell, app, books, flat, base, outDir) {
         ogType: "book",
         ogImage: base + entry.slug + "/og.svg",
         graph: bookGraph(entry, base),
-        article: bookArticle(app, entry, prefix, i > 0 ? books[i - 1] : null, i + 1 < books.length ? books[i + 1] : null),
+        article: bookArticle(app, entry, prefix, i > 0 ? books[i - 1] : null, i + 1 < books.length ? books[i + 1] : null, bookIntro.html),
       }),
       og: { svgFile: join(outDir, entry.slug, "og.svg"), pngFile: join(outDir, entry.slug, "og.png"), pngUrl: base + entry.slug + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + String(entry.book.group || "").toUpperCase(), title: entry.book.name, subtitle: intro, group: entry.book.group }) },
     });
@@ -396,7 +405,7 @@ function buildPages(shell, app, books, flat, base, outDir) {
   for (const entry of flat) {
     verseCount += entry.verses.length;
     const prefix = "../../";
-    pages.push({
+    pages.push({ url: base + entry.slug + "/" + entry.ch + "/", type: "chapter",
       file: join(outDir, entry.slug, String(entry.ch), "index.html"),
       html: renderPage(shell, {
         prefix: prefix,
@@ -413,12 +422,8 @@ function buildPages(shell, app, books, flat, base, outDir) {
   }
   return { pages: pages, verseCount: verseCount };
 }
-function sitemapXml(books, base) {
-  const urls = [];
-  for (const entry of books) {
-    urls.push(base + entry.slug + "/");
-    for (const chapter of entry.chapters) urls.push(base + entry.slug + "/" + chapter.ch + "/");
-  }
+function sitemapXml(pages) { // US-148: only generated pages are listed; entity pages are not generated by this tool, so no entity URLs appear.
+  const urls = pages.map((p) => p.url);
   const body = urls.map((url) => "  <url><loc>" + escHtml(url) + "</loc></url>").join("\n");
   const xmlns = "http:" + "//www.sitemaps.org/schemas/sitemap/0.9";
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="' + xmlns + '">\n' + body + "\n</urlset>\n";
@@ -454,10 +459,9 @@ function writePages(pages, outDir, sitemap) {
   mkdirSync(dirname(sitemapPath), { recursive: true });
   writeFileSync(sitemapPath, sitemap.xml, "utf8");
 }
+function buildManifest(books, flat, pages, sitemapCount, ogPngs, outDir) { if (sitemapCount !== pages.length) throw new Error("US-148: sitemap count " + sitemapCount + " != generated pages " + pages.length); return { counts: { books: books.length, chapters: flat.length, entities: pages.filter((p) => p.type === "entity").length, pages: pages.length, sitemapUrls: sitemapCount, ogSvg: pages.length, ogPng: ogPngs }, pages: pages.map((p) => ({ type: p.type, url: p.url, file: relative(outDir, p.file).split("\\").join("/"), introWords: p.introWords || null })) }; }
 function printUsage() {
-  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>] [--no-og-png]\nEach page also gets og.svg plus og.png (1200x630) via a probed headless Chrome/Edge when available; --no-og-png skips PNG rendering (og:image then points at the .svg).");
-  console.log("Writes prerendered book/chapter pages plus sitemap.xml. Defaults: prerender/, canonical site origin.");
-  console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
+  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>] [--no-og-png]\nEach page also gets og.svg plus og.png (1200x630) via a probed headless Chrome/Edge when available; --no-og-png skips PNG rendering (og:image then points at the .svg)."); console.log("Writes prerendered book/chapter pages plus sitemap.xml. Defaults: prerender/, canonical site origin."); console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
 }
 function main() {
   const opts = parseArgs(process.argv.slice(2));
@@ -480,12 +484,12 @@ function main() {
   }
   const browser = opts.noOgPng ? null : findChrome();
   const built = buildPages(shell, app, books, flat, base, outDir);
-  const sitemap = sitemapXml(books, base);
+  const sitemap = sitemapXml(built.pages);
   const og = writeOgAssets(built.pages, browser);
-  writePages(built.pages, outDir, sitemap);
+  writePages(built.pages, outDir, sitemap); const manifest = buildManifest(books, flat, built.pages, sitemap.count, og.pngs, outDir); writeFileSync(join(outDir, "prerender-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   if (og.fails > 0) process.exitCode = 1;
   console.log("prerender: wrote " + flat.length + " chapter pages + " + books.length + " book pages (" + built.pages.length + " pages, " + built.verseCount + " verses) to " + outDir);
-  console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")");
+  console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")"); console.log("prerender: US-146 book intro words: " + books.map((b, i) => b.slug + "=" + built.pages[i].introWords).join(", ")); console.log("prerender: US-148 manifest prerender-manifest.json pages=" + manifest.counts.pages + " sitemapUrls=" + manifest.counts.sitemapUrls + " entities=" + manifest.counts.entities + " ogSvg=" + manifest.counts.ogSvg + " ogPng=" + manifest.counts.ogPng);
 }
 try {
   main();

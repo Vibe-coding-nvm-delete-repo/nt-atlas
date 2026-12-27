@@ -1,6 +1,6 @@
 "use strict";
 /* App bootstrap: view dispatch, tab icons + due badge, theme/font/size prefs, deep-link hash, keyboard shortcuts. */
-window.NTApp = window.NTApp || {}; NTApp.BUILD_ID = "v46"; /* US-221: mirror sw.js BUILD_ID, bump both together each wave so evidence packs stamp the live build. */
+window.NTApp = window.NTApp || {}; NTApp.BUILD_ID = "v47"; /* US-221: mirror sw.js BUILD_ID, bump both together each wave so evidence packs stamp the live build. */
 var VIEW_RENDERERS = {
   overview: function () { NTApp.renderOverview(); },
   read: function () { NTApp.renderRead(); },
@@ -224,41 +224,18 @@ function bookIdFromSlug(slug) {
   if (!NTApp.NAME_INDEX) return null;
   return NTApp.NAME_INDEX[slug.replace(/[-_\s]+/g, "").toLowerCase()] || null;
 }
-function parseLegacyHash(hash) {
-  var m = hash.match(/^#([A-Z0-9]+)\.(\d+)(?:\.(\d+))?$/);
-  if (!m) return null; if (!NTApp.bookById(m[1])) return null;
-  return { book: m[1], ch: +m[2], v: m[3] ? +m[3] : undefined };
-}
-function parseReadHash(hash) {
-  var m = hash.match(/^#read\/([a-z0-9-_]+)\/(\d+)(?:\/(\d+))?$/i);
-  if (!m) return null;
-  var id = bookIdFromSlug(m[1]); if (!id) return null;
-  return { book: id, ch: +m[2], v: m[3] ? +m[3] : undefined };
-}
-function parseSlugHash(hash) {
-  var m = hash.match(/^#([a-z0-9-]+)-(\d+)-(\d+)$/i);
-  if (!m) return null;
-  var id = bookIdFromSlug(m[1]);
-  if (!id) return null;
-  return { book: id, ch: +m[2], v: +m[3] };
-}
-function hashTargetOk(p) {
-  if (!p) return false;
-  if (p.ch < 1 || p.ch > NTApp.chapterCount(p.book)) return false; if (p.v === undefined) return true;
-  return p.v >= 1 && NTApp.verseExists(p.book, p.ch, p.v);
-}
+function parseLegacyHash(hash) { var m = hash.match(/^#([A-Z0-9]+)\.(\d+)(?:\.(\d+))?$/); return m && NTApp.bookById(m[1]) ? { book: m[1], ch: +m[2], v: m[3] ? +m[3] : undefined } : null; }
+function parseReadHash(hash) { var m = hash.match(/^#read\/([a-z0-9-_]+)\/(\d+)(?:\/(\d+))?$/i), id = m ? bookIdFromSlug(m[1]) : null; return m && id ? { book: id, ch: +m[2], v: m[3] ? +m[3] : undefined } : null; }
+function parseSlugHash(hash) { var m = hash.match(/^#([a-z0-9-]+)-(\d+)-(\d+)$/i), id = m ? bookIdFromSlug(m[1]) : null; return m && id ? { book: id, ch: +m[2], v: +m[3] } : null; }
+function hashTargetOk(p) { if (!p || p.ch < 1 || p.ch > NTApp.chapterCount(p.book)) return false; if (p.v === undefined) return true; return p.v >= 1 && NTApp.verseExists(p.book, p.ch, p.v); }
 function parseHash() {
-  var hash = window.location.hash || "";
-  var p = parseLegacyHash(hash) || parseReadHash(hash) || parseSlugHash(hash);
+  var hash = window.location.hash || ""; var p = parseLegacyHash(hash) || parseReadHash(hash) || parseSlugHash(hash);
   if (!hashTargetOk(p)) return null;
-  NTApp.state.book = p.book; NTApp.state.ch = p.ch;
-  return p;
+  NTApp.state.book = p.book; NTApp.state.ch = p.ch; return p;
 }
 function viewFromHash() {
-  var m = (window.location.hash || "").match(/^#([a-z]+)$/i);
-  if (!m) return null;
-  var v = m[1].toLowerCase();
-  return VIEW_RENDERERS[v] ? v : null;
+  var m = (window.location.hash || "").match(/^#([a-z]+)$/i), v = m ? m[1].toLowerCase() : "";
+  return v && VIEW_RENDERERS[v] ? v : null;
 }
 /* US-113 assignment codes (#assign/<base64url BOOK.ch[.v]>): landing opens the passage + toasts it.
    Completion recorded ONLY when user marks that chapter read (NTApp.setRead wrapped once), as assignment-done-<payload> in memory + localStorage. Malformed: Overview + toast. */
@@ -289,13 +266,13 @@ function wireAssignmentCompletion() { if (NTApp._assignmentWired || typeof NTApp
 function handleAssignmentHash() {
   var a = parseAssignmentHash(window.location.hash || ""); if (!a) { pendingAssignment = null; NTApp._pendingAssignment = null; return false; }
   if (a.invalid) { pendingAssignment = null; NTApp._pendingAssignment = null; NTApp.switchView("overview", { focusPanel: false }); if (NTApp.toast) NTApp.toast("Invalid assignment code"); return true; }
-  pendingAssignment = a; NTApp._pendingAssignment = a; NTApp.openBook(a.book, a.ch, a.v); if (NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(a)); return true;
+  pendingAssignment = a; NTApp._pendingAssignment = a; NTApp.openBook(a.book, a.ch, a.v); redirectCleanChapter(a); if (NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(a)); return true;
 }
 function wireHash() {
   window.addEventListener("hashchange", function () {
     if (handleAssignmentHash()) return;
     var p = parseHash();
-    if (p) NTApp.openBook(p.book, p.ch, p.v);
+    if (p) { NTApp.openBook(p.book, p.ch, p.v); redirectCleanChapter(p); }
     else { var vw = viewFromHash(); if (vw) NTApp.switchView(vw); else updateDocMeta(NTApp.state.view); }
   });
 }
@@ -409,9 +386,7 @@ NTApp.promptInstall = function () {
   clear();
   return false;
 };
-function focusHashVerse(p) {
-  if (p && p.v && NTApp.highlightVerse) NTApp.highlightVerse(p.v);
-}
+function focusHashVerse(p) { if (p && p.v && NTApp.highlightVerse) NTApp.highlightVerse(p.v); }
 /* US-067: screen-reader skip links + chapter-change live announcement. */
 var lastAnnouncedChapter = "";
 function announceChapter(book, ch) {
@@ -477,12 +452,34 @@ function prerenderRoute() {
   var art = document.querySelector ? document.querySelector("article.prerender") : null;
   if (!art) return null;
   art.hidden = true;
-  var parts = window.location.pathname.split("/").filter(function (s) { return !!s; });
-  if (parts.length < 2) return null;
+  var parts = window.location.pathname.split("/").filter(Boolean); if (parts.length < 2) return null;
   var ch = +parts[parts.length - 1], id = bookIdFromSlug(parts[parts.length - 2]);
   if (!id || !ch || ch < 1 || ch > NTApp.chapterCount(id)) return null;
   return { book: id, ch: ch };
 }
+/* US-137 clean-URL redirect: in prerender-clean context only (pathname already /<book>/<ch>/ or /<book>/, or an article.prerender page), replaceState to /<book>/<ch>/ plus #<slug>-<ch>-<v> matching prerender verse ids. App-root hash context returns null here, so legacy hash URLs stay as-is and cannot loop (replaceState also fires no hashchange). */
+function cleanChapterBase() {
+  var path = window.location.pathname || "", segs = path.split("/").filter(Boolean);
+  var last = segs[segs.length - 1], prev = segs[segs.length - 2];
+  if (last === "index.html") { segs.pop(); last = segs[segs.length - 1]; prev = segs[segs.length - 2]; }
+  if (segs.length >= 2 && /^\d+$/.test(last) && bookIdFromSlug(prev)) return ("/" + segs.slice(0, -2).join("/") + "/").replace(/\/+/g, "/");
+  if (segs.length >= 1 && bookIdFromSlug(last)) return ("/" + segs.slice(0, -1).join("/") + "/").replace(/\/+/g, "/");
+  var art = false; try { art = !!document.querySelector("article.prerender"); } catch (e) { art = false; }
+  if (!art) return null;
+  return path.slice(0, path.lastIndexOf("/") + 1);
+}
+function redirectCleanChapter(p) {
+  if (!hashTargetOk(p) || !NTApp.bookById(p.book)) return false;
+  var base = cleanChapterBase(), book = NTApp.bookById(p.book);
+  var slug = String(book.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!base || !slug) return false;
+  var target = base + slug + "/" + p.ch + "/";
+  if (p.v) target += "#" + slug + "-" + p.ch + "-" + p.v;
+  if (target === (window.location.pathname || "") + (window.location.hash || "")) return false;
+  try { window.history.replaceState(null, "", target); } catch (e) { return false; }
+  return true;
+}
+NTApp.redirectCleanChapter = redirectCleanChapter; NTApp.cleanChapterBase = cleanChapterBase;
 function init() {
   if (!NTApp.NT || !NTApp.NT.MAT) {
     document.getElementById("view-overview").innerHTML =
@@ -495,6 +492,6 @@ function init() {
   applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireInstallAfterFirstChapter(); wireSrNavigation(); wireSaveWarnPersistence();
   var startView = startViewFor(fromHash, assign);
   NTApp.switchView(startView, { focusPanel: false }); NTApp.focusBundlePlan();
-  assignmentAfterStart(fromHash, assign, startView); NTApp.updateBadges(); wireServiceWorker();
+  assignmentAfterStart(fromHash, assign, startView); NTApp.updateBadges(); wireServiceWorker(); if (startView === "read") redirectCleanChapter(fromHash || assign);
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

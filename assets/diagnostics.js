@@ -12,8 +12,9 @@
    Privacy rule for this file: the bundle carries counts, sizes and device
    facts ONLY. It never copies the text of notes, chapter notes, prayers,
    journal or mnemonics, and it fetches nothing from outside services: the
-   only fetch is the same-origin bundled verse-hash manifest (US-169,
-   cached); the service-worker BUILD_ID is not read from the page. */
+   only fetches are the same-origin bundled verse-hash manifest (US-169,
+   cached) and cache-only (only-if-cached) pack-check lookups;
+   the service-worker BUILD_ID is not read from the page. */
 window.NTApp = window.NTApp || {};
 
 var DG_PREFIX = "nt-atlas";
@@ -359,13 +360,9 @@ NTApp.downloadEvidencePack = function () {
 var dgEvidenceWired = false;
 function dgClosestId(t, id) { if (t && typeof t.closest === "function") return t.closest(id); return t && t.id === id.slice(1) ? t : null; }
 function dgWireEvidenceBtn() {
-  if (dgEvidenceWired || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
-  dgEvidenceWired = true;
-  document.addEventListener("click", function (ev) {
-    var t = ev && ev.target, btn = dgClosestId(t, "#ntEvidencePackBtn"), vbtn = dgClosestId(t, "#ntVerifyTextBtn");
-    if (btn) NTApp.downloadEvidencePack();
-    if (vbtn) NTApp.verifyBundledText();
-  });
+  if (dgEvidenceWired || typeof document === "undefined" || typeof document.addEventListener !== "function") return; dgEvidenceWired = true;
+  document.addEventListener("click", function (ev) { var t = ev && ev.target, btn = dgClosestId(t, "#ntEvidencePackBtn"), vbtn = dgClosestId(t, "#ntVerifyTextBtn"), pbtn = dgClosestId(t, "#ntOfflinePackBtn");
+    if (btn) NTApp.downloadEvidencePack(); if (vbtn) NTApp.verifyBundledText(); if (pbtn) NTApp.checkOfflinePack(); });
 }
 dgWireEvidenceBtn();
 
@@ -417,20 +414,14 @@ function dgFmtNum(n) { return Number(n).toLocaleString("en-US"); }
 function dgFmtBytes(b) { if (b == null || !isFinite(b)) return "unknown"; if (b < 1024) return b + " B"; return b < 1048576 ? (b / 1024).toFixed(1) + " KB" : (b / 1048576).toFixed(1) + " MB"; }
 function dgVerseCount() { var nt = NTApp.NT, out = 0; if (!nt || typeof nt !== "object") return null; Object.keys(nt).forEach(function (c) { var ch = nt[c] && nt[c].chapters; if (ch) Object.keys(ch).forEach(function (k) { out += Object.keys(ch[k] || {}).length; }); }); return out; }
 function dgLookupVerse(ref) { var s = String(ref), sp = s.indexOf(" "), ci = sp < 0 ? -1 : s.indexOf(":", sp); if (sp < 1 || ci < 1) return undefined; var book = NTApp.NT && NTApp.NT[s.slice(0, sp)], ch = book && book.chapters && book.chapters[s.slice(sp + 1, ci)]; return ch ? ch[s.slice(ci + 1)] : undefined; }
-function dgLoadManifest() { if (dgManifestPromise) return dgManifestPromise; if (typeof fetch !== "function") return Promise.resolve(null);
-  dgManifestPromise = fetch("assets/verse-hashes.json", { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("manifest HTTP " + r.status); return r.json(); }).then(function (m) { var out = m && m.verses && typeof m.verses === "object" ? m : null; if (!out) dgManifestPromise = null; return out; }, function () { dgManifestPromise = null; return null; });
-  return dgManifestPromise;
-}
+function dgLoadManifest() { if (dgManifestPromise) return dgManifestPromise; if (typeof fetch !== "function") return Promise.resolve(null); dgManifestPromise = fetch("assets/verse-hashes.json", { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("manifest HTTP " + r.status); return r.json(); }).then(function (m) { var out = m && m.verses && typeof m.verses === "object" ? m : null; if (!out) dgManifestPromise = null; return out; }, function () { dgManifestPromise = null; return null; }); return dgManifestPromise; }
 function dgCryptoOk() { try { return typeof crypto !== "undefined" && !!crypto.subtle && typeof crypto.subtle.digest === "function" && typeof TextEncoder !== "undefined"; } catch (e) { return false; } }
 function dgSha256Hex(text) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }); }
 function dgSetText(id, text) { if (typeof document === "undefined") return; var el = document.getElementById(id); if (el) el.textContent = text; }
-function dgSetBtnDisabled(dis) { if (typeof document === "undefined") return; var b = document.getElementById("ntVerifyTextBtn"); if (b) b.disabled = !!dis; }
+function dgSetBtnDisabled(dis) { if (typeof document === "undefined") return; var b = document.getElementById("ntVerifyTextBtn"); if (b) { b.disabled = false; if (typeof b.setAttribute === "function") b.setAttribute("aria-disabled", dis ? "true" : "false"); if (!dis && typeof b.focus === "function") b.focus(); } }
 function dgYield() { return new Promise(function (r) { setTimeout(r, 0); }); }
 function dgRefreshStorage() { var unavailable = "storage estimate unavailable in this browser"; if (typeof NTApp.storageStatus !== "function") { dgSetText("ntDataPackStorage", unavailable); return; }
-  NTApp.storageStatus().then(function (r) { if (!r || !r.supported || !r.estimate) { dgSetText("ntDataPackStorage", unavailable); return; }
-    dgSetText("ntDataPackStorage", dgFmtBytes(r.estimate.usage) + " used of " + dgFmtBytes(r.estimate.quota) + " quota" + (r.persisted == null ? "" : ", persisted: " + (r.persisted ? "yes" : "no")));
-  }, function () { dgSetText("ntDataPackStorage", unavailable); });
-}
+  NTApp.storageStatus().then(function (r) { if (!r || !r.supported || !r.estimate) { dgSetText("ntDataPackStorage", unavailable); return; } dgSetText("ntDataPackStorage", dgFmtBytes(r.estimate.usage) + " used of " + dgFmtBytes(r.estimate.quota) + " quota" + (r.persisted == null ? "" : ", persisted: " + (r.persisted ? "yes" : "no"))); }, function () { dgSetText("ntDataPackStorage", unavailable); }); }
 function dgRefreshDataPackCard() {
   dgLoadManifest().then(function (m) { dgSetText("ntDataPackManifest", m ? "present (" + dgFmtNum(Object.keys(m.verses).length) + " verse hashes)" : "absent or unreadable here — verification needs it"); });
   dgRefreshStorage();
@@ -464,6 +455,16 @@ NTApp.verifyBundledText = function () {
   return dgLoadManifest().then(function (m) { if (!m) return dgVerifyFinish({ ok: false, reason: "no-manifest" }, "No verse-hash manifest could be loaded (assets/verse-hashes.json), so the bundled text cannot be verified here."); return dgRunVerify(m); }).then(null, function () { return dgVerifyFinish({ ok: false, reason: "error" }, "Verification failed unexpectedly in this browser."); });
 };
 
+/* US-169 remainder: airplane-mode pack check, CACHE ONLY (Cache Storage match,
+   else fetch cache:"only-if-cached"; never network). "ready" = present in cache
+   (verse-hashes.json also parseable), not a hash verdict — Verify above is that. */ var dgPackChecking = false;
+function dgPackPaths() { var seen = {}, out = []; var add = function (p) { if (p && !seen[p]) { seen[p] = 1; out.push(p); } }; add("assets/verse-hashes.json"); ((NTApp.DATA_PACK && NTApp.DATA_PACK.includes) || []).forEach(function (g) { ((g && g.files) || []).forEach(function (f) { add(f); }); }); return out; }
+function dgFetchCached(path) { if (typeof fetch !== "function") return Promise.resolve(null); return fetch(path, { cache: "only-if-cached", credentials: "same-origin", mode: "same-origin" }).then(function (r) { return r && r.ok ? r : null; }, function () { return null; }); }
+function dgCacheLookup(path) { if (typeof caches === "undefined" || !caches.match) return dgFetchCached(path); try { return caches.match(path, { ignoreSearch: true }).then(function (hit) { return hit || dgFetchCached(path); }, function () { return dgFetchCached(path); }); } catch (e) { return dgFetchCached(path); } }
+function dgPackReady(path, res) { if (!res) return Promise.resolve({ path: path, status: "not-ready", detail: "not in offline cache" }); if (path !== "assets/verse-hashes.json") return Promise.resolve({ path: path, status: "ready", detail: "in offline cache" }); return res.clone().text().then(function (tx) { try { return { path: path, status: "ready", detail: "in offline cache (" + dgFmtNum(Object.keys(JSON.parse(tx).verses).length) + " verse hashes)" }; } catch (e) { return { path: path, status: "not-ready", detail: "cached copy is unparseable" }; } }, function () { return { path: path, status: "not-ready", detail: "cached copy unreadable" }; }); }
+function dgCheckPackItem(path) { return dgCacheLookup(path).then(function (res) { return dgPackReady(path, res).then(null, function () { return { path: path, status: "not-ready", detail: "cached copy unreadable" }; }); }, function () { return { path: path, status: "not-ready", detail: "cache lookup failed" }; }); } function dgPackBtnDisabled(dis) { if (typeof document === "undefined") return; var b = document.getElementById("ntOfflinePackBtn"); if (b) { b.disabled = false; if (typeof b.setAttribute === "function") b.setAttribute("aria-disabled", dis ? "true" : "false"); if (!dis && typeof b.focus === "function") b.focus(); } }
+function dgRenderPackCheck(items) { var ready = items.filter(function (i) { return i.status === "ready"; }).length, all = ready === items.length; dgSetText("ntOfflinePackResults", items.map(function (i) { return i.status + " — " + i.path + " (" + i.detail + ")"; }).join("\n")); dgSetText("ntOfflinePackStatus", "Offline pack check (cache only, no network): " + ready + " of " + items.length + " items ready." + (all ? " Ready offline for these items." : " Items named not-ready are not in this browser's offline cache — visit once while online so the service worker caches them, then re-check here in airplane mode.")); return { ok: all, ready: ready, total: items.length, items: items }; }
+NTApp.checkOfflinePack = function () { if (dgPackChecking) return Promise.resolve({ ok: false, reason: "already-running" }); var paths = dgPackPaths(); if (!paths.length) return Promise.resolve({ ok: false, reason: "no-items", items: [] }); dgPackChecking = true; dgPackBtnDisabled(true); dgSetText("ntOfflinePackStatus", "Checking the offline cache (no network is used)…"); return Promise.all(paths.map(dgCheckPackItem)).then(function (items) { dgPackChecking = false; dgPackBtnDisabled(false); var result = dgRenderPackCheck(items); if (!result.ok) dgToast("Offline pack check: some items are not in the offline cache — see the list for details."); return result; }, function () { dgPackChecking = false; dgPackBtnDisabled(false); dgSetText("ntOfflinePackStatus", "Offline pack check failed unexpectedly in this browser."); return { ok: false, reason: "error", items: [] }; }); };
 /* US-200/US-201 privacy panel. The statement is deliberately plain; the
    table is computed live from this browser's storage. */
 NTApp.privacyPanelHtml = function () {
@@ -484,13 +485,13 @@ NTApp.privacyPanelHtml = function () {
     "<p><button type='button' id='ntEraseAllBtn' data-action='erase-all-data' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700;border:2px solid #b3261e;color:#b3261e'>" + dT("diag.eraseAll", "Erase everything stored by NT Atlas") + "</button></p>" +
     "<h4>Diagnostic bundle (US-199)</h4>" +
     "<p>Counts, sizes, version and browser facts only — no notes, prayers or journal text. This preview is exactly what Copy and Download share:</p>" +
-    "<pre id='ntDiagPreview' style='white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto'>" + dgEsc(NTApp.buildDiagnostics()) + "</pre>" +
+    "<pre id='ntDiagPreview' tabindex='0' aria-label='" + dgEsc(dT("diag.diagPreviewLabel", "Diagnostics preview")) + "' style='white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto'>" + dgEsc(NTApp.buildDiagnostics()) + "</pre>" +
     "<p><button type='button' id='ntCopyDiagBtn' data-action='copy-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.copyDiagnostics", "Copy diagnostics") + "</button> " +
     "<button type='button' id='ntDownloadDiagBtn' data-action='download-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.downloadDiagnostics", "Download diagnostics") + "</button></p>" +
     "<h4>Evidence pack (US-221)</h4>" +
     "<p>For an IT or procurement reviewer: a JSON pack with the build/version, every storage key and its size, store counts, ui settings, network/account status, update mechanism and content licences. Counts and sizes only — no notes, prayers or journal text. The downloaded pack is stamped with a SHA-256 pack hash (labelled unavailable where WebCrypto is absent) in the pack, its filename and its manifest text.</p>" +
     "<p><button type='button' id='ntEvidencePackBtn' data-action='download-evidence-pack' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.downloadEvidence", "Download evidence pack") + "</button></p>" +
     "<h4>Data pack &amp; bundled-text integrity (US-169)</h4><p>Dataset: " + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.name) || "unknown") + " v" + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.version) || "unknown") + " · " + (dgPackVerses == null ? "verse count unknown" : dgFmtNum(dgPackVerses) + " verses") + " · Manifest (<code>assets/verse-hashes.json</code>): <span id='ntDataPackManifest'>checking…</span> · Storage: <span id='ntDataPackStorage'>checking…</span></p>" +
-    "<p><button type='button' id='ntVerifyTextBtn' data-action='verify-bundled-text' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.verifyBundledText", "Verify bundled text") + "</button></p><p id='ntVerifyStatus' role='status' aria-live='polite'>Not verified yet in this visit. Verification recomputes the SHA-256 of every bundled verse in this browser and compares it with the manifest; nothing is sent anywhere.</p>" +
+    "<p><button type='button' id='ntVerifyTextBtn' data-action='verify-bundled-text' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.verifyBundledText", "Verify bundled text") + "</button></p><p id='ntVerifyStatus' role='status' aria-live='polite'>Not verified yet in this visit. Verification recomputes the SHA-256 of every bundled verse in this browser and compares it with the manifest; nothing is sent anywhere.</p><p><button type='button' id='ntOfflinePackBtn' data-action='check-offline-pack' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.checkOfflinePack", "Check offline pack (airplane mode)") + "</button></p><p id='ntOfflinePackStatus' role='status' aria-live='polite'>Offline pack not checked yet in this visit. The check reads only this browser's offline cache (Cache Storage, else an only-if-cached fetch) and names each pack item ready or not-ready; it uses no network.</p><pre id='ntOfflinePackResults' tabindex='0' aria-label='" + dgEsc(dT("diag.offlinePackResultsLabel", "Offline pack check results")) + "' style='white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto'></pre>" +
     "</div>";
 };

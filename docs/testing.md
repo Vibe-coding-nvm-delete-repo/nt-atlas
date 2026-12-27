@@ -1,4 +1,4 @@
-# Testing the browser smoke harness (US-192 / US-193 / US-194 / US-204 / US-205 slice)
+# Testing the browser smoke harness (US-163 / US-192 / US-193 / US-194 / US-204 / US-205 slice)
 
 `tools/e2e-smoke.mjs` is a dependency-free browser smoke harness. It spawns
 `tools/server.mjs` on a free port, drives the real app in a headless browser,
@@ -34,7 +34,7 @@ as well (see `CONTRIBUTING.md`, hard rule 5).
 | --- | --- | --- |
 | `playwright` | `playwright` or `playwright-core` package resolvable | Full DOM flows |
 | `puppeteer` | `puppeteer` or `puppeteer-core` package resolvable | Full DOM flows |
-| `cdp` | Chrome/Chromium executable (raw DevTools Protocol over the built-in WebSocket — no packages) | Full DOM flows |
+| `cdp` | Chrome/Chromium executable (raw DevTools Protocol over the built-in WebSocket — no packages) | Full DOM flows, incl. the US-204 real-key leg |
 | `http-fallback` | Nothing (labelled in output) | HTTP only: `/`, every asset referenced by `index.html`, and the prerender John 3 page. Reader/search/memorize DOM flows and console errors are reported as `SKIP`, never silently passed |
 
 Explicit `--mode=playwright` or `--mode=cdp` exits `2` with the exact enable
@@ -70,12 +70,26 @@ reported `SKIP`, never a pass, and the summary line states how many ran.
    activation lands focus in the reader; `?` opens the shortcuts Help dialog
    with focus inside it; `Escape` closes it and restores focus to the trigger;
    `/` focuses the search box. Synthetic `KeyboardEvent`s (see US-204 below).
+   Immediately after it, the US-204 keyboard-only grade leg drives the real
+   keyboard (driver `pressKey`: Playwright/Puppeteer `keyboard.press`, CDP
+   `Input.dispatchKeyEvent`) — no clicks — from a fresh load through the
+   Memorize tab to Reveal and a grade, asserting the total card rep advanced.
+   In `http` mode this leg is part of the skipped browser checks (`SKIP`,
+   never a pass); Playwright, Puppeteer, and CDP modes all run it.
 9. US-205 narrow passes (runs before the screenshots): at 320px and at 640px
    CSS width (the 200%-zoom proxy), the document must have no horizontal
    scroll and every visible `button`/`a.btn` must be at least 44px tall and
    24px wide (`--tap` in `assets/style.css`). A 320px screenshot is saved to
    temp. See US-205 below.
-10. US-193 baseline compare (browser modes, after the checks above): each
+10. US-163 service-worker update (browser modes with the harness-spawned
+    server, after the screenshots): the harness proxy serves a
+    `BUILD_ID`-bumped `sw.js`; `registration.update()` installs it, the app's
+    update banner shows, its Reload posts `SKIP_WAITING`, and the check
+    asserts the new cache (`nt-atlas-v<NN>-e2e`) is active, the old cache is
+    deleted, and a fetch of `index.html` serves the shell. Cleanup disarms
+    the proxy, unregisters the worker, and deletes all caches. See US-163
+    below.
+11. US-193 baseline compare (browser modes, after the checks above): each
     committed baseline must match its manifest SHA-256 and PNG dimensions
     exactly. `--baseline` captures instead. See US-193 below.
 
@@ -175,6 +189,67 @@ That is a real first-run focus defect worth an app fix (suppress/queue the
 welcome while a dialog is open); it is recorded here, not fixed by this
 slice, and the preseed keeps the Help-dialog check deterministic.
 
+Keyboard-only grade leg (real keys, no clicks): after the synthetic journey
+the leg reloads the app shell, then presses only real keys through the
+driver (`pressKey`). Tab reaches the tab bar; because the tabs use roving
+`tabindex` (only the selected tab is tabbable), `ArrowRight` moves across
+tabs with automatic activation — the app's documented tab pattern
+(`assets/shortcuts.js`) — so a strict Tab-only path cannot reach Memorize.
+One recovery is needed: with persisted reader state, switching to Read can
+restore focus to a verse instead of staying on the tab, so the leg Tabs
+back into the tab bar whenever focus has left it, until `tab-memorize` is
+focused. `Enter` opens Memorize, `Tab` reaches Review-weakest-anyway (if
+shown) or Reveal verse, `Enter` reveals (focus lands on the first grade,
+Again `data-g=0`, which resets rep to 0, so the leg Tabs on to a
+rep-advancing grade — Hard/Good/Easy), and `Space` grades. The assertion
+is the sum of `rep` over all stored cards strictly increasing (observed
+`repTotal 1->2` in Playwright-Chromium, the earlier pointer grade having
+counted the first rep). The CDP driver's `pressKey` sends real keystrokes
+via `Input.dispatchKeyEvent` — `rawKeyDown`/`keyDown` plus `keyUp` carrying
+`windowsVirtualKeyCode`/`nativeVirtualKeyCode`, `key`, `code`, and `text`
+where applicable (Tab, Enter, Space, ArrowRight, Escape, `/`) — in the
+headless session as-is, with no `Page.bringToFront` (wave-40 probed: the
+CDP leg passes with `tabbar=true memorizeTab=true revealVia=fcReveal`;
+before this, the CDP driver had no `pressKey` and the leg was a labelled
+`SKIP`). The leg ends by
+reloading the app shell so the narrow passes and screenshots that follow
+run on the same view as before this leg existed.
+
+## US-163 service-worker update (v1 -> v2)
+
+The leg proves the update path end to end on the harness-spawned origin:
+the first load registers the real worker (`nt-atlas-v46` precached); the
+harness then arms its proxy (see below) to serve `sw.js` with `BUILD_ID`
+bumped to `v46-e2e`; `registration.update()` installs the new worker; the
+app's update banner (`#updateBar`, "Update available — Reload") appears —
+that banner is the refresh notice US-163 asks for; clicking its Reload
+posts `SKIP_WAITING`; and the leg asserts the new cache
+`nt-atlas-v46-e2e` is present, the old `nt-atlas-v46` cache is gone (so old
+and new shell assets cannot be mixed — the new worker deleted every other
+cache on activate), and a controlled `fetch("index.html")` returns the
+200 shell. Cleanup disarms the proxy, unregisters the worker, deletes all
+caches, and reloads the app shell so later checks (console-error tally,
+baselines) start clean.
+
+Why a proxy: the obvious interception routes do not see service-worker
+script fetches. Probed on this machine (2026-12-27): Playwright
+`page.route("**/sw.js*")` recorded **zero** hits for both a reload-triggered
+update check and a manual `register("sw.js?e2e=bump")`, and CDP
+`Fetch.enable` with a `*sw.js*` pattern recorded **zero**
+`Fetch.requestPaused` events for the initial registration and for
+`registration.update()`. The browser fetches the worker script outside
+both interception layers, so the only reliable override point is the
+server the harness itself spawns: `startServer()` now puts a tiny
+in-process proxy in front of `tools/server.mjs` and serves the whole run
+from the proxy origin; when armed it answers `/sw.js` with the bumped
+script and forwards everything else byte-for-byte. Consequences, stated
+honestly: with `--base-url` (someone else's server) the leg is a labelled
+`SKIP` (no proxy to arm); engines without `navigator.serviceWorker` are
+also `SKIP`, never passes; in `--mode=http` it is part of the skipped
+browser checks. The bumped id is derived at runtime from the served
+`sw.js` (`BUILD_ID = "vNN"` -> `vNN-e2e`), so the leg tracks future
+releases without editing.
+
 ## US-205 narrow widths and 200% zoom proxy
 
 Two passes run the narrow probe: 320×568 (the EPIC width) and 640×450 CSS
@@ -212,8 +287,13 @@ node tools/e2e-smoke.mjs --mode=cdp
 
 ## Known finding (resolved): prefetch 404
 
-After the wave-33 fix, e2e reports **9/9 PASS in both modes**. The earlier
-failure is gone:
+After the wave-33 fix, the prefetch 404 is gone. Browser modes now run
+21 checks: Playwright reports **21/21 PASS**; CDP reports 17/21, where the
+4 failures are only the documented US-193 baseline driver mismatch
+(baselines captured with `playwright-chromium` — see US-193 above) and
+every functional check, including the US-204 real-key leg, passes. In
+`http` mode the browser checks are reported `SKIP`, never passed. The
+earlier failure was:
 
 ```
 FAIL no console errors - ... 404 (Not Found) @ http://127.0.0.1:<port>/acts/1/
@@ -236,13 +316,20 @@ issues no request and logs no resource-load error.
 Caveat (unchanged): local serving via `tools/server.mjs` from the repo root
 still serves prerender pages under `/prerender/...`, not at the deployed
 root layout, and this harness drives the main app at `/` — so it does not
-exercise prefetch *from* a prerender page. The 9/9 PASS shows the gated-off
-main-app runs stay clean; it is not coverage of that prerender-page path
-locally.
+exercise prefetch *from* a prerender page. The clean gated-off main-app runs above are not coverage of that
+prerender-page path locally.
 
-## Scope vs US-192 / US-193 / US-194 / US-204 / US-205
+## Scope vs US-163 / US-192 / US-193 / US-194 / US-204 / US-205
 
 This slice is the smoke harness plus the checks above:
+
+- US-163 (service-worker cache-version update test): **slice done** —
+  harness-proxy `BUILD_ID` bump drives a real v1->v2 install, the app
+  banner (refresh notice) is asserted, the new cache activates with the
+  old cache deleted, and a controlled fetch serves the new shell; cleanup
+  unregisters and clears caches. Labelled `SKIP` (never a fake pass) with
+  `--base-url`, in http mode, and on engines without
+  `navigator.serviceWorker`. See US-163 above.
 
 - US-192 (full Playwright suite over `file://`, every view): **partial** —
   this harness covers boot/title/Reader/Search/Memorize over HTTP via the
@@ -255,10 +342,17 @@ This slice is the smoke harness plus the checks above:
 - US-194 (Chromium/Firefox/WebKit matrix): **partial** — `--matrix` runs
   Chromium + WebKit green here; Firefox is `SKIP` (no cached build) and the
   transport is HTTP, not `file://` (see US-194 above).
-- US-204 (keyboard-only journey): **partial** — scripted synthetic-key
+- US-204 (keyboard-only journey): **partial+** — scripted synthetic-key
   journey covers skip link, Help dialog focus in/out, and `/` search focus,
-  after pointer-driven read/search/grade checks; not OS-level keystrokes
-  end-to-end (see US-204 above, including the welcome focus-theft finding).
+  after pointer-driven read/search/grade checks; the Memorize grade leg is
+  now driven by real driver key presses (Tab/ArrowRight/Enter/Space, no
+  clicks) from a fresh load through Reveal to a rep-advancing grade —
+  via Playwright/Puppeteer `keyboard.press` and CDP
+  `Input.dispatchKeyEvent` alike (in `http` mode it is `SKIP`).
+  Still not OS-level keystrokes end-to-end for the earlier steps, and the
+  tab bar needs ArrowRight (roving tabindex), so a strict Tab-only journey
+  remains impossible by design (see US-204 above, including the welcome
+  focus-theft finding).
 - US-205 (320px / 200% zoom / touch targets): **slice done** — 320px and
   640px-proxy passes verify no document horizontal scroll and ≥44px-tall
   targets in Chromium, WebKit, and CDP, with a temp 320px screenshot.

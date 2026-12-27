@@ -11,11 +11,14 @@
 // shipped passage keys. Alongside the JSON pack this tool also writes, into
 // the same output directory: nt-atlas.usfm (the same USFM text as a
 // standalone file), LICENCE.txt (a verbatim copy of the repo LICENSE),
-// CITATION.txt (the recommended dataset citation) and checksums.sha256
-// (sha256sum-format pins for every source file in the manifest, LICENSE
-// and NOTICE included, plus the JSON pack and those sidecars; it does not
-// list itself, and excludes the in-manifest "payload/usfm" pseudo-entry,
-// which is not a file on disk). Every file listed in NTApp.DATA_PACK
+// CITATION.txt (the recommended dataset citation), checksums.sha256 and a
+// portable ZIP beside --out (US-169 remainder; <out>.zip, store method, DOS
+// timestamps from --date) holding the USFM, pack JSON, LICENCE, CITATION,
+// checksums and a manifest.json with ready/not-ready status per item.
+// The sidecar checksums.sha256 pins every source file (LICENSE and
+// NOTICE included) plus the JSON pack and sidecars by repo path; the
+// ZIP-internal copy lists only bundled entries by ZIP entry name
+// (portable after unzip; itself/manifest/"payload/usfm" excluded). Every file listed in NTApp.DATA_PACK
 // (assets/bibliography.js) plus assets/meta.js, LICENSE and NOTICE is pinned
 // by a sha256 checksum in the manifest, but the remaining DATA_PACK groups
 // (translation pilot, glossary/lexicon, lectionary, bibliography records and
@@ -26,6 +29,7 @@
 // identical inputs produce byte-identical pack output. CITATION.txt alone
 // carries an emitted date ("--date=YYYY-MM-DD", default today UTC; invalid
 // values fall back to today), so pin --date for a byte-identical CITATION.txt.
+// ZIP DOS timestamps derive from that same date (midnight UTC); store method (no deflate) keeps bytes independent of zlib version.
 // Self-gate: exits non-zero without
 // writing the pack if the verse count is not 7,941 or any checksum is bad.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -241,11 +245,7 @@ function buildUsfm(nt, bookMeta) {
   return lines.join("\n") + "\n";
 }
 
-function licenceByGroup(includes) {
-  const out = [];
-  for (const entry of includes) out.push({ files: entry.files, group: entry.group, licence: entry.licence });
-  return out;
-}
+function licenceByGroup(includes) { return includes.map((e) => ({ files: e.files, group: e.group, licence: e.licence })); }
 
 function buildCitation(dataPack, pkgVersion, counts) {
   return dataPack.name + " v" + dataPack.version + " (NT Atlas " + pkgVersion + "): " +
@@ -336,16 +336,73 @@ function buildChecksumsFile(sourceChecksums, generatedFrom, outputs) {
   for (const out of outputs) entries[out.relPath] = out.sha256;
   return Object.keys(entries).sort().map((key) => entries[key] + "  " + key).join("\n") + "\n";
 }
+function buildZipChecksumsFile(entries) { return entries.slice().sort((a, b) => (a.name < b.name ? -1 : 1)).map((e) => sha256Hex(e.data) + "  " + e.name).join("\n") + "\n"; }
 
+// US-169 remainder: portable ZIP, hand-rolled store-method writer (no deps).
+// Store (not deflate) is deliberate: bytes stay identical across zlib versions.
+let crcTable = null;
+function crc32(buf) {
+  if (!crcTable) { crcTable = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; } }
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) crc = crcTable[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+function dosTimestamp(isoDate) {
+  const p = String(isoDate).split("-"), clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v || lo));
+  const year = clamp(Number(p[0]), 1980, 2107), month = clamp(Number(p[1]), 1, 12), day = clamp(Number(p[2]), 1, 31);
+  return { date: ((year - 1980) << 9) | (month << 5) | day, time: 0 };
+}
+function buildZip(entries, dos) {
+  const locals = [], centrals = []; let offset = 0;
+  for (const entry of entries) {
+    const name = Buffer.from(entry.name, "utf8");
+    const data = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data);
+    if (data.length >= 0xffffffff || offset >= 0xffffffff) throw new Error("zip entry too large: " + entry.name);
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x0800, 6); local.writeUInt16LE(0, 8);
+    local.writeUInt16LE(dos.time, 10); local.writeUInt16LE(dos.date, 12); local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(name.length, 26); local.writeUInt16LE(0, 28);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x0800, 8); central.writeUInt16LE(0, 10);
+    central.writeUInt16LE(dos.time, 12); central.writeUInt16LE(dos.date, 14); central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(name.length, 28); central.writeUInt32LE(offset, 42);
+    locals.push(local, name, data); centrals.push(central, name);
+    offset += local.length + name.length + data.length;
+  }
+  const cd = Buffer.concat(centrals), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+function zipPathOf(outPath) { return outPath.endsWith(".json") ? outPath.slice(0, -5) + ".zip" : outPath + ".zip"; }
+const EMBEDDED_GROUPS = new Set(["text", "verse-notes", "ot-quotes-and-cross-refs"]);
+function zipManifestItems(entries, includes) {
+  const items = [{ bytes: null, note: "self-entry: bytes/sha256 omitted (a manifest cannot pin itself); verify via zip CRCs, checksums.sha256 and the printed zip sha256", path: "manifest.json", role: "this manifest (self-entry)", sha256: null, status: "ready" }];
+  for (const e of entries) items.push({ bytes: e.data.length, path: e.name, role: e.role, sha256: sha256Hex(e.data), status: "ready" });
+  for (const g of includes) { const embedded = EMBEDDED_GROUPS.has(g.group);
+    items.push({ files: g.files, group: g.group, note: embedded ? "embedded in nt-data-pack.json / nt-atlas.usfm" : "checksum-pinned only (pack checksums + sidecar checksums.sha256); not embedded in this zip or pack", path: "group:" + g.group, sha256: null, status: embedded ? "ready" : "not-ready" }); }
+  return items;
+}
+function buildZipManifest(dataPack, pkgVersion, counts, includes, entries, generatedFrom, emittedDate) {
+  const items = zipManifestItems(entries, includes);
+  const ready = items.filter((i) => i.status === "ready").length;
+  const manifest = { citation: buildCitation(dataPack, pkgVersion, counts), counts, emittedDate,
+    format: "portable ZIP (store method; DOS timestamps at midnight UTC on emittedDate, so pin --date for byte-identical output) containing manifest.json, nt-atlas.usfm, nt-data-pack.json, LICENCE.txt, CITATION.txt and checksums.sha256; per-item ready/not-ready status in items (checksum-pinned-only groups are honestly not-ready: not embedded)",
+    generatedFrom, items, licenceByGroup: licenceByGroup(includes), name: dataPack.name,
+    summary: { notReady: items.length - ready, ready, total: items.length }, version: dataPack.version,
+    zip: { compression: "store", entries: entries.map((e) => e.name), timestampDate: emittedDate } };
+  return JSON.stringify(sortDeep(manifest), null, 2) + "\n";
+}
 function buildPack(app, dataPack, includes, counts, usfm, checksums, generatedFrom, notesByFile, pkgVersion) {
   const manifest = {
     citation: buildCitation(dataPack, pkgVersion, counts),
-    format: "USFM 3.x subset (\\id, \\c, \\s5 headings, \\v lines); standalone copy in nt-atlas.usfm alongside this pack, with LICENCE.txt, CITATION.txt and checksums.sha256 sidecars",
+    format: "USFM 3.x subset (\\id, \\c, \\s5 headings, \\v lines); standalone copy in nt-atlas.usfm alongside this pack, with LICENCE.txt, CITATION.txt and checksums.sha256 sidecars, plus a portable store-method ZIP beside this pack holding those files, this pack JSON and manifest.json (ready/not-ready per item)",
     generatedFrom,
     licenceByGroup: licenceByGroup(includes),
     name: dataPack.name,
     notesByFile,
-    scope: "Embedded: BSB text as USFM (with \\s5 section headings from the shipped nt-data headings), merged verse notes, OT-quotes rows, cross-references. Sidecars written alongside this pack: nt-atlas.usfm (same USFM text), LICENCE.txt (verbatim copy of repo LICENSE), CITATION.txt (recommended citation), checksums.sha256 (source pins incl LICENSE/NOTICE plus pack and sidecars; excludes itself and the payload/usfm pseudo-entry). Checksum-pinned only (see generatedFrom): remaining DATA_PACK groups and the ot-quote UI module. Licence texts are pinned by checksum (LICENSE, NOTICE) and copied as LICENCE.txt. No timestamp is emitted in the pack, for byte-determinism; CITATION.txt carries an emitted date (default today UTC, pin with --date=YYYY-MM-DD).",
+    scope: "Embedded: BSB text as USFM (with \\s5 section headings from the shipped nt-data headings), merged verse notes, OT-quotes rows, cross-references. Sidecars written alongside this pack: nt-atlas.usfm (same USFM text), LICENCE.txt (verbatim copy of repo LICENSE), CITATION.txt (recommended citation), checksums.sha256 (source pins incl LICENSE/NOTICE plus pack and sidecars by repo path; excludes itself and the payload/usfm pseudo-entry; the ZIP-internal copy lists bundled entries only, by ZIP entry name). Checksum-pinned only (see generatedFrom): remaining DATA_PACK groups and the ot-quote UI module. Licence texts are pinned by checksum (LICENSE, NOTICE) and copied as LICENCE.txt. No timestamp is emitted in the pack, for byte-determinism; CITATION.txt carries an emitted date (default today UTC, pin with --date=YYYY-MM-DD).",
     version: dataPack.version
   };
   return {
@@ -408,13 +465,28 @@ function main() {
     ...sidecars.map((s) => ({ relPath: relToRoot(join(outDir, s.name)), sha256: sha256Hex(s.content) }))
   ];
   const checksumsText = buildChecksumsFile(checksums, generatedFrom, checksumOutputs);
+  const zipEntries = [
+    { name: "nt-atlas.usfm", role: "BSB text as USFM 3.x subset (\\id/\\c/\\s5/\\v)", data: Buffer.from(usfm, "utf8") },
+    { name: "nt-data-pack.json", role: "embedded verse notes, OT quotes, cross-references and USFM payload", data: Buffer.from(packJson, "utf8") },
+    { name: "LICENCE.txt", role: "verbatim copy of repo LICENSE", data: licenceBytes },
+    { name: "CITATION.txt", role: "recommended dataset citation (carries shipped LICENCE terms)", data: Buffer.from(citationText, "utf8") },
+    { name: "checksums.sha256", role: "sha256 pins for bundled ZIP entries by ZIP entry name, portable after unzip (excludes itself, manifest.json and the ZIP; source pins are in the sidecar checksums.sha256 and pack manifest)", data: Buffer.from(checksumsText, "utf8") }
+  ];
+  zipEntries[4].data = Buffer.from(buildZipChecksumsFile(zipEntries.slice(0, 4)), "utf8");
+  const zipManifestText = buildZipManifest(dataPack, pkgVersion, counts, includes, zipEntries, generatedFrom, emittedDate);
+  const zipPath = zipPathOf(outPath);
+  const zipBuf = buildZip([{ name: "manifest.json", data: Buffer.from(zipManifestText, "utf8") }, ...zipEntries], dosTimestamp(emittedDate));
   mkdirSync(outDir, { recursive: true });
   writeFileSync(outPath, packJson, "utf8");
   for (const sidecar of sidecars) writeFileSync(join(outDir, sidecar.name), sidecar.content);
   writeFileSync(join(outDir, "checksums.sha256"), checksumsText, "utf8");
+  writeFileSync(zipPath, zipBuf);
   console.log("data pack written: " + relToRoot(outPath));
   for (const sidecar of sidecars) console.log("sidecar written: " + relToRoot(join(outDir, sidecar.name)));
   console.log("checksums written: " + relToRoot(join(outDir, "checksums.sha256")));
+  console.log("portable zip written: " + relToRoot(zipPath) + " (sha256 " + sha256Hex(zipBuf) + ")");
+  const zipSummary = JSON.parse(zipManifestText).summary;
+  console.log("zip manifest items ready/not-ready: " + zipSummary.ready + "/" + zipSummary.notReady + " of " + zipSummary.total);
   console.log("books/chapters/verses: " + counts.books + "/" + counts.chapters + "/" + counts.verses);
   console.log("usfmVerses/usfmHeadings: " + usfmVerses + "/" + usfmHeadings);
   console.log("verseNotes/otQuotes/xrefs: " + counts.verseNotes + "/" + counts.otQuotes + "/" + counts.xrefs);
