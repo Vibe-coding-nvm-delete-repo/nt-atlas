@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-29", version: "Care plans, guest sessions & full quiz coverage", date: "Wave 29",
+    bullets: [
+      "Care: pick a situation (grief, anxiety, illness, loneliness and more) to generate a care plan with passages and reasons, an opening line, listening questions and a printable participant page; dated check-in intentions can be completed or snoozed and surface when due.",
+      "Try the app as a guest: a guest session discards its changes on exit and never writes them to storage; deleting a custom deck moves its cards back to the main deck. Children get a Tell a grown-up button that queues a private signal for the guardian.",
+      "Chapter quizzes now cover every chapter (summary-built questions labelled honestly where no curated quiz exists) with an Explain it back self-check; every verse note shows its dataset source, an errata log lives in docs, and versioned static JSON endpoints with an OpenAPI description are generated from the text."
+    ]
+  },
+  {
     id: "wave-28", version: "Profiles, full lectionary & import choices", date: "Wave 28",
     bullets: [
       "Separate profiles per person (switch or create in What am I missing?) keep each reader's cards, progress, notes and prayers apart while settings stay shared.",

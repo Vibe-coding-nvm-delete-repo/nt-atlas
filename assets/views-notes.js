@@ -6,7 +6,9 @@ window.NTApp = window.NTApp || {};
    in the chapter text, so context sits next to the text. Each note has its own show/hide button
    and the card toolbar has a show/hide-all button; toggling only flips `hidden`/'aria-expanded'
    in place (no re-render), so focus and scroll stay where they were. Contested sections also
-   render a "Readings differ here" block with both NTApp.CONTESTED readings and no verdict. */
+   render a "Readings differ here" block with both NTApp.CONTESTED readings and no verdict.
+   US-209: every note block ends with a per-note attribution naming the NT Atlas
+   dataset (NTApp.DATA_PACK version and its bibliography id) and the BSB text. */
 function noteRange(s) {
   return s.start === s.end ? "v. " + s.start : "vv. " + s.start + "–" + s.end;
 }
@@ -25,6 +27,22 @@ function difficultBlock(d) {
     "<p>" + NTApp.esc(d.w) + "</p><p>" + NTApp.esc(d.h) + "</p></div>";
 }
 function nnB(t) { return NTApp.brailleActive && NTApp.brailleActive() && NTApp.brailleText ? NTApp.brailleText(t) : t; }
+function noteSourceId(id) {
+  var list = NTApp.BIBLIOGRAPHY || [];
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && list[i].id === id) return id;
+  }
+  return "";
+}
+NTApp.noteAttributionHtml = function () { return noteAttributionHtml(); };
+function noteAttributionHtml() {
+  var pack = NTApp.DATA_PACK || {};
+  var version = pack.version ? " v" + NTApp.esc(pack.version) : "";
+  var notesId = noteSourceId("NTA-2026");
+  var textId = noteSourceId("BSB-2020");
+  return "<p class='muted vnote-source'>Source: NT Atlas notes (dataset" + version +
+    (notesId ? " [" + notesId + "]" : "") + ") · Text: BSB" + (textId ? " [" + textId + "]" : "") + "</p>";
+}
 function inlineNoteHtml(book, ch, s, note, contested, difficult, variant) {
   var bodyId = noteBodyId(book, ch, s.start);
   var label = "Note: " + noteRange(s) + (s.title ? " · " + s.title : "") + (contested ? " · Readings differ here" : "") + (difficult ? " · Hard passage" : "") + (variant ? " · Textual variant" : ""); label = nnB(label);
@@ -35,7 +53,7 @@ function inlineNoteHtml(book, ch, s, note, contested, difficult, variant) {
   if (contested) h += contestedBlock(contested);
   if (difficult) h += difficultBlock(difficult);
   if (variant) h += variant;
-
+  h += noteAttributionHtml();
   return h + "</div></div>";
 }
 function paulTimelineHtml(book) {

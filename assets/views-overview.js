@@ -356,18 +356,27 @@ function wireOverviewButtons(el) {
     });
   }
 }
+function dueCheckinsHtml() {
+  if (!NTApp.dueCheckins) return "";
+  var due = NTApp.dueCheckins();
+  if (!due.length) return "";
+  var items = due.map(function (c) { return "<li>" + NTApp.esc(c.text) + " <span class='muted'>(" + NTApp.esc(c.due || "") + ")</span> <button type='button' class='btn sm' data-checkin-done='" + NTApp.esc(c.id) + "' style='min-height:44px'>Complete</button> <button type='button' class='btn sm' data-checkin-snooze='" + NTApp.esc(c.id) + "' style='min-height:44px'>Snooze</button></li>"; }).join("");
+  return "<div class='card' id='dueCheckinsCard'><h3>Check-ins due</h3><ul>" + items + "</ul></div>";
+}
 NTApp.renderOverview = function () {
   var el = document.getElementById("view-overview");
   var wbHtml = "", dueHtml = "";
   try { dueHtml = dueBannerHtml(); wbHtml = welcomeBackHtml(); } catch (e) { dueHtml = ""; wbHtml = ""; }
   wbTouchLastVisit();
-  el.innerHTML = dueHtml + wbHtml + simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard() + (NTApp.hymnIndexHtml ? NTApp.hymnIndexHtml() : "");
+  el.innerHTML = dueHtml + wbHtml + dueCheckinsHtml() + simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard() + (NTApp.hymnIndexHtml ? NTApp.hymnIndexHtml() : "");
   el.querySelectorAll("[data-open]").forEach(function (b) {
     if (b.dataset.open.indexOf("|") >= 0) return; /* chapter chips are wired by wireOpenChips below */
     b.dataset.chipWired = "1"; b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });
   });
   if (NTApp.wireOpenChips) NTApp.wireOpenChips(el);
   wireOverviewButtons(el); if (NTApp.wireHymns) NTApp.wireHymns(el);
+  el.querySelectorAll("[data-checkin-done]").forEach(function (b) { b.addEventListener("click", function () { if (NTApp.completeCareIntention && NTApp.completeCareIntention(b.getAttribute("data-checkin-done"))) NTApp.renderOverview(); }); });
+  el.querySelectorAll("[data-checkin-snooze]").forEach(function (b) { b.addEventListener("click", function () { if (NTApp.snoozeCareIntention && NTApp.snoozeCareIntention(b.getAttribute("data-checkin-snooze"))) NTApp.renderOverview(); }); });
 };
 /* Progress helpers that live here (state.js is at its LOC cap): backup merge for the new fields, per-book reset, comeback rescheduling, and exact reader resume. All run only after every script has loaded. */
 function mergeDayLists(a, b) {

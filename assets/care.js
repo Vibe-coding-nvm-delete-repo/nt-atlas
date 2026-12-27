@@ -1,31 +1,46 @@
 "use strict";
-/* US-223-US-226 slice: bedside care/visit resources (EPIC.md).
-   Exact scope of THIS slice: NTApp.CARE_PASSAGES (~10 short NT bedside
-   passages, verseExists-validated, grouped "For the patient" / "For family
-   keeping vigil" / "For the visitor's own strength", each with a one-line
-   why), NTApp.openCare() bottom sheet (#careSheet, mirroring comfort.js
-   dialog housekeeping) with guarded Read/Listen per passage, and a generic
-   pre-visit checklist with a short prayer shown in the sheet, persisted in
-   localStorage under "nt-atlas-care-checks" as a JSON array of item ids,
-   with a Reset action. Opening is by delegation: any click on
-   [data-care-open] (button added by the parent, e.g. missing/overview)
-   opens the sheet. Generic, non-medical content only: no medical advice,
-   no diagnosis/treatment language, presence and listening first.
-   OUT of scope for this slice (still to build, not implied here):
-   US-223 situation picker/generator (grief + hospital/home -> opening
-   line, listening prompts, avoid-list, print of chosen passage only);
-   US-224 care requests with requester-chosen sharing scope and revoke;
-   US-225 device-only sensitive notes excluded from exports; US-226 dated
-   check-in intentions with Complete/Snooze surfaced on open.
+/* US-223/US-226 slice: bedside care/visit resources (EPIC.md §22).
+   Bedside passages, pre-visit checklist, and this slice's additions:
+   US-223 situation picker/generator — pick a situation (grief, anxiety,
+   illness, new baby, loneliness, thanksgiving, crisis, reconciliation)
+   and NTApp.generateCarePlan() builds a caregiver-only plan: 2-3
+   verseExists-valid passages with original one-line reasons, an original
+   opening line, 3 original listening prompts, and an original avoid-list.
+   No discussion questions, leader answers, quiz, or memorization cards.
+   NTApp.carePrintHtml() is the participant print view: ONLY the chosen
+   passages (title, reference, text) — never opening/prompts/avoid-list.
+   US-226 dated check-in intentions {text, due} with Complete (stamps
+   completedDate, clears from pending) / Snooze (+7 days from the later
+   of due date and today, so a snoozed item drops out of the due list),
+   persisted device-side; NTApp.dueCheckins() returns pending items due
+   on/before today for the parent's on-open Overview hook (gentle only:
+   no streak or plan-penalty language anywhere).
+   SENSITIVE-NOTE INTERPLAY (wave25/US-225): intention text is free text
+   about OTHER people, stored ONLY under the care module's own key
+   "nt-atlas-care-intentions" (NOT in S), every entry flagged
+   sensitive:true. state.js stripSensitive()/buildBackupData and the
+   journal export cover S.chNotes/prayers ONLY — they do NOT see this
+   key, so nothing here is auto-stripped. Treat the key as device-only
+   sensitive data: the parent must exclude it from every export/backup
+   (as it does sensitive S entries) before any export can be called
+   safe; until then it must never be exported. Generator plans and the
+   checklist (ids only) hold no sensitive text and are not persisted
+   beyond the in-memory plan. Generic, non-medical content only.
    Parent wiring still to do: load this script in index.html, add a
-   [data-care-open] button, and add "#careSheet:not([hidden])" to the
-   parent Escape guards (NTApp.isCareOpen() is exported for that guard;
-   this sheet also handles its own Escape/Tab as comfort.js does).
+   [data-care-open] button, add "#careSheet:not([hidden])" to the parent
+   Escape guards (NTApp.isCareOpen(); the sheet also handles its own
+   Escape/Tab), render NTApp.dueCheckins() on open (Overview), and
+   exclude CARE_INT_STORAGE_KEY from exports (see above).
    API: NTApp.CARE_PASSAGES, NTApp.CARE_GROUPS, NTApp.CARE_CHECKS,
-   NTApp.CARE_STORAGE_KEY, NTApp.openCare(), NTApp.closeCare(),
+   NTApp.CARE_STORAGE_KEY, NTApp.CARE_SITUATIONS,
+   NTApp.CARE_INT_STORAGE_KEY, NTApp.openCare(), NTApp.closeCare(),
    NTApp.isCareOpen(), NTApp.wireCare(), NTApp.carePanelHtml(),
    NTApp.careChecks(), NTApp.toggleCareCheck(id, on),
-   NTApp.resetCareChecks(). */
+   NTApp.resetCareChecks(), NTApp.generateCarePlan(id),
+   NTApp.carePlanHtml(plan?), NTApp.carePrintHtml(planOrId),
+   NTApp.careIntentionHtml(), NTApp.careIntentions(),
+   NTApp.addCareIntention(text, due), NTApp.completeCareIntention(id),
+   NTApp.snoozeCareIntention(id), NTApp.dueCheckins(today?). */
 window.NTApp = window.NTApp || {};
 
 var CARE_STORAGE_KEY = "nt-atlas-care-checks";
@@ -41,7 +56,9 @@ var CARE_CSS = "#careBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);
   + "#careSheet .care-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 8px;border:1px solid var(--line,#e6e6ea);border-radius:12px;margin:0 0 8px;cursor:pointer}"
   + "#careSheet .care-row input{width:26px;height:26px;flex:0 0 auto;accent-color:var(--primary,#2563eb)}"
   + "#careSheet .care-prayer{border-left:3px solid var(--line,#e6e6ea);padding:6px 12px;margin:12px 0;font-style:italic}"
-  + "@media print{#careSheet,#careBackdrop{display:none!important}}";
+  + "#careSheet .care-print{display:none}"
+  + "#careSheet .care-int-in{min-height:48px;padding:10px;font:inherit}"
+  + "@media print{body>*:not(#careSheet){display:none!important}header,[id^='view-'],footer,#careBackdrop{display:none!important}#careSheet{position:static;max-height:none;overflow:visible;box-shadow:none;border:0}#careSheet>*:not(.care-print){display:none!important}#careSheet .care-print{display:block!important}}";
 var CARE_GROUPS = [
   { id: "patient", title: "For the patient" },
   { id: "family", title: "For family keeping vigil" },
@@ -68,6 +85,23 @@ var CARE_CHECKS = [
   { id: "time", label: "Decided roughly how long you can stay, so leaving can be unhurried" }
 ];
 var CARE_PRAYER = "Lord Jesus, you wept with your friends and stayed close. Be close now. Give rest where there is pain, peace where there is fear, and comfort to everyone keeping vigil. Amen.";
+/* US-223 situations: opening/prompts/avoid/reasons are original wording.
+   refs = [book, ch, from, to, why]; title reused from CARE_PASSAGES on a
+   match, otherwise the reference itself. All refs are verseExists-checked
+   again at generation time (invalid ones are dropped, never shown). */
+var CARE_SITUATIONS = [
+  { id: "grief", label: "Grief", opening: "I am so very sorry. I came to be with you, and there is no need to find words for me.", prompts: ["What has this loss been like, hour by hour, since it happened?", "Who do you miss most in the ordinary moments of the day?", "What would feel like real help from the people around you this week?"], avoid: ["Promising that everything will feel better soon", "Explaining why this had to happen", "Comparing this loss with anyone else's"], refs: [["JHN", 11, 33, 35, "Jesus wept with his friends: grief is met with tears, not hurry."], ["REV", 21, 4, 4, "A promise that tears are wiped away — held out gently, not pressed."], ["ROM", 8, 38, 39, "Nothing in this loss can separate anyone from God's love."]] },
+  { id: "anxiety", label: "Anxiety", opening: "You don't have to hold this together while I'm here. We can just sit with it for a while.", prompts: ["What tends to crowd into your thoughts when the house goes quiet?", "What has felt even slightly steady on the harder days?", "Is there anything practical I can take off your plate today?"], avoid: ["Telling them not to worry", "Listing reasons they should feel calm", "Rushing to fix what cannot be fixed in one visit"], refs: [["PHP", 4, 6, 7, "Prayer in place of rumination, and a peace that guards rather than explains."], ["JHN", 14, 27, 27, "Jesus leaves his own peace — a gift, not a demand to feel better."], ["1PE", 5, 7, 7, "Cares are handed over, one by one, to one who cares."]] },
+  { id: "illness", label: "Illness", opening: "I'm glad you let me come. Rest as much as you need — I'll be right here.", prompts: ["How are you sleeping, and what does the day feel like now?", "What do the treatments or appointments ask of you most?", "What small thing would make today feel a little more bearable?"], avoid: ["Offering medical advice or comparing treatments", "Saying how strong they look if it isn't true", "Treating a bad day as a lack of faith"], refs: [["MAT", 11, 28, 30, "Rest offered to the weary, without any condition attached."], ["2CO", 1, 3, 4, "Comfort that is received quietly becomes comfort that can be given."], ["JHN", 14, 1, 3, "A room being prepared: hope held steady in a long illness."]] },
+  { id: "new-baby", label: "New baby", opening: "Congratulations — what a wonder. How are you both doing in these first days?", prompts: ["How are the nights going, honestly?", "What has surprised you most so far?", "What can I do, cook, or carry for you this week?"], avoid: ["Unsolicited sleep or feeding advice", "Comparing this baby with other children", "Staying past the point where rest is needed"], refs: [["MRK", 10, 13, 16, "Jesus welcomes children close: this little one is received with blessing."], ["MAT", 18, 5, 6, "Welcoming a little one is welcoming Jesus himself."], ["1TH", 5, 16, 18, "A short thanksgiving for a new life, morning by morning."]] },
+  { id: "loneliness", label: "Loneliness", opening: "I was glad of the chance to come by. You don't need company to be entertaining — I'm happy to just be here.", prompts: ["What does an ordinary day look like for you now?", "When do you feel the loneliness most keenly?", "Who else would you like to see or hear from more often?"], avoid: ["Suggesting they simply get out more", "Filling every silence with your own stories", "Promising visits you may not keep"], refs: [["JHN", 14, 18, 18, "'I will not leave you as orphans' — presence promised, not advice."], ["MAT", 28, 20, 20, "'I am with you always': the promise outlasts every quiet evening."], ["ROM", 8, 38, 39, "No distance or silence puts anyone beyond God's love."]] },
+  { id: "thanksgiving", label: "Thanksgiving", opening: "It does my heart good to see you. Shall we give thanks together for what lies before us?", prompts: ["What gift from the past season do you find yourself thanking God for?", "Where have you noticed his kindness in small, ordinary ways?", "Who else shared in that goodness, and can we name them in thanks?"], avoid: ["Turning thanks into a lesson for others", "Rushing past simple gratitude to requests", "Assuming joy means nothing is still hard"], refs: [["1TH", 5, 16, 18, "Rejoice, pray, give thanks — thanksgiving as a daily habit."], ["2CO", 9, 15, 15, "Thanks for a gift too great for words."], ["COL", 3, 17, 17, "Everything done in Jesus' name, with gratitude."]] },
+  { id: "crisis", label: "Crisis", opening: "I'm here, and I'm not going anywhere. We will take this one step at a time.", prompts: ["What is the hardest part of this moment for you right now?", "What feels most urgent, and what can wait until tomorrow?", "Who else should we call, and what can I take over today?"], avoid: ["Long explanations or theology in the first minutes", "Asking for details they are not ready to give", "Promising outcomes nobody can promise"], refs: [["PHP", 4, 6, 7, "In the crisis itself: prayer, and a peace that guards heart and mind."], ["ROM", 8, 38, 39, "Even now, nothing separates them from God's love."], ["HEB", 4, 15, 16, "A high priest who understands weakness — mercy right when it is needed."]] },
+  { id: "reconciliation", label: "Reconciliation", opening: "Thank you for letting me come. I would rather we spoke honestly than stayed apart.", prompts: ["What has this strained relationship cost you, day by day?", "What do you wish the other person understood about those days?", "What would a first small step toward peace look like, if any?"], avoid: ["Taking sides or rehearsing the other person's faults", "Pressing forgiveness as a deadline", "Minimising hurt with quick reassurance"], refs: [["MAT", 5, 23, 24, "Leave the gift and be reconciled first — peace repaired before worship."], ["COL", 3, 13, 13, "Forgive as the Lord forgave — held out as possibility, never pressure."], ["ROM", 12, 18, 18, "Do what depends on you: live peaceably, in your own part."]] }
+];
+var CARE_INT_STORAGE_KEY = "nt-atlas-care-intentions";
+var careSituationId = "grief";
+var careIntentionsCache = null;
 var careSheetEl = null;
 var careBackdropEl = null;
 var careReturnEl = null;
@@ -86,9 +120,7 @@ function careIcon(name, label) {
 }
 function careIsValid(p) {
   if (!p || !p.book || !p.ch || !p.from || !p.to || p.to < p.from) return false;
-  if (typeof NTApp.verseExists === "function") {
-    return !!NTApp.verseExists(p.book, p.ch, p.from) && !!NTApp.verseExists(p.book, p.ch, p.to);
-  }
+  if (typeof NTApp.verseExists === "function") { for (var v = p.from; v <= p.to; v++) { if (!NTApp.verseExists(p.book, p.ch, v)) return false; } return true; }
   if (typeof NTApp.verseText === "function") return !!NTApp.verseText(p.book, p.ch, p.from);
   return false;
 }
@@ -189,15 +221,43 @@ function careChecklistHtml() {
     "<blockquote class='care-prayer'>" + careEsc(CARE_PRAYER) + "</blockquote>" +
     "<p><button type='button' class='btn tonal care-act' data-care-act='reset'>Reset checklist</button></p></section>";
 }
+function carePad2(n) { return (n < 10 ? "0" : "") + n; }
+function careTodayStr(d) { var x = d || new Date(); return x.getFullYear() + "-" + carePad2(x.getMonth() + 1) + "-" + carePad2(x.getDate()); }
+function careValidDay(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(typeof s === "string" ? s : ""); if (!m) return false; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3]; }
+function careAddDays(s, n) { var p = String(s).split("-"); var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.getUTCFullYear() + "-" + carePad2(d.getUTCMonth() + 1) + "-" + carePad2(d.getUTCDate()); }
+function careSituation(id) { var f = null; CARE_SITUATIONS.forEach(function (s) { if (s.id === id) f = s; }); return f; }
+function careExpandRef(r) { var p = { book: r[0], ch: r[1], from: r[2], to: r[3], title: "", why: r[4] || "" }; CARE_PASSAGES.forEach(function (m) { if (m.book === p.book && m.ch === p.ch && m.from === p.from && m.to === p.to) p.title = m.title; }); if (!p.title) p.title = careRef(p); p.ref = careRef(p); p.text = carePassageText(p); return p; }
+function careGeneratePlan(id) { var sit = careSituation(id || careSituationId); if (!sit) return null; var passages = []; sit.refs.forEach(function (r) { var p = careExpandRef(r); if (passages.length < 3 && careIsValid(p)) passages.push(p); }); if (!passages.length) return null; return { situation: sit.id, label: sit.label, opening: sit.opening, prompts: sit.prompts.slice(), avoid: sit.avoid.slice(), passages: passages }; }
+function carePlanPrintHtml(plan) { var pl = plan && plan.passages ? plan : careGeneratePlan(plan); if (!pl) return ""; var items = ""; pl.passages.forEach(function (p) { items += "<section class='care-print-item'><h3 style='margin:0 0 4px'>" + careEsc(p.title) + "</h3><p class='care-ref'>" + careEsc(p.ref || careRef(p)) + "</p><p class='care-text'>" + careEsc(p.text || carePassageText(p)) + "</p></section>"; }); return "<section class='care-print'>" + items + "</section>"; }
+function carePickerHtml() { var b = ""; CARE_SITUATIONS.forEach(function (s) { b += "<button type='button' class='btn tonal care-act' data-care-act='gen' data-care-sit='" + careEsc(s.id) + "' aria-pressed='" + (s.id === careSituationId ? "true" : "false") + "'>" + careEsc(s.label) + "</button>"; }); return "<section class='care-group'><h3 style='margin:0 0 6px'>Prepare for a visit</h3><p class='muted'>Pick the situation. This plan is for you alone; the print view shows only the passage.</p><div class='row'>" + b + "</div></section>"; }
+function careListHtml(title, items) { var lis = ""; items.forEach(function (t) { lis += "<li>" + careEsc(t) + "</li>"; }); return "<h4 style='margin:12px 0 4px'>" + careEsc(title) + "</h4><ul style='margin:0;padding-left:22px'>" + lis + "</ul>"; }
+function carePlanHtml(plan) { var pl = plan && plan.passages ? plan : careGeneratePlan(plan && plan.situation ? plan.situation : careSituationId); var head = carePickerHtml(); if (!pl) return head + "<p class='muted'>Choose a situation above to prepare.</p>"; var items = ""; pl.passages.forEach(function (p) { items += careItemHtml(p); }); return head + "<section class='care-group'><h3 style='margin:0 0 6px'>For a " + careEsc(pl.label) + " visit — for you alone</h3><blockquote class='care-prayer'>" + careEsc(pl.opening) + "</blockquote><h4 style='margin:12px 0 4px'>Passages to bring</h4>" + items + careListHtml("Listening prompts", pl.prompts) + careListHtml("Topics to avoid", pl.avoid) + "</section>" + carePlanPrintHtml(pl); }
+function careRawIntentions() { try { var raw = (typeof localStorage !== "undefined" && localStorage) ? localStorage.getItem(CARE_INT_STORAGE_KEY) : null; var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch (e) { return []; } }
+function careNormalizeIntention(e) { if (!e || typeof e.id !== "string" || !e.id || typeof e.text !== "string" || !e.text || !careValidDay(e.due)) return null; return { id: e.id, text: e.text.slice(0, 200), due: e.due, created: careValidDay(e.created) ? e.created : "", done: e.done === true, completedDate: careValidDay(e.completedDate) ? e.completedDate : "", sensitive: true }; }
+function careLoadIntentions() { if (careIntentionsCache) return careIntentionsCache; var out = []; try { careRawIntentions().forEach(function (e) { var n = careNormalizeIntention(e); if (n) out.push(n); }); } catch (e) { out = []; } careIntentionsCache = out; return out; }
+function careSaveIntentions() { try { if (typeof localStorage !== "undefined" && localStorage) localStorage.setItem(CARE_INT_STORAGE_KEY, JSON.stringify(careIntentionsCache || [])); } catch (e) { /* unavailable: intentions still work in memory */ } }
+function carePendingIntentions() { return careLoadIntentions().filter(function (e) { return !e.done; }).sort(function (a, b) { return a.due < b.due ? -1 : a.due > b.due ? 1 : (a.created < b.created ? -1 : a.created > b.created ? 1 : 0); }); }
+function careDueCheckins(today) { var t = careValidDay(today) ? today : careTodayStr(); return carePendingIntentions().filter(function (e) { return e.due <= t; }); }
+function careAddIntention(text, due) { if (typeof NTApp.isGuestSession === "function" && NTApp.isGuestSession()) return null; var t = String(text == null ? "" : text).trim().slice(0, 200); if (!t) return null; var e = { id: "ci-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), text: t, due: careValidDay(due) ? due : careTodayStr(), created: careTodayStr(), done: false, completedDate: "", sensitive: true }; careLoadIntentions().push(e); careSaveIntentions(); return e; }
+function careFindIntention(id) { var f = null; careLoadIntentions().forEach(function (e) { if (e.id === id) f = e; }); return f; }
+function careCompleteIntention(id) { var e = careFindIntention(id); if (!e || e.done) return false; e.done = true; e.completedDate = careTodayStr(); careSaveIntentions(); careRenderIntList(); return true; }
+function careSnoozeIntention(id) { var e = careFindIntention(id); if (!e || e.done) return false; var t = careTodayStr(); e.due = careAddDays(e.due > t ? e.due : t, 7); careSaveIntentions(); careRenderIntList(); return true; }
+function careIntItemHtml(e) { var when = e.due < careTodayStr() ? "due " + e.due + " (overdue)" : "due " + e.due; return "<div class='care-row'><span style='flex:1'>" + careEsc(e.text) + " <span class='muted'>— " + careEsc(when) + "</span></span><button type='button' class='btn primary care-act' data-care-act='int-complete' data-care-id='" + careEsc(e.id) + "'>Complete</button><button type='button' class='btn tonal care-act' data-care-act='int-snooze' data-care-id='" + careEsc(e.id) + "'>Snooze 7 days</button></div>"; }
+function careIntListHtml() { var list = carePendingIntentions(); if (!list.length) return "<p class='muted'>No check-ins planned.</p>"; var out = ""; list.forEach(function (e) { out += careIntItemHtml(e); }); return out; }
+function careIntentionHtml() { return "<section class='care-group'><h3 style='margin:0 0 6px'>Check-in intentions</h3><p class='muted'>A gentle prompt when one is due — no streaks, no penalties. Kept on this device only.</p><div class='row'><input id='careIntText' class='care-int-in' type='text' maxlength='200' placeholder='Who to call or visit, and about what' aria-label='Check-in text' style='flex:1'><input id='careIntDue' class='care-int-in' type='date' value='" + careTodayStr() + "' aria-label='Check-in date'><button type='button' class='btn primary care-act' data-care-act='int-add'>Add</button></div><div id='careIntList'>" + careIntListHtml() + "</div></section>"; }
+function careRenderIntList() { if (!careSheetEl || !careSheetEl.querySelector) return; var el = careSheetEl.querySelector("#careIntList"); if (el) el.innerHTML = careIntListHtml(); }
 function carePanelHtml() {
   var valid = careValidPassages();
   var groups = "";
   CARE_GROUPS.forEach(function (g) { groups += careGroupHtml(g, valid); });
   return "<div class='row' style='align-items:center;justify-content:space-between'>" +
     "<h2 id='careSheetTitle' tabindex='-1' style='margin:0'>Care and visiting</h2>" +
+    "<button type='button' class='btn tonal care-act' data-care-act='print'>" + careIcon("print", "Print") + "</button>" +
     "<button type='button' class='btn tonal care-act' data-care-act='close'>" + careIcon("check", "Close") + "</button></div>" +
     "<p class='muted'>Presence and listening first. Choose one passage, read it slowly or listen, and let quiet be enough. This sheet offers Scripture and practical reminders only — no medical advice. Follow the patient's and the care team's guidance.</p>" +
+    carePlanHtml() +
     groups +
+    careIntentionHtml() +
     careChecklistHtml() +
     "<p class='muted'>Text: Berean Standard Bible. Your checklist stays on this device.</p>";
 }
@@ -264,17 +324,24 @@ function carePassageOf(btn) {
     from: +btn.dataset.careFrom, to: +btn.dataset.careTo
   };
 }
+function careActClose() { careClose(true); }
+function careActPrint() { if (typeof window !== "undefined" && window.print) window.print(); }
+function careActReset() { careResetChecks(); careToast("Care checklist reset"); }
+function careActGen(btn) { if (careSituation(btn.dataset.careSit)) careSituationId = btn.dataset.careSit; if (careSheetEl) careSheetEl.innerHTML = carePanelHtml(); }
+function careActIntAdd() { var tin = careSheetEl && careSheetEl.querySelector ? careSheetEl.querySelector("#careIntText") : null; var din = careSheetEl && careSheetEl.querySelector ? careSheetEl.querySelector("#careIntDue") : null; if (!careAddIntention(tin ? tin.value : "", din ? din.value : "")) { careToast("Write what to check in on, then tap Add."); return; } if (tin) tin.value = ""; careRenderIntList(); careToast("Check-in added"); }
+function careActIntComplete(btn) { if (careCompleteIntention(btn.dataset.careId)) careToast("Check-in complete"); }
+function careActIntSnooze(btn) { if (careSnoozeIntention(btn.dataset.careId)) careToast("Snoozed for 7 days"); }
+function careActRead(btn) { careRead(carePassageOf(btn)); }
+function careActListen(btn) { careListen(carePassageOf(btn)); }
 function careOnSheetClick(e) {
   if (!e || !e.target) return;
   var btn = careActOf(e.target);
   if (!btn) return;
   if (e.preventDefault) e.preventDefault();
+  var handlers = { close: careActClose, print: careActPrint, reset: careActReset, gen: careActGen, "int-add": careActIntAdd, "int-complete": careActIntComplete, "int-snooze": careActIntSnooze, read: careActRead, listen: careActListen };
   var act = btn.dataset.careAct;
-  if (act === "close") { careClose(true); return; }
-  if (act === "reset") { careResetChecks(); careToast("Care checklist reset"); return; }
-  var p = carePassageOf(btn);
-  if (act === "read") careRead(p);
-  else if (act === "listen") careListen(p);
+  var handler = Object.prototype.hasOwnProperty.call(handlers, act) ? handlers[act] : null;
+  if (handler) handler(btn);
 }
 function careOnSheetChange(e) {
   if (!e || !e.target || !e.target.dataset || !e.target.dataset.careKey) return;
@@ -393,6 +460,17 @@ NTApp.wireCare = careWire;
 NTApp.careChecks = careChecks;
 NTApp.toggleCareCheck = careToggle;
 NTApp.resetCareChecks = careResetChecks;
+NTApp.CARE_SITUATIONS = CARE_SITUATIONS.slice();
+NTApp.CARE_INT_STORAGE_KEY = CARE_INT_STORAGE_KEY;
+NTApp.generateCarePlan = careGeneratePlan;
+NTApp.carePlanHtml = carePlanHtml;
+NTApp.carePrintHtml = carePlanPrintHtml;
+NTApp.careIntentionHtml = careIntentionHtml;
+NTApp.careIntentions = function () { return carePendingIntentions(); };
+NTApp.dueCheckins = careDueCheckins;
+NTApp.addCareIntention = careAddIntention;
+NTApp.completeCareIntention = careCompleteIntention;
+NTApp.snoozeCareIntention = careSnoozeIntention;
 if (typeof document !== "undefined") {
   if (document.body) careWire();
   else if (document.addEventListener) document.addEventListener("DOMContentLoaded", careWire);

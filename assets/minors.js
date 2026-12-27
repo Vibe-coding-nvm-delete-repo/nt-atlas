@@ -8,11 +8,26 @@
    - US-228 consent step, guardian PIN, withdraw-consent data deletion:
      NOT implemented. No date of birth is stored (only the band string in
      ui.minorBand), but there is no PIN and no per-child data partition.
-   - US-229 "Tell a grown-up" button / guardian-visible signal queue:
-     NOT implemented.
-   - US-230 blocking share sheets / external links behind a guardian PIN:
-     NOT implemented. hideAdultSurfaces only hides the three in-app surfaces
-     listed in MINOR_CSS; it does not block native share or outbound links.
+   - US-229 slice (this file): NTApp.queueGrownUpSignal(ref, note?) +
+     NTApp.minorSignals()/guardianSignalCount() + tellGrownUpHtml(ref) +
+     wireTellGrownUp(el). FLAG - NEW STORAGE KEY: verified read-only that
+     state.js normalizeStore() builds the store from emptyStore() plus
+     pick* whitelists and DROPS unknown top-level keys on load, so
+     S.minorSignals alone would not persist. Durable source is therefore
+     the separate localStorage key "nt-atlas-minor-signals"
+     (NTApp.MINOR_SIGNALS_KEY); S.minorSignals is kept only as an
+     in-memory mirror. Parent/state follow-up still needed: whitelist
+     minorSignals in normalizeStore/backup so signals travel with the
+     main store. NOT enforced here: no guardian PIN exists (US-228), so
+     "shown only after PIN" is not gated - minorSignals() is callable by
+     any code in the page until US-228 lands.
+   - US-230 API slice (this file): NTApp.shareBlockedForMinor() consults
+     the existing minor band only (true for the kids bands "6-9"/"10-12";
+     no PIN is invented or consulted). NOT implemented here: no share
+     sheet or external link is actually blocked by this file - callers
+     (share actions, outbound-link rendering) must check
+     shareBlockedForMinor() and abort/prompt. hideAdultSurfaces only hides
+     the three in-app surfaces listed in MINOR_CSS.
    What IS delivered: NTApp.MINOR_BANDS, NTApp.setMinorBand()/minorBand()
    persisted as ui.minorBand (already whitelisted in state.js pickUiProgress:
    "none"|"6-9"|"10-12"|"13-17"), html[data-minor="<band>"] mirroring (plus
@@ -23,7 +38,12 @@
    listenDefault is declarative metadata for a future Listen default; this
    slice never auto-starts audio. Parent wiring still to do: load after
    state.js, and add the segmented control in the missing view (buttons
-   data-minor-band="6-9" / "10-12" / "13-17" / "off"). */
+   data-minor-band="6-9" / "10-12" / "13-17" / "off"). EXACT HOOK for
+   US-229 in Reader later: render NTApp.tellGrownUpHtml(ref) inside the
+   item, then call NTApp.wireTellGrownUp(rootEl) once on the reader root
+   (or document); the handler delegates from the click target up to
+   [data-tell-grown-up], queues the signal, and hides the item (the
+   [data-tell-item] ancestor if present, else the button itself). */
 window.NTApp = window.NTApp || {};
 
 var MINOR_GUARDIAN_NOTE = "Reading-comfort profile: this setting only simplifies the home screen and hides a few adult-oriented buttons (discussion, visiting-someone care, and publisher links) for younger readers. It is not parental controls and it does not filter, hide, or edit any Scripture text, and it does not block sharing or links outside the app. Only the age band below is stored on this device; no birthdate is stored.";
@@ -155,6 +175,159 @@ function minorWireDelegation() {
   minorWired = true;
   document.addEventListener("click", minorOnClick);
 }
+var MINOR_SIGNALS_KEY = "nt-atlas-minor-signals";
+var MINOR_SIGNALS_MAX = 200;
+function minorSignalsStorage() {
+  try { return (typeof localStorage === "undefined") ? null : localStorage; }
+  catch (e) { return null; }
+}
+function minorNormalizeSignal(e) {
+  if (!e || typeof e !== "object" || Array.isArray(e)) return null;
+  var ref = (typeof e.ref === "string") ? e.ref.trim().slice(0, 200) : "";
+  if (!ref) return null;
+  return {
+    t: (typeof e.t === "number" && isFinite(e.t)) ? e.t : 0,
+    ref: ref,
+    note: (typeof e.note === "string") ? e.note.trim().slice(0, 280) : ""
+  };
+}
+function minorNormalizeSignals(raw) {
+  if (!Array.isArray(raw)) return [];
+  var out = [];
+  raw.forEach(function (e) { var s = minorNormalizeSignal(e); if (s) out.push(s); });
+  return out.slice(-MINOR_SIGNALS_MAX);
+}
+function minorReadStoredSignals() {
+  var st = minorSignalsStorage();
+  if (!st || !st.getItem) return [];
+  var raw = null;
+  try { raw = st.getItem(MINOR_SIGNALS_KEY); } catch (e) { return []; }
+  if (!raw) return [];
+  try { return minorNormalizeSignals(JSON.parse(raw)); } catch (e) { return []; }
+}
+function minorSignalsList() {
+  var seen = {}, out = [];
+  function add(list) {
+    list.forEach(function (e) {
+      var k = e.t + "\u0000" + e.ref + "\u0000" + e.note;
+      if (!seen[k]) { seen[k] = 1; out.push({ t: e.t, ref: e.ref, note: e.note }); }
+    });
+  }
+  add(minorReadStoredSignals());
+  add(minorNormalizeSignals(NTApp.S && NTApp.S.minorSignals));
+  return out.slice(-MINOR_SIGNALS_MAX);
+}
+function minorWriteSignals(list) {
+  var copies = list.map(function (e) { return { t: e.t, ref: e.ref, note: e.note }; });
+  NTApp.S = NTApp.S || {};
+  NTApp.S.minorSignals = copies;
+  var st = minorSignalsStorage();
+  if (st && st.setItem) {
+    try { st.setItem(MINOR_SIGNALS_KEY, JSON.stringify(copies)); } catch (e) { /* S mirror still holds the queue */ }
+  }
+  minorPersist();
+  return copies;
+}
+function minorEmitSignal(sig) {
+  if (typeof document === "undefined" || !document.dispatchEvent) return;
+  var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null);
+  if (!Ctor) return;
+  try { document.dispatchEvent(new Ctor("nt-minor-signal-queued", { detail: { signal: sig, ref: sig.ref, t: sig.t } })); }
+  catch (e) { /* no event surface, e.g. a minimal mock document */ }
+}
+function queueGrownUpSignal(refText, note) {
+  if (NTApp.isGuestSession && NTApp.isGuestSession()) return null;
+  var ref = (refText == null) ? "" : String(refText).trim().slice(0, 200);
+  if (!ref) return null;
+  var sig = { t: Date.now(), ref: ref, note: (typeof note === "string") ? note.trim().slice(0, 280) : "" };
+  var list = minorSignalsList();
+  list.push(sig);
+  minorWriteSignals(list.slice(-MINOR_SIGNALS_MAX));
+  minorEmitSignal(sig);
+  return { t: sig.t, ref: sig.ref, note: sig.note };
+}
+function minorEsc(s) {
+  if (NTApp.esc) return NTApp.esc(s);
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function tellGrownUpHtml(refText) {
+  if (!shareBlockedForMinor()) return "";
+  var escRef = minorEsc((refText == null) ? "" : String(refText).trim().slice(0, 200));
+  return "<button type=\"button\" tabindex=\"-1\" class=\"tell-grown-up\" data-tell-grown-up data-ref=\"" + escRef
+    + "\" aria-label=\"Tell a grown-up about " + escRef + "\">Tell a grown-up</button>";
+}
+function minorAttr(el, name, dsKey) {
+  if (!el) return null;
+  var v = null;
+  if (el.getAttribute) { try { v = el.getAttribute(name); } catch (e) { v = null; } }
+  if ((v === null || v === undefined) && el.dataset) v = el.dataset[dsKey];
+  return (v === undefined) ? null : v;
+}
+function minorTellButton(node) {
+  var cur = node;
+  while (cur) {
+    if (minorAttr(cur, "data-tell-grown-up", "tellGrownUp") !== null) return cur;
+    cur = cur.parentNode;
+  }
+  return null;
+}
+function minorTellRef(btn, root) {
+  var ref = minorAttr(btn, "data-ref", "ref");
+  if (ref === null || ref === "") ref = minorAttr(btn, "data-tell-grown-up", "tellGrownUp");
+  if ((ref === null || ref === "") && root && root !== btn) ref = minorAttr(root, "data-ref", "ref");
+  return ref ? String(ref).trim().slice(0, 200) : "";
+}
+function minorTellItem(btn) {
+  if (btn && btn.closest) {
+    try { var c = btn.closest("[data-tell-item]"); if (c) return c; } catch (e) { /* fall through to walk */ }
+  }
+  var cur = btn ? btn.parentNode : null;
+  while (cur) {
+    if (minorAttr(cur, "data-tell-item", "tellItem") !== null) return cur;
+    cur = cur.parentNode;
+  }
+  return btn;
+}
+function minorHideEl(el) {
+  if (!el) return;
+  if (el.style && typeof el.style === "object") { try { el.style.display = "none"; } catch (e) { /* ignore */ } }
+  try { el.hidden = true; } catch (e) { /* frozen element: hiding is best-effort */ }
+}
+function minorTellStopPropagation(found, root, e) {
+  if ((found || (e && e.target === root)) && e && e.stopPropagation) {
+    try { e.stopPropagation(); } catch (err) { /* ignore */ }
+  }
+}
+function minorTellClick(root, e) {
+  var found = minorTellButton(e && e.target);
+  var btn = found || root;
+  minorTellStopPropagation(found, root, e);
+  var ref = minorTellRef(btn, root);
+  if (!ref) return;
+  if (e && e.preventDefault) { try { e.preventDefault(); } catch (err) { /* ignore */ } }
+  var note = minorAttr(btn, "data-note", "note") || "";
+  if (queueGrownUpSignal(ref, note)) minorHideEl(minorTellItem(btn));
+}
+function wireTellGrownUp(el) {
+  if (!el || !el.addEventListener) return false;
+  if (el.__ntTellWired) return true;
+  try { el.__ntTellWired = true; } catch (e) { /* unfrozen guard unavailable; wire anyway */ }
+  el.addEventListener("click", function (e) { minorTellClick(el, e); });
+  return true;
+}
+function shareBlockedForMinor() {
+  var b = minorBand();
+  return b === "6-9" || b === "10-12";
+}
+NTApp.MINOR_SIGNALS_KEY = MINOR_SIGNALS_KEY;
+NTApp.queueGrownUpSignal = queueGrownUpSignal;
+NTApp.minorSignals = minorSignalsList;
+NTApp.guardianSignalCount = function () { return minorSignalsList().length; };
+NTApp.tellGrownUpHtml = tellGrownUpHtml;
+NTApp.wireTellGrownUp = wireTellGrownUp;
+NTApp.shareBlockedForMinor = shareBlockedForMinor;
 NTApp.minorBand = minorBand;
 NTApp.setMinorBand = setMinorBand;
 NTApp.minorSettings = minorSettings;

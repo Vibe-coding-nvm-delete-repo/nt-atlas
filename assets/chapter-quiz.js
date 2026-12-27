@@ -1,16 +1,25 @@
 "use strict";
-/* US-120 comprehension checks: after reading a chapter, 2-3 friendly
+/* US-120 comprehension checks: after reading a chapter, 1-3 friendly
    questions (who / why / so-what) with tap-to-answer buttons and instant
-   feedback. Questions are curated for eight pilot chapters and every
-   answer is checkable in the BSB chapter text above the card. Deliberately
-   session-only: no score is kept, nothing is persisted, and there are no
-   grades -- tapping an answer shows the correct one plus a one-line why,
-   and "Try again" resets that question. NTApp.CHAPTER_QUIZ maps
-   "BOOK|chapter" -> [{ q, choices[3], answer (index), why }].
+   feedback, plus an explain-it-back prompt in the reader's own words.
+   Eight pilot chapters (NTApp.CHAPTER_QUIZ) keep their curated questions,
+   unchanged; every other chapter with a summary in NTApp.CH_SUM gets up to
+   three auto questions (duplicate correct spans dropped, min one) built
+   deterministically from that summary (correct spans
+   from its clauses, distractors from other chapters' summaries) and labelled
+   "auto-check from chapter summary". Explain-back is scored locally against
+   up to three key ideas drawn from the same summary (matched vs to-revisit),
+   as a self-check word match only. Deliberately session-only: no score is
+   kept, nothing is persisted, and there are no grades -- tapping an answer
+   shows the correct one plus a one-line why, and "Try again" resets that
+   question. NTApp.CHAPTER_QUIZ maps "BOOK|chapter" -> [{ q, choices[3],
+   answer (index), why }]. NTApp.chapterQuizFor(book, ch) returns curated
+   items when present, else the auto items ([] when neither is available);
    NTApp.chapterQuizHtml(book, ch) renders the card ("" when the chapter
    has no questions or the data fails a sanity check);
-   NTApp.wireChapterQuiz(root) wires taps. views-read.js calls both behind
-   guards, like the translations-compare pilot. */
+   NTApp.wireChapterQuiz(root) wires taps and the explain-back check;
+   NTApp.scoreExplainBack(text, ideas) is pure. views-read.js calls both
+   behind guards, like the translations-compare pilot. */
 window.NTApp = window.NTApp || {};
 NTApp.CHAPTER_QUIZ = {
   "JHN|1": [
@@ -123,12 +132,165 @@ function quizValidItem(it) {
   if (!choicesOk(it.choices)) return false;
   return answerOk(it.answer);
 }
+function quizSummaryFor(book, ch) {
+  var key = book + "|" + ch;
+  if (NTApp.CH_SUM && NTApp.CH_SUM[key]) return String(NTApp.CH_SUM[key]);
+  if (!NTApp.chapSummary) return "";
+  try { return String(NTApp.chapSummary(book, ch) || ""); } catch (e) { return ""; }
+}
+function quizHash(s) {
+  var n = 0, str = String(s || "");
+  for (var i = 0; i < str.length; i++) n = (n * 31 + str.charCodeAt(i)) >>> 0;
+  return n;
+}
+function quizCleanClause(s) {
+  return String(s || "").replace(/\.\s*$/, "").replace(/^(and|then)\s+/i, "").trim();
+}
+function quizClauses(text) {
+  var out = [], seen = {}, parts = String(text || "").split(/\s*;\s*|\s*:\s*|\s*,\s+/);
+  for (var i = 0; i < parts.length; i++) {
+    var c = quizCleanClause(parts[i]);
+    if (c.length >= 4 && !seen[c]) { seen[c] = true; out.push(c); }
+  }
+  return out;
+}
+function quizDistractors(key, avoid, qi) {
+  var keys = NTApp.CH_SUM ? Object.keys(NTApp.CH_SUM).sort() : [];
+  if (!keys.length) return [];
+  var start = keys.indexOf(key);
+  if (start < 0) start = quizHash(key) % keys.length;
+  var seen = {}, out = [], a;
+  for (a = 0; a < avoid.length; a++) seen[avoid[a]] = true;
+  for (var attempt = 0; attempt < 240 && out.length < 2; attempt++) {
+    var k = keys[(start + 37 + qi * 19 + attempt * 53) % keys.length];
+    if (k === key) continue;
+    var cl = quizClauses(NTApp.CH_SUM[k]);
+    if (!cl.length) continue;
+    var cand = cl[(quizHash(k) + attempt + qi) % cl.length];
+    if (cand.length < 8 || cand.length > 120 || seen[cand]) continue;
+    seen[cand] = true; out.push(cand);
+  }
+  return out;
+}
+function autoQuizItems(book, ch) {
+  if (!book || !ch) return [];
+  if (NTApp.verseExists && !NTApp.verseExists(book, ch, 1)) return [];
+  var key = book + "|" + ch, summary = quizSummaryFor(book, ch);
+  if (!summary) return [];
+  var clauses = quizClauses(summary);
+  if (!clauses.length) return [];
+  var full = quizCleanClause(summary);
+  var candidates = [clauses[0], clauses[1] || full, clauses[2] || full];
+  var corrects = candidates.filter(function (c, i) { return candidates.indexOf(c) === i; });
+  var stems = [
+    "Which of these is part of this chapter\u2019s summary?",
+    "Which of these also belongs in this chapter\u2019s summary?",
+    "Which line best fits this chapter\u2019s summary?"
+  ];
+  var out = [];
+  for (var qi = 0; qi < corrects.length; qi++) {
+    var distr = quizDistractors(key, corrects, qi);
+    if (distr.length < 2) return [];
+    var pos = (quizHash(key) + qi) % 3;
+    var choices = distr.slice();
+    choices.splice(pos, 0, corrects[qi]);
+    out.push({ q: stems[qi], choices: choices, answer: pos,
+      why: "From the chapter summary: \u201C" + corrects[qi] + "\u201D \u2014 check it in the chapter text above." });
+  }
+  var valid = out.filter(quizValidItem);
+  return valid.length === corrects.length ? valid : [];
+}
 function quizFor(book, ch) {
   if (!book || !ch) return [];
   var list = NTApp.CHAPTER_QUIZ[book + "|" + ch];
-  if (!Array.isArray(list) || list.length < 2 || list.length > 3) return [];
-  if (NTApp.verseExists && !NTApp.verseExists(book, ch, 1)) return [];
-  return list.filter(quizValidItem);
+  if (Array.isArray(list) && list.length >= 2 && list.length <= 3) {
+    if (NTApp.verseExists && !NTApp.verseExists(book, ch, 1)) return [];
+    return list.filter(quizValidItem);
+  }
+  return autoQuizItems(book, ch);
+}
+function quizIsAuto(book, ch) {
+  var list = NTApp.CHAPTER_QUIZ[book + "|" + ch];
+  return !(Array.isArray(list) && list.length >= 2 && list.length <= 3);
+}
+function explainIdeasFor(book, ch) {
+  var clauses = quizClauses(quizSummaryFor(book, ch));
+  var out = [], seen = {};
+  function push(v) { var c = quizCleanClause(v); if (c.length >= 8 && !seen[c]) { seen[c] = true; out.push(c); } }
+  clauses.forEach(function (c) { c.split(/\s+and\s+/).forEach(push); });
+  if (out.length < 3) clauses.forEach(push);
+  return out.slice(0, 3);
+}
+function quizNormWords(s) {
+  return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter(Boolean);
+}
+var QUIZ_STOP = {};
+"the and for with that this his her they them then into from will are was were has have not but all one".split(" ").forEach(function (w) { QUIZ_STOP[w] = true; });
+var QUIZ_NEG = {};
+"no not never none without nor neither nobody nothing nowhere isnt dont doesnt didnt wont cant cannot couldnt shouldnt wouldnt havent hasnt hadnt wasnt werent arent mustnt neednt isn don doesn didn hasn haven hadn wasn weren aren won couldn shouldn wouldn mustn needn".split(" ").forEach(function (w) { QUIZ_STOP[w] = true; QUIZ_NEG[w] = true; });
+var QUIZ_MODAL = { can: true, shall: true, will: true, should: true, would: true, could: true, must: true, need: true };
+function quizNegatedBefore(toks, i) {
+  for (var j = Math.max(0, i - 3); j < i; j++) {
+    if (QUIZ_NEG[toks[j]]) return true;
+    if (toks[j] === "t" && j > 0 && QUIZ_MODAL[toks[j - 1]]) return true;
+  }
+  return false;
+}
+function quizPhraseNegated(normText, at) {
+  var before = quizNormWords(normText.slice(0, at));
+  return quizNegatedBefore(before.concat(["x"]), before.length);
+}
+function quizKwHit(toks, w, ideaWords) {
+  for (var i = 0; i < toks.length; i++) {
+    if (toks[i] !== w) continue;
+    var negated = false, exempt = true;
+    for (var j = Math.max(0, i - 3); j < i; j++) {
+      var isNegTok = QUIZ_NEG[toks[j]] || (toks[j] === "t" && j > 0 && QUIZ_MODAL[toks[j - 1]]);
+      if (!isNegTok) continue;
+      negated = true;
+      if (!ideaWords[toks[j]]) exempt = false;
+    }
+    if (!negated || exempt) return true;
+  }
+  return false;
+}
+function quizContentWords(s) {
+  var seen = {}, out = [];
+  quizNormWords(s).forEach(function (w) {
+    if (w.length >= 3 && !QUIZ_STOP[w] && !seen[w]) { seen[w] = true; out.push(w); }
+  });
+  return out;
+}
+function scoreExplainBack(text, ideas) {
+  var matched = [], missing = [];
+  var toks = quizNormWords(text);
+  var normText = " " + toks.join(" ") + " ";
+  (Array.isArray(ideas) ? ideas : []).forEach(function (idea) {
+    var kws = quizContentWords(idea);
+    if (!kws.length) return;
+    var ideaWords = {};
+    quizNormWords(idea).forEach(function (w) { ideaWords[w] = true; });
+    var hits = 0;
+    kws.forEach(function (w) { if (quizKwHit(toks, w, ideaWords)) hits++; });
+    var phrase = " " + quizNormWords(idea).join(" ") + " ";
+    var at = normText.indexOf(phrase);
+    var phraseHit = at > -1 && !quizPhraseNegated(normText, at);
+    if (phraseHit || hits >= Math.ceil(kws.length * 0.6)) matched.push(String(idea));
+    else missing.push(String(idea));
+  });
+  return { matched: matched, missing: missing };
+}
+NTApp.scoreExplainBack = scoreExplainBack;
+NTApp.explainBackFor = function (book, ch, text) { return scoreExplainBack(text, explainIdeasFor(book, ch)); };
+NTApp._explainIdeasFor = explainIdeasFor;
+NTApp._autoQuizFor = autoQuizItems;
+function quizChapterLabel(book, ch) {
+  var name = book;
+  try {
+    var info = NTApp.bookById ? NTApp.bookById(book) : null;
+    if (info && info.name) name = info.name;
+  } catch (e) { name = book; }
+  return name + " " + ch;
 }
 NTApp.chapterQuizFor = quizFor;
 var QUIZ_CSS = ".chapter-quiz .quiz-choice{display:block;width:100%;min-height:44px;margin:4px 0;padding:10px 12px;text-align:left;font:inherit;cursor:pointer}"
@@ -137,6 +299,9 @@ var QUIZ_CSS = ".chapter-quiz .quiz-choice{display:block;width:100%;min-height:4
   + ".chapter-quiz .quiz-choice:disabled{cursor:default;opacity:1}"
   + ".chapter-quiz fieldset{border:0;margin:0 0 14px;padding:0}"
   + ".chapter-quiz legend{font-weight:700;margin-bottom:6px;padding:0}"
+  + ".chapter-quiz .quiz-explain-text{display:block;width:100%;font:inherit;margin:4px 0 8px;padding:10px 12px}"
+  + ".chapter-quiz .quiz-explain-btn{min-height:44px}"
+  + ".chapter-quiz .quiz-explain-result{margin-top:8px}"
   + ".chapter-quiz .quiz-retry{min-height:44px}";
 function ensureQuizStyle() {
   if (typeof document === "undefined" || document.getElementById("chapterQuizStyle")) return;
@@ -151,8 +316,12 @@ NTApp.chapterQuizHtml = function (book, ch) {
   var list = quizFor(book, ch);
   if (!list.length) return "";
   ensureQuizStyle();
+  var countLabel = list.length === 1 ? "One friendly question" : list.length === 2 ? "Two friendly questions" : "Three friendly questions";
   var h = "<div class='card no-print chapter-quiz' id='chapterQuiz'><h3>Check yourself</h3>"
-    + "<p class='muted'>Three friendly questions on this chapter \u2014 tap an answer to see right away how it went. No scores, nothing saved.</p>";
+    + "<p class='muted'>" + countLabel + " on this chapter \u2014 tap an answer to see right away how it went. No scores, nothing saved.</p>";
+  if (quizIsAuto(book, ch)) {
+    h += "<p class='muted'><strong>Auto-check from chapter summary:</strong> these questions are built from this chapter\u2019s one-line summary \u2014 check each answer in the chapter text above.</p>";
+  }
   list.forEach(function (it, qi) {
     h += "<fieldset data-quiz-group='" + qi + "'><legend>" + quizEsc(it.q) + "</legend>";
     it.choices.forEach(function (c, ci) {
@@ -161,6 +330,15 @@ NTApp.chapterQuizHtml = function (book, ch) {
     h += "<p class='quiz-why muted' data-quiz-why='" + qi + "' aria-live='polite' tabindex='-1' hidden></p>"
       + "<button type='button' class='btn quiz-retry' data-quiz-retry='" + qi + "' hidden>Try again</button></fieldset>";
   });
+  var ideas = explainIdeasFor(book, ch);
+  if (ideas.length) {
+    h += "<fieldset data-explain-back><legend>Explain it back</legend>"
+      + "<p class='muted'>Explain " + quizEsc(quizChapterLabel(book, ch)) + " in your own words \u2014 a sentence or two is plenty. This is a self-check word match, not a grade, and nothing is saved.</p>"
+      + "<label class='muted' for='quizExplainText'>Your explain-back</label>"
+      + "<textarea id='quizExplainText' class='quiz-explain-text' data-explain-text rows='3'></textarea>"
+      + "<button type='button' class='btn quiz-explain-btn' data-explain-check>Check my explain-back</button>"
+      + "<div class='quiz-explain-result muted' data-explain-result aria-live='polite' tabindex='-1' hidden></div></fieldset>";
+  }
   return h + "</div>";
 };
 function quizButtons(root, qi) {
@@ -196,14 +374,35 @@ function quizReset(root, qi) {
   var retry = root.querySelector("[data-quiz-retry='" + qi + "']");
   if (retry) retry.hidden = true;
 }
+function quizExplainResultHtml(text, ideas, r) {
+  if (!String(text).trim()) return "Write a sentence or two first \u2014 in your own words, no rush.";
+  if (!ideas.length) return "No chapter summary to compare with yet \u2014 reread the chapter and try again in your own words.";
+  var h = "";
+  if (r.matched.length) h += "<strong>You mentioned:</strong> " + r.matched.map(quizEsc).join("; ") + ".";
+  if (r.missing.length) h += (h ? " " : "") + "<strong>Worth revisiting in the chapter:</strong> " + r.missing.map(quizEsc).join("; ") + ".";
+  return h + " Compare with the chapter text above \u2014 this word match is only a self-check hint.";
+}
+function quizExplainCheck(root) {
+  var ta = root.querySelector("[data-explain-text]"), res = root.querySelector("[data-explain-result]");
+  if (!ta || !res) return;
+  var book = NTApp.state && NTApp.state.book, ch = NTApp.state && NTApp.state.ch;
+  var ideas = explainIdeasFor(book, ch);
+  var text = ta.value || ta.textContent || "";
+  var r = scoreExplainBack(text, ideas);
+  res.innerHTML = quizExplainResultHtml(text, ideas, r); res.hidden = false;
+  if (res.focus) res.focus({ preventScroll: true });
+}
 NTApp.wireChapterQuiz = function (root) {
   if (!root || !root.querySelectorAll) return;
-  if (!root.querySelectorAll("[data-quiz-choice]").length && !root.querySelector("[data-quiz-why='0']")) return;
+  if (!root.querySelectorAll("[data-quiz-choice]").length && !root.querySelector("[data-explain-text]")) return;
   root.querySelectorAll("[data-quiz-choice]").forEach(function (b) {
     b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); quizAnswer(root, b); });
   });
   root.querySelectorAll("[data-quiz-retry]").forEach(function (b) {
     b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); quizReset(root, b.getAttribute ? b.getAttribute("data-quiz-retry") : String(b.dataset.quizRetry)); });
+  });
+  root.querySelectorAll("[data-explain-check]").forEach(function (b) {
+    b.addEventListener("click", function (e) { if (e && e.stopPropagation) e.stopPropagation(); quizExplainCheck(root); });
   });
 };
 NTApp._quizValidItem = quizValidItem;

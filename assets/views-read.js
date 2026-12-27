@@ -50,11 +50,11 @@ function easyWrapText(text, book) { text = brailleActive() ? brailleText(text) :
 function verseAnchorId(v) { var b = NTApp.bookById ? NTApp.bookById(NTApp.state.book) : null; return String((b && b.name) || NTApp.state.book).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + "-" + NTApp.state.ch + "-" + v; }
 function verseSpan(v, text, isFirst) {
   var ref = NTApp.refText(NTApp.state.book, NTApp.state.ch, v), starred = NTApp.isFav(NTApp.state.book, NTApp.state.ch, v), hlOn = NTApp.isHighlighted && NTApp.isHighlighted(NTApp.state.book, NTApp.state.ch, v);
-  return "<span class='v" + (starred ? " starred" : "") + (hlOn ? " hl-" + NTApp.highlightColor(NTApp.state.book, NTApp.state.ch, v) : "") + "' id='" + verseAnchorId(v) + "' role='listitem' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "") + (hlOn ? ", highlighted" : "")) + "' title='" + NTApp.esc(ref) + "'>" + (brailleActive() ? "[" + v + "] " : "<span class='vnum'>" + v + "</span>") + (starred && NTApp.icon ? NTApp.icon("star", true) : "") + verseTailHtml(v, text) + " </span>";
+  return "<span class='v" + (starred ? " starred" : "") + (hlOn ? " hl-" + NTApp.highlightColor(NTApp.state.book, NTApp.state.ch, v) : "") + "' id='" + verseAnchorId(v) + "' role='listitem' data-v='" + v + "' data-tell-item='" + NTApp.esc(ref) + "' tabindex='" + (isFirst ? "0" : "-1") + "' aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "") + (hlOn ? ", highlighted" : "")) + "' title='" + NTApp.esc(ref) + "'>" + (brailleActive() ? "[" + v + "] " : "<span class='vnum'>" + v + "</span>") + (starred && NTApp.icon ? NTApp.icon("star", true) : "") + verseTailHtml(v, text) + " </span>";
 }
-function verseTailHtml(v, text) { return ((NTApp.compareBsbHtml && NTApp.compareBsbHtml(NTApp.state.book, NTApp.state.ch, v)) || easyWrapText(text, NTApp.state.book)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + singleNoteHtml(v) + (NTApp.otQuoteButtonHtml ? NTApp.otQuoteButtonHtml(NTApp.state.book, NTApp.state.ch, v) : "") + (NTApp.compareLineHtml ? NTApp.compareLineHtml(NTApp.state.book, NTApp.state.ch, v) : ""); }
-function singleNoteHtml(v) { var m = NTApp.SINGLE_VERSE_NOTES, e = m && m[NTApp.state.book + "|" + NTApp.state.ch + "|" + v]; if (!e || !e.n) return ""; var id = "vsn-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + v; return " <button type='button' class='btn sm single-note-btn no-print' data-note-v='" + v + "' tabindex='-1' aria-expanded='false' aria-controls='" + id + "' aria-label='" + NTApp.esc("Note on " + NTApp.refText(NTApp.state.book, NTApp.state.ch, v)) + "'>Note</button><span class='vnote-single' id='" + id + "' role='note' hidden>" + NTApp.esc(brailleActive() ? brailleText(e.n) : e.n) + "</span>"; }
-function wireSingleNotes(el) { el.querySelectorAll(".single-note-btn").forEach(function (b) { b.addEventListener("click", function (e) { e.stopPropagation(); var open = b.getAttribute("aria-expanded") !== "true", n = document.getElementById(b.getAttribute("aria-controls")); b.setAttribute("aria-expanded", open ? "true" : "false"); if (n) n.hidden = !open; }); }); }
+function verseTailHtml(v, text) { return ((NTApp.compareBsbHtml && NTApp.compareBsbHtml(NTApp.state.book, NTApp.state.ch, v)) || easyWrapText(text, NTApp.state.book)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + singleNoteHtml(v) + (NTApp.otQuoteButtonHtml ? NTApp.otQuoteButtonHtml(NTApp.state.book, NTApp.state.ch, v) : "") + (NTApp.compareLineHtml ? NTApp.compareLineHtml(NTApp.state.book, NTApp.state.ch, v) : "") + (NTApp.tellGrownUpHtml ? NTApp.tellGrownUpHtml(NTApp.refText(NTApp.state.book, NTApp.state.ch, v)) : ""); }
+function singleNoteHtml(v) { var m = NTApp.SINGLE_VERSE_NOTES, e = m && m[NTApp.state.book + "|" + NTApp.state.ch + "|" + v]; if (!e || !e.n) return ""; var id = "vsn-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + v; return " <button type='button' class='btn sm single-note-btn no-print' data-note-v='" + v + "' tabindex='-1' aria-expanded='false' aria-controls='" + id + "' aria-label='" + NTApp.esc("Note on " + NTApp.refText(NTApp.state.book, NTApp.state.ch, v)) + "'>Note</button><span class='vnote-single' id='" + id + "' role='note' hidden>" + NTApp.esc(brailleActive() ? brailleText(e.n) : e.n) + (NTApp.noteAttributionHtml ? NTApp.noteAttributionHtml() : "") + "</span>"; }
+function wireSingleNotes(el) { el.querySelectorAll(".single-note-btn").forEach(function (b) { b.addEventListener("click", function (e) { e.stopPropagation(); var open = b.getAttribute("aria-expanded") !== "true", n = document.getElementById(b.getAttribute("aria-controls")); b.setAttribute("aria-expanded", open ? "true" : "false"); if (n) n.hidden = !open; }); }); if (NTApp.wireTellGrownUp) NTApp.wireTellGrownUp(el); }
 function sectionHeadHtml(sec) {
   var range = sec.start === sec.end ? "v. " + sec.start : "vv. " + sec.start + "-" + sec.end;
   return "</p><h4 class='sec-head' id='sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + sec.start + "'>" + NTApp.esc(brailleActive() ? brailleText(sec.title) : sec.title) + " <span class='sec-meta'>" + range + " - about " + sec.minutes + " min</span> <button type='button' class='chip no-print' data-listen-from='" + sec.start + "' aria-label='Listen from verse " + sec.start + "'>Listen from here</button></h4><p class='para'>";
@@ -219,7 +219,7 @@ function wireReaderPrefs(el) {
   function wireMiscButtons() {
     if (window.speechSynthesis) window.speechSynthesis.onvoiceschanged = function () { document.querySelectorAll(".voiceSelR").forEach(fillVoiceSelect); };
     var linkBtn = el.querySelector("#linkBtn");
-    if (linkBtn) linkBtn.addEventListener("click", function () {
+    if (linkBtn) linkBtn.addEventListener("click", function () { if (NTApp.shareBlockedForMinor && NTApp.shareBlockedForMinor()) { NTApp.toast("Sharing is turned off in this reading band"); return; }
       NTApp.copyText(window.location.href).then(function (ok) { NTApp.toast(ok ? "Link to this chapter copied" : "Copy failed in this browser"); });
     });
     var printBtn = el.querySelector("#printBtn");
@@ -237,13 +237,13 @@ function starVerse(v) {
   var el2 = document.querySelector("#chapterText .v[data-v='" + v + "']");
   if (el2) el2.focus({ preventScroll: true });
 }
-function copyChapter() {
+function copyChapter() { if (NTApp.shareBlockedForMinor && NTApp.shareBlockedForMinor()) { NTApp.toast("Sharing is turned off in this reading band"); return; }
   var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch); var title = NTApp.bookById(NTApp.state.book).name + " " + NTApp.state.ch; var lines = Object.keys(vs).map(Number).sort(function (a, b) { return a - b; })
     .map(function (v) { return v + ". " + vs[String(v)]; }); var text = title + " (Berean Standard Bible)\n\n" + lines.join("\n"); NTApp.copyText(text).then(function (ok) {
     NTApp.toast(ok ? "Chapter copied" : "Copy failed in this browser - long-press the text to select it instead");
   });
 }
-function copyRef(bookId, ch, v) {
+function copyRef(bookId, ch, v) { if (NTApp.shareBlockedForMinor && NTApp.shareBlockedForMinor()) { NTApp.toast("Sharing is turned off in this reading band"); return; }
   var text = NTApp.refText(bookId, ch, v) + " - " + NTApp.verseText(bookId, ch, v) + " (Berean Standard Bible)"; NTApp.copyText(text).then(function (ok) {
     NTApp.toast(ok ? "Verse copied" : "Copy failed in this browser - long-press to select the text instead");
   });
