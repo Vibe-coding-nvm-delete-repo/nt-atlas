@@ -353,7 +353,7 @@ function vaInTermOrOpen(t) {
   if (!t) return false;
   if (!t.closest) return false;
   if (t.closest("[data-term]")) return true;
-  return !!t.closest("[data-open]");
+  return !!(t.closest("[data-open]") || t.closest(".single-note-btn,[data-otquote]"));
 }
 function vaIsTypingTarget(t) {
   if (!t) return false;

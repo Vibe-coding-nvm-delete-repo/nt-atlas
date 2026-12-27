@@ -318,6 +318,60 @@ function wireServiceWorker() {
 function focusHashVerse(p) {
   if (p && p.v && NTApp.highlightVerse) NTApp.highlightVerse(p.v);
 }
+/* US-067: screen-reader skip links + chapter-change live announcement. */
+var lastAnnouncedChapter = "";
+function announceChapter(book, ch) {
+  var el = document.getElementById("srAnnouncer");
+  if (!el || !NTApp.bookById || !NTApp.chapterCount) return;
+  var b = NTApp.bookById(book);
+  if (!b || !(ch >= 1) || ch > NTApp.chapterCount(book)) return;
+  var key = book + "|" + ch;
+  if (key === lastAnnouncedChapter) return;
+  lastAnnouncedChapter = key;
+  el.textContent = b.name + " chapter " + ch;
+}
+NTApp.announceChapter = announceChapter;
+function wireSrAnnouncer() {
+  if (!NTApp.renderRead || NTApp._srAnnouncerWrapped) return;
+  NTApp._srAnnouncerWrapped = true;
+  var origRenderRead = NTApp.renderRead;
+  NTApp.renderRead = function () {
+    var r = origRenderRead.apply(this, arguments);
+    announceChapter(NTApp.state.book, NTApp.state.ch);
+    return r;
+  };
+}
+var SKIP_FALLBACKS = { verseNotesCard: "chNoteText" };
+function focusSkipTarget(el) {
+  if (!el) return false;
+  if (!/^(INPUT|SELECT|TEXTAREA|BUTTON|A)$/.test(el.tagName)) el.setAttribute("tabindex", "-1");
+  el.focus();
+  return true;
+}
+function skipTargetFor(id) {
+  var el = document.getElementById(id);
+  if (el) return el;
+  var fb = SKIP_FALLBACKS[id];
+  return fb ? document.getElementById(fb) : null;
+}
+function wireSkipLinks() {
+  document.querySelectorAll("a.skip-nav").forEach(function (a) {
+    a.addEventListener("click", function (e) {
+      var id = (a.getAttribute("href") || "").slice(1);
+      if (!id) return;
+      e.preventDefault();
+      var panel = document.getElementById("view-read");
+      var el = skipTargetFor(id);
+      if (panel && panel.hidden && !el) { NTApp.switchView("read", { focusPanel: false }); el = skipTargetFor(id); }
+      if (panel && panel.hidden && el && panel.contains(el)) {
+        NTApp.switchView("read", { focusPanel: false });
+        el = skipTargetFor(id);
+      }
+      focusSkipTarget(el);
+    });
+  });
+}
+function wireSrNavigation() { wireSrAnnouncer(); wireSkipLinks(); }
 function wireBootExtras() { if (NTApp.wireShortcuts) NTApp.wireShortcuts(); if (NTApp.wireVerseActionsSheet) NTApp.wireVerseActionsSheet(); if (NTApp.wireVerseRange) NTApp.wireVerseRange(); if (NTApp.wireRuler) NTApp.wireRuler(); if (NTApp.wireThumbSheet) NTApp.wireThumbSheet(); }
 function init() {
   if (!NTApp.NT || !NTApp.NT.MAT) {
@@ -336,7 +390,8 @@ function init() {
   wireKeys();
   wireBootExtras();
   wireHash();
-  NTApp.switchView(fromHash ? "read" : "overview");
+  wireSrNavigation();
+  NTApp.switchView(fromHash ? "read" : "overview", { focusPanel: false });
   focusHashVerse(fromHash);
   NTApp.updateBadges();
   wireServiceWorker();

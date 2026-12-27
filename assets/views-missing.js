@@ -46,6 +46,9 @@ function habitsCard() {
 function dataCard() {
   return section("7. Your data (backup and restore)",
     "<p class='muted'>Cards, stars, read marks, plans, chapter notes and journal live only in this browser. Export a backup file, keep it somewhere safe, and import it on a new device or browser to restore. New exports are checksummed (format 2); older raw backups still import. Tick Merge to combine two backups instead of replacing: progress from both devices is kept, and the stronger flashcard schedule wins per verse. Every import shows a preview first, and undo snapshot keeps the exact pre-import progress until the next import.</p>" +
+    "<h4>Display</h4>" +
+    "<p class='muted'>Hide the decorative illustrations, spots and covers to save attention (and, with Save-Data on, data): the space they occupy is kept, so nothing jumps, and print is unchanged. Decorative art also starts hidden when your device asks for reduced motion or Save-Data, until you choose here.</p>" +
+    "<div class='row'><label><input type='checkbox' id='artOffCheckbox' data-art-toggle> Hide decorative art</label></div>" +
     "<div class='row'><button type='button' class='btn' id='exportBtn'>Export backup (JSON)</button>" +
     "<button type='button' class='btn' id='journalBtn'>Export study journal</button>" +
     "<label class='btn' for='importFile' style='display:inline-flex;align-items:center'>Import backup</label>" +
@@ -450,8 +453,30 @@ function wireCitation(el, msg) {
   });
   refresh();
 }
+function artOffNow() {
+  if (typeof NTApp.artOffOn === "function") return NTApp.artOffOn();
+  var ui = NTApp.S && NTApp.S.ui;
+  return !!(ui && ui.artOff === true);
+}
+function wireArtToggle(el, msg) {
+  var box = el.querySelector("#artOffCheckbox");
+  if (!box) return;
+  box.checked = artOffNow();
+  box.addEventListener("change", function () {
+    if (typeof NTApp.setArtOff !== "function") {
+      box.checked = artOffNow();
+      msg.textContent = "The art toggle is unavailable. Reload the page and try again.";
+      return;
+    }
+    NTApp.setArtOff(box.checked);
+    msg.textContent = box.checked
+      ? "Decorative art hidden. Your choice is saved."
+      : "Decorative art shown. Your choice is saved.";
+  });
+}
 function wireData(el) {
   var msg = el.querySelector("#dataMsg");
+  wireArtToggle(el, msg);
   wireExport(el, msg);
   wireImport(el, msg);
   wireCitation(el, msg);

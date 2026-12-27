@@ -44,8 +44,10 @@ function bottomBarHtml() {
 }
 function verseSpan(v, text, isFirst) {
   var ref = NTApp.refText(NTApp.state.book, NTApp.state.ch, v), starred = NTApp.isFav(NTApp.state.book, NTApp.state.ch, v), hlOn = NTApp.isHighlighted && NTApp.isHighlighted(NTApp.state.book, NTApp.state.ch, v);
-  return "<span class='v" + (starred ? " starred" : "") + (hlOn ? " hl-" + NTApp.highlightColor(NTApp.state.book, NTApp.state.ch, v) : "") + "' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "") + (hlOn ? ", highlighted" : "")) + "' title='" + NTApp.esc(ref) + "'>" + "<span class='vnum'>" + v + "</span>" + (NTApp.termWrapHtml ? NTApp.termWrapHtml(text) : NTApp.esc(text)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + " </span>";
+  return "<span class='v" + (starred ? " starred" : "") + (hlOn ? " hl-" + NTApp.highlightColor(NTApp.state.book, NTApp.state.ch, v) : "") + "' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "") + (hlOn ? ", highlighted" : "")) + "' title='" + NTApp.esc(ref) + "'>" + "<span class='vnum'>" + v + "</span>" + (NTApp.termWrapHtml ? NTApp.termWrapHtml(text) : NTApp.esc(text)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + singleNoteHtml(v) + (NTApp.otQuoteButtonHtml ? NTApp.otQuoteButtonHtml(NTApp.state.book, NTApp.state.ch, v) : "") + " </span>";
 }
+function singleNoteHtml(v) { var m = NTApp.SINGLE_VERSE_NOTES, e = m && m[NTApp.state.book + "|" + NTApp.state.ch + "|" + v]; if (!e || !e.n) return ""; var id = "vsn-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + v; return " <button type='button' class='btn sm single-note-btn no-print' data-note-v='" + v + "' tabindex='-1' aria-expanded='false' aria-controls='" + id + "' aria-label='" + NTApp.esc("Note on " + NTApp.refText(NTApp.state.book, NTApp.state.ch, v)) + "'>Note</button><span class='vnote-single' id='" + id + "' role='note' hidden>" + NTApp.esc(e.n) + "</span>"; }
+function wireSingleNotes(el) { el.querySelectorAll(".single-note-btn").forEach(function (b) { b.addEventListener("click", function (e) { e.stopPropagation(); var open = b.getAttribute("aria-expanded") !== "true", n = document.getElementById(b.getAttribute("aria-controls")); b.setAttribute("aria-expanded", open ? "true" : "false"); if (n) n.hidden = !open; }); }); }
 function sectionHeadHtml(sec) {
   var range = sec.start === sec.end ? "v. " + sec.start : "vv. " + sec.start + "-" + sec.end;
   return "</p><h4 class='sec-head' id='sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + sec.start + "'>" + NTApp.esc(sec.title) + " <span class='sec-meta'>" + range + " - about " + sec.minutes + " min</span> <button type='button' class='chip no-print' data-listen-from='" + sec.start + "' aria-label='Listen from verse " + sec.start + "'>Listen from here</button></h4><p class='para'>";
@@ -109,11 +111,11 @@ function wireRead(el, book) {
   if (ntBtn) ntBtn.addEventListener("click", function () { var n = nextPos(); if (n) NTApp.openBook(n.book, n.ch); });
   wireReadExtras(el, book);
 }
-function wireReadTail(el, book) { wireChNotes(el); if (NTApp.wireTermTap) NTApp.wireTermTap(el);
+function wireReadTail(el, book) { wireChNotes(el); wireSingleNotes(el); if (NTApp.wireTermTap) NTApp.wireTermTap(el);
   if (NTApp.wireContextChips) NTApp.wireContextChips(el); wireStarredButtons(el); wireKeyCard(el, book); }
 function termActivationKey(e) { return e.key === "Enter" || e.key === " "; }
 function wireVerseKeys(textEl) { textEl.addEventListener("keydown", function (e) {
-  var s = e.target.closest(".v"); if (!s || e.shiftKey) return; if ((e.target.closest("[data-term]") || e.target.closest("[data-open]")) && termActivationKey(e)) return;
+  var s = e.target.closest(".v"); if (!s || e.shiftKey) return; if (e.target.closest("[data-term],[data-open],.single-note-btn,[data-otquote]") && termActivationKey(e)) return;
   if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); moveVerseFocus(s, 1); } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); moveVerseFocus(s, -1); } else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); starVerse(+s.dataset.v); } }); }
 function wireReadExtras(el, book) {
   var textEl = el.querySelector("#chapterText");
@@ -249,7 +251,7 @@ function clearSpeakHighlight() { document.querySelectorAll("#chapterText .v.vspe
 function haltListen(clearPos) {
   speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel();
   if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; }
-  if (clearPos) { LS.playing = false; LS.paused = false; LS.list = []; LS.idx = 0; LS.endAtChapter = false; clearSpeakHighlight(); }
+  if (clearPos) { LS.playing = false; LS.paused = false; LS.list = []; LS.idx = 0; LS.endAtChapter = false; clearSpeakHighlight(); } wlRelease();
 }
 function syncMediaState() { try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = LS.paused ? "paused" : (LS.playing ? "playing" : "none"); } catch (e) { /* unsupported */ } }
 function pickSpeakVoice() {
@@ -291,13 +293,13 @@ function startListen(btn, startV) {
   if (!window.speechSynthesis) { NTApp.toast("Read-aloud is not available in this browser"); return; }
   LS.list = chapterVerseList(startV); LS.idx = 0;
   if (!LS.list.length) { NTApp.toast("No verses to listen to here"); return; }
-  window.speechSynthesis.cancel(); speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); updateMediaMeta(); syncTransportUI(btn); speakVerseList(LS.list, 0, btn, speakSeq);
+  window.speechSynthesis.cancel(); speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); updateMediaMeta(); syncTransportUI(btn); speakVerseList(LS.list, 0, btn, speakSeq); wlRequest();
 }
 function pauseListen() {
-  if (!LS.playing || LS.paused) return; speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel(); if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; } LS.playing = false; LS.paused = true; var cur = LS.list[LS.idx]; if (cur) markSpeakVerse(cur.v); syncTransportUI();
+  if (!LS.playing || LS.paused) return; speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel(); if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; } LS.playing = false; LS.paused = true; wlRelease(); var cur = LS.list[LS.idx]; if (cur) markSpeakVerse(cur.v); syncTransportUI();
 }
 function resumeListen(btn) {
-  if (!LS.paused || !LS.list.length) return; speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); syncTransportUI(btn); speakVerseList(LS.list, LS.idx, btn, speakSeq);
+  if (!LS.paused || !LS.list.length) return; speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); syncTransportUI(btn); speakVerseList(LS.list, LS.idx, btn, speakSeq); wlRequest();
 }
 function toggleSpeak(btn) {
   if (!window.speechSynthesis) { NTApp.toast("Read-aloud is not available in this browser"); return; }
@@ -478,4 +480,15 @@ NTApp.renderRead = function () {
     "<div class='two'>" + aboutCard(book) + scholarsCard(book) + "</div>" +
     keyVerseCard(book) + starredCard() + nextTeaserCard() + bottomBarHtml();
   if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); wireVerseActions(el); wireRulerBtn(el); wirePrintControls(el); NTApp.restoreResume(); updateChapProgress(); updateMiniBar();
-}; 
+};
+/* US-237: wake lock while listening + resume sync on foreground return. */
+var wlSentinel = null, wlGen = 0;
+function wlRequest() {
+  if (!navigator.wakeLock || wlSentinel) return;
+  var gen = ++wlGen;
+  navigator.wakeLock.request('screen').then(function (s) { if (gen !== wlGen || !LS.playing) { try { s.release(); } catch (e) { /* already gone */ } return; } wlSentinel = s; s.addEventListener('release', function () { if (wlSentinel === s) wlSentinel = null; if (LS.playing && document.visibilityState !== "hidden") wlRequest(); }); }).catch(function () { /* unsupported/denied: silent */ });
+}
+function wlRelease() { wlGen++; if (!wlSentinel) return; var s = wlSentinel; wlSentinel = null; try { s.release(); } catch (e) { /* already released */ } }
+function wlOnVisible() { if (document.visibilityState && document.visibilityState !== "visible") return; if (LS.playing) wlRequest(); if (!LS.paused || !LS.list || !LS.list[LS.idx]) return; markSpeakVerse(LS.list[LS.idx].v); syncTransportUI(); }
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", wlOnVisible);
+if (typeof window !== "undefined" && window.addEventListener) { window.addEventListener("pageshow", wlOnVisible); window.addEventListener("pagehide", wlRelease); }

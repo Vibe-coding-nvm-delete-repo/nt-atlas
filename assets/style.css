@@ -186,6 +186,8 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .chapter-text .para{margin:0 0 var(--read-para)}
 .sec-head{font-family:var(--font-ui);font-size:16px;font-weight:650;letter-spacing:-.01em;margin:1.6em 0 .55em;color:var(--ink);scroll-margin-top:calc(var(--anchor-offset) + 104px);line-height:1.35}
 .v{scroll-margin-top:calc(var(--anchor-offset) + 104px);-webkit-touch-callout:none}
+.vnote-single{display:block;margin:6px 0 6px 18px;padding:8px 12px;border-left:3px solid var(--accent);background:var(--accent-soft);font-size:15px;line-height:1.5;border-radius:0 8px 8px 0}
+@media print{.vnote-single{display:none!important}}
 .sec-meta{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:3px}
 /* easy-read spacing is now governed by the --read-lh/--read-ls vars above (defaults: lh 1.75, ls 0) */
 .chapter-text .vnum{font-size:.62em;color:var(--muted);vertical-align:super;margin-right:.09em;font-family:var(--font-ui);font-weight:600}
@@ -321,8 +323,31 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 [data-focus="on"] #view-read .vnote-inline,
 [data-focus="on"] .chapter-text .vnum,
 [data-focus="on"] .chapter-text .sec-head,
-[data-focus="on"] .chapter-text .xrefs{display:none !important}
+[data-focus="on"] .chapter-text .xrefs,[data-focus="on"] .chapter-text .single-note-btn,[data-focus="on"] .chapter-text .vnote-single,[data-focus="on"] .chapter-text [data-otquote]{display:none !important}
 [data-focus="on"] .focus-exit{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;display:inline-flex;align-items:center;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+}
+/* US-069 hide decorative art (assets/art-toggle.js sets data-art on <html>):
+   screen-only, so print is unaffected (the opt-in print cover/spots keep
+   their own US-058 toggle). visibility:hidden (never display:none) keeps
+   every decorative box in layout, so hiding art causes no layout shift.
+   Decorative-only inventory: .illo illustrations (hero/dove/lampstand/
+   scroll, already aria-hidden), .brandmark, timeline .tl-dot/.tl-line,
+   the map's aria-hidden base group (bands/seas/routes incl. the SMIL
+   route animation; the interactive place dots are siblings and stay),
+   and #printCover. Informative graphics stay visible: control .icon
+   glyphs (some are icon-only buttons), timeline labels, map dots/list,
+   progress bars. Art off also turns off animation/transition, mirroring
+   the prefers-reduced-motion block above. */
+@media screen{
+[data-art="off"] .illo,
+[data-art="off"] .brandmark,
+[data-art="off"] .tl-dot,
+[data-art="off"] .tl-line,
+[data-art="off"] #mapSvgWrap svg>g[aria-hidden="true"],
+[data-art="off"] #printCover{visibility:hidden}
+[data-art="off"] *,
+[data-art="off"] *::before,
+[data-art="off"] *::after{animation:none !important;transition:none !important}
 }
 @media (forced-colors: active){
   .card,.btn,.pill,.chip,button,select,input,textarea,header{border-color:ButtonText}

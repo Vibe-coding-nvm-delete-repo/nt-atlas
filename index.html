@@ -19,6 +19,10 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<a class="skip skip-nav" href="#chapterText">Skip to chapter text</a>
+<a class="skip skip-nav" href="#verseNotesCard">Skip to notes</a>
+<a class="skip skip-nav" href="#bookSel">Skip to controls</a>
+<div id="srAnnouncer" class="sr-gen" role="status" aria-live="polite"></div>
 <header>
   <div class="hrow">
     <h1><span class="brandmark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5C4.5 3 7 3 9.5 4.5v15c-2.5-1.5-5-1.5-7.5 0z"/><path d="M22 4.5C19.5 3 17 3 14.5 4.5v15c2.5-1.5 5-1.5 7.5 0z"/><path d="M9.5 4.5v15"/><path d="M14.5 4.5v15"/></svg></span>New Testament Atlas</h1>
@@ -50,7 +54,7 @@
   </nav>
 </header>
 <div id="saveWarn" role="alert">Saving failed in this browser (storage may be full or blocked). Your progress will not stick until this is fixed. Try a different browser or free up space, then export a backup from "What am I missing?"</div>
-<main id="main">
+<main id="main" role="main" tabindex="-1">
   <section id="view-overview" role="tabpanel" aria-labelledby="tab-overview"></section>
   <section id="view-read" role="tabpanel" aria-labelledby="tab-read" hidden></section>
   <section id="view-parallels" role="tabpanel" aria-labelledby="tab-parallels" hidden></section>
@@ -86,7 +90,9 @@
 <script defer src="assets/illustrations.js"></script>
 <script defer src="assets/nt-data.js"></script>
 <script defer src="assets/state.js"></script>
+<script defer src="assets/art-toggle.js"></script>
 <script defer src="assets/views-overview.js"></script>
+<script defer src="assets/views-timeline.js"></script>
 <script defer src="assets/views-read.js"></script>
 <script defer src="assets/verse-notes-gospels.js"></script>
 <script defer src="assets/verse-notes-acts.js"></script>
@@ -110,6 +116,7 @@
 <script defer src="assets/acts-speeches.js"></script>
 <script defer src="assets/allusions.js"></script>
 <script defer src="assets/cross-refs.js"></script>
+<script defer src="assets/ot-quote.js"></script>
 <script defer src="assets/places-map.js"></script>
 <script defer src="assets/evangelist-itineraries.js"></script>
 <script defer src="assets/character-arcs.js"></script>
@@ -123,6 +130,7 @@
 <script defer src="assets/verse-range.js"></script>
 <script defer src="assets/verse-actions.js"></script>
 <script defer src="assets/citation.js"></script>
+<script defer src="assets/single-verse-notes.js"></script>
 <script defer src="assets/thumb-sheet.js"></script>
 <script defer src="assets/print-covers.js"></script>
 <script defer src="assets/journal-export.js"></script>
