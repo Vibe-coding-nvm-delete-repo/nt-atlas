@@ -1,42 +1,19 @@
 "use strict";
 /* App bootstrap: view dispatch, tab icons + due badge, theme/font/size prefs, deep-link hash, keyboard shortcuts. */
-window.NTApp = window.NTApp || {}; NTApp.BUILD_ID = "v47"; /* US-221: mirror sw.js BUILD_ID, bump both together each wave so evidence packs stamp the live build. */
-var VIEW_RENDERERS = {
-  overview: function () { NTApp.renderOverview(); },
-  read: function () { NTApp.renderRead(); },
-  parallels: function () { NTApp.renderParallels(); },
-  characters: function () { NTApp.renderCharacters(); },
-  teachings: function () { NTApp.renderTeachings(); },
-  places: function () { NTApp.renderPlaces(); },
-  doctrines: function () { NTApp.renderDoctrines(); },
-  quotes: function () { NTApp.renderQuotes(); },
-  memorize: function () { NTApp.renderMemorize(); },
-  plans: function () { NTApp.renderPlans(); },
-  search: function () { NTApp.renderSearch(); },
-  missing: function () { NTApp.renderMissing(); },
-  symbols: function () { NTApp.renderSymbols(); },
-  difficult: function () { NTApp.renderDifficult(); },
-  speeches: function () { NTApp.renderSpeeches(); },
-  map: function () { NTApp.renderMap(); },
-  trails: function () { NTApp.renderTrails(); },
-  bookmarks: function () { NTApp.renderBookmarks(); }
-};
-var TAB_ICONS = {
+window.NTApp = window.NTApp || {}; NTApp.BUILD_ID = "v48"; /* US-221: mirror sw.js BUILD_ID, bump both together each wave so evidence packs stamp the live build. */
+var VIEW_RENDERERS = { overview: function () { NTApp.renderOverview(); }, read: function () { NTApp.renderRead(); }, parallels: function () { NTApp.renderParallels(); },
+  characters: function () { NTApp.renderCharacters(); }, teachings: function () { NTApp.renderTeachings(); }, places: function () { NTApp.renderPlaces(); },
+  doctrines: function () { NTApp.renderDoctrines(); }, quotes: function () { NTApp.renderQuotes(); }, memorize: function () { NTApp.renderMemorize(); },
+  plans: function () { NTApp.renderPlans(); }, search: function () { NTApp.renderSearch(); }, missing: function () { NTApp.renderMissing(); },
+  symbols: function () { NTApp.renderSymbols(); }, difficult: function () { NTApp.renderDifficult(); }, speeches: function () { NTApp.renderSpeeches(); },
+  map: function () { NTApp.renderMap(); }, trails: function () { NTApp.renderTrails(); }, bookmarks: function () { NTApp.renderBookmarks(); } }; var TAB_ICONS = {
   overview: "overview", read: "read", parallels: "compare", characters: "users",
   teachings: "bulb", places: "pin", doctrines: "sparkle", quotes: "scroll", memorize: "refresh",
   plans: "calendar", search: "search", missing: "help", symbols: "crown", difficult: "flame", speeches: "text", map: "pin", trails: "crown", bookmarks: "star"
 };
-NTApp.updateOverallProgress = function () {
-  var el = document.getElementById("overallProgress");
-  if (!el) return;
-  var n = NTApp.completedCount();
-  var pct = Math.round((1000 * n) / 260) / 10;
-  var txt = pct + "%";
-  var pctEl = el.querySelector(".op-pct"), fillEl = el.querySelector(".op-fill");
-  if (pctEl) pctEl.textContent = txt;
-  if (fillEl) fillEl.style.width = pct + "%";
-  el.setAttribute("aria-label", n + " of 260 chapters completed (" + txt + ")");
-};
+NTApp.updateOverallProgress = function () { var el = document.getElementById("overallProgress"); if (!el) return; var n = NTApp.completedCount();
+  var pct = Math.round((1000 * n) / 260) / 10; var txt = pct + "%"; var pctEl = el.querySelector(".op-pct"), fillEl = el.querySelector(".op-fill");
+  if (pctEl) pctEl.textContent = txt; if (fillEl) fillEl.style.width = pct + "%"; el.setAttribute("aria-label", n + " of 260 chapters completed (" + txt + ")"); };
 NTApp.updateBadges = function () {
   var badge = document.getElementById("memBadge");
   if (!badge || !NTApp.dueInfo) return;
@@ -83,59 +60,47 @@ var VIEW_DESCRIPTIONS = {
   search: "Search the full Berean Standard Bible text of all 27 New Testament books in NT Atlas.",
   missing: "Progress, backups and help in NT Atlas - see what you have read and export your data."
 };
-function viewTitle(v) {
-  var btn = document.querySelector("#tabs button[data-view='" + v + "']");
-  var span = btn ? btn.querySelector("span") : null;
-  var label = span ? span.textContent.trim().replace(/\s+/g, " ") : (btn ? btn.textContent.trim().replace(/\s+/g, " ") : "");
-  if (label) return label;
-  return v.charAt(0).toUpperCase() + v.slice(1);
-}
-function readDocDescription(bookId, ch) {
-  var sum = NTApp.chapSummary ? NTApp.chapSummary(bookId, ch) : "";
-  if (sum) return sum;
-  var b = NTApp.bookById(bookId);
+function viewTitle(v) { var btn = document.querySelector("#tabs button[data-view='" + v + "']"); var span = btn ? btn.querySelector("span") : null;
+  var label = span ? span.textContent.trim().replace(/\s+/g, " ") : (btn ? btn.textContent.trim().replace(/\s+/g, " ") : ""); if (label) return label;
+  return v.charAt(0).toUpperCase() + v.slice(1); }
+function readDocDescription(bookId, ch) { var sum = NTApp.chapSummary ? NTApp.chapSummary(bookId, ch) : ""; if (sum) return sum; var b = NTApp.bookById(bookId);
   if (b && b.theme) return b.name + " " + ch + " - " + b.theme;
-  return (b ? b.name : bookId) + " " + ch + " in the New Testament (Berean Standard Bible), read offline in NT Atlas.";
-}
-function docTitleFor(v) {
-  if (v !== "read") return viewTitle(v) + " · NT Atlas";
-  var b = NTApp.bookById(NTApp.state.book);
-  if (!b) return viewTitle(v) + " · NT Atlas";
-  return b.name + " " + NTApp.state.ch + " · NT Atlas";
-}
-function docDescFor(v) {
-  if (v === "read") return readDocDescription(NTApp.state.book, NTApp.state.ch);
-  return VIEW_DESCRIPTIONS[v] || VIEW_DESCRIPTIONS.overview;
-}
-function updateDocMeta(v) {
-  var view = v || NTApp.state.view;
-  document.title = docTitleFor(view);
-  var meta = document.querySelector("meta[name='description']");
-  if (!meta) return;
-  meta.setAttribute("content", docDescFor(view));
-}
-NTApp.switchView = function (v, opts) {
-  var focusPanel = !opts || opts.focusPanel !== false;
-  NTApp.state.view = v;
+  return (b ? b.name : bookId) + " " + ch + " in the New Testament (Berean Standard Bible), read offline in NT Atlas."; }
+function docTitleFor(v) { if (v !== "read") return viewTitle(v) + " · NT Atlas"; var b = NTApp.bookById(NTApp.state.book); if (!b) return viewTitle(v) + " · NT Atlas";
+  return b.name + " " + NTApp.state.ch + " · NT Atlas"; }
+function docDescFor(v) { if (v === "read") return readDocDescription(NTApp.state.book, NTApp.state.ch); return VIEW_DESCRIPTIONS[v] || VIEW_DESCRIPTIONS.overview; }
+function updateDocMeta(v) { var view = v || NTApp.state.view; document.title = docTitleFor(view); var meta = document.querySelector("meta[name='description']");
+  if (!meta) return; meta.setAttribute("content", docDescFor(view)); }
+function renderFnFor(v) { return NTApp["render" + v.charAt(0).toUpperCase() + v.slice(1)]; }
+function viewReady(v) { if (!VIEW_RENDERERS[v]) return true; if (typeof renderFnFor(v) === "function") return true; return viewScriptSrcs(v).length === 0; }
+function showViewLoadError(v) { var el = document.getElementById("view-" + v);
+  if (el) el.innerHTML = "<p class='card'>This section failed to load. Reload the page to retry.</p>"; }
+function renderLoadedView(v, focusPanel) { if (VIEW_RENDERERS[v] && typeof renderFnFor(v) === "function") VIEW_RENDERERS[v]();
+  else if (VIEW_RENDERERS[v]) showViewLoadError(v); updateDocMeta(v); NTApp.updateBadges(); NTApp.updateOverallProgress(); if (focusPanel) {
+    var h = document.querySelector("#view-" + v + " h2[tabindex='-1']"); if (h) h.focus({ preventScroll: true }); } }
+var viewSwitchSeq = 0;
+function activateView(v) {
   if (v !== "read" && NTApp.stopSpeech) NTApp.stopSpeech();
   if (v !== "memorize" && NTApp.mzClearListen) NTApp.mzClearListen();
   if (NTApp.closeTermPopover) NTApp.closeTermPopover(false);
-  document.querySelectorAll("#tabs button").forEach(function (b) {
-    b.setAttribute("aria-selected", b.dataset.view === v ? "true" : "false");
+  document.querySelectorAll("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.view === v ? "true" : "false"); });
+  setTabIndex(v); scrollTabIntoView(v);
+  Object.keys(VIEW_RENDERERS).forEach(function (name) { var el = document.getElementById("view-" + name); if (el) el.hidden = name !== v; });
+}
+function renderViewWhenLoaded(v, seq, focusPanel) {
+  return ensureViewLoaded(v).then(function (ok) {
+    if (seq !== viewSwitchSeq || NTApp.state.view !== v) return false;
+    if (typeof renderFnFor(v) !== "function") { showViewLoadError(v); return false; }
+    renderLoadedView(v, focusPanel); return true;
   });
-  setTabIndex(v);
-  scrollTabIntoView(v);
-  Object.keys(VIEW_RENDERERS).forEach(function (name) {
-    document.getElementById("view-" + name).hidden = name !== v;
-  });
-  VIEW_RENDERERS[v]();
-  updateDocMeta(v);
-  NTApp.updateBadges();
-  NTApp.updateOverallProgress();
-  if (focusPanel) {
-    var h = document.querySelector("#view-" + v + " h2[tabindex='-1']");
-    if (h) h.focus({ preventScroll: true });
-  }
+}
+NTApp.switchView = function (v, opts) {
+  var focusPanel = !opts || opts.focusPanel !== false;
+  var seq = ++viewSwitchSeq;
+  NTApp.state.view = v;
+  activateView(v);
+  if (viewReady(v)) { renderLoadedView(v, focusPanel); return Promise.resolve(true); }
+  return renderViewWhenLoaded(v, seq, focusPanel);
 };
 var THEMES = ["light", "dark", "sepia", "contrast", "auto"];
 function themeNext(t) { return THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; } NTApp.themeNext = themeNext;
@@ -170,51 +135,28 @@ function wireSystemTheme() { if (!window.matchMedia) return;
   if (mq.addEventListener) mq.addEventListener("change", onChange);
   else if (mq.addListener) mq.addListener(onChange);
 } NTApp.wireSystemTheme = wireSystemTheme;
-function wireHeader() {
-  var tabs = Array.from(document.querySelectorAll("#tabs button")); tabs.forEach(function (b) {
-    b.addEventListener("click", function () { NTApp.switchView(b.dataset.view); });
-  });
-  var tablist = document.getElementById("tabs");
-  if (tablist) {
-    tablist.addEventListener("keydown", tabKeys);
-    tablist.addEventListener("scroll", function () { updateTabMask(tablist); }, { passive: true });
-  }
-  var themeBtn = document.getElementById("themeBtn");
-  if (themeBtn) themeBtn.addEventListener("click", function () {
-    NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.theme = themeNext(NTApp.S.ui.theme);
-    applyUiPrefs();
-    NTApp.persist();
-  });
-  var focusBtn = document.getElementById("focusBtn");
-  if (focusBtn) focusBtn.addEventListener("click", function () {
-    if (NTApp.toggleFocusMode) NTApp.toggleFocusMode();
-    focusBtn.setAttribute("aria-pressed", NTApp.isFocusMode && NTApp.isFocusMode() ? "true" : "false");
-  });
-}
-NTApp.wireTabKeys = function (tabs) {
-  return function (e) {
-    var i = tabs.indexOf(document.activeElement); if (i < 0) return;
-    var next = tabKeyTarget(e, i, tabs);
-    if (next) { e.preventDefault(); next.focus(); NTApp.switchView(next.dataset.view, { focusPanel: false }); }
-  };
-};
+function wireHeader() { var tabs = Array.from(document.querySelectorAll("#tabs button")); tabs.forEach(function (b) {
+    b.addEventListener("click", function () { NTApp.switchView(b.dataset.view); }); }); var tablist = document.getElementById("tabs"); if (tablist) {
+    tablist.addEventListener("keydown", tabKeys); tablist.addEventListener("scroll", function () { updateTabMask(tablist); }, { passive: true }); }
+  var themeBtn = document.getElementById("themeBtn"); if (themeBtn) themeBtn.addEventListener("click", function () {
+    NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.theme = themeNext(NTApp.S.ui.theme); applyUiPrefs(); NTApp.persist(); });
+  var focusBtn = document.getElementById("focusBtn"); if (focusBtn) focusBtn.addEventListener("click", function () { if (NTApp.toggleFocusMode) NTApp.toggleFocusMode();
+    focusBtn.setAttribute("aria-pressed", NTApp.isFocusMode && NTApp.isFocusMode() ? "true" : "false"); }); }
+NTApp.wireTabKeys = function (tabs) { return function (e) { var i = tabs.indexOf(document.activeElement); if (i < 0) return; var next = tabKeyTarget(e, i, tabs);
+    if (next) { e.preventDefault(); next.focus(); NTApp.switchView(next.dataset.view, { focusPanel: false }); } }; };
 function tabKeys(e) { NTApp.wireTabKeys(Array.from(document.querySelectorAll("#tabs button")))(e); }
-function tabKeyTarget(e, i, tabs) {
-  if (e.key === "ArrowRight") return tabs[(i + 1) % tabs.length];
-  if (e.key === "ArrowLeft") return tabs[(i - 1 + tabs.length) % tabs.length];
-  if (e.key === "Home") return tabs[0];
-  if (e.key === "End") return tabs[tabs.length - 1];
-  return null;
-}
+function tabKeyTarget(e, i, tabs) { if (e.key === "ArrowRight") return tabs[(i + 1) % tabs.length];
+  if (e.key === "ArrowLeft") return tabs[(i - 1 + tabs.length) % tabs.length]; if (e.key === "Home") return tabs[0]; if (e.key === "End") return tabs[tabs.length - 1];
+  return null; }
 function wireKeys() {
   document.addEventListener("keydown", function (e) {
     var tag = (e.target && e.target.tagName) || ""; var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
     if (e.key === "Escape" && NTApp.stopSpeech) NTApp.stopSpeech();
     if (e.key === "/" && !typing) {
       e.preventDefault();
-      NTApp.switchView("search");
-      var sq = document.getElementById("sq");
-      if (sq) sq.focus();
+      var focusSq = function () { var sq = document.getElementById("sq"); if (sq) sq.focus(); };
+      var searchPr = NTApp.switchView("search");
+      if (searchPr && typeof searchPr.then === "function") searchPr.then(focusSq); else focusSq();
     }
   });
 }
@@ -402,9 +344,11 @@ function wireSrAnnouncer() {
   NTApp._srAnnouncerWrapped = true;
   var origRenderRead = NTApp.renderRead;
   NTApp.renderRead = function () {
-    if (NTApp.ensureVerseNotesFor) NTApp.ensureVerseNotesFor(NTApp.state.book); var r = origRenderRead.apply(this, arguments);
-    announceChapter(NTApp.state.book, NTApp.state.ch);
-    return r;
+    if (NTApp.ensureVerseNotesFor) NTApp.ensureVerseNotesFor(NTApp.state.book);
+    var r = origRenderRead.apply(this, arguments);
+    var announce = function (v) { announceChapter(NTApp.state.book, NTApp.state.ch); return v; };
+    if (r && typeof r.then === "function") return r.then(announce);
+    return announce(r);
   };
 }
 var SKIP_FALLBACKS = { verseNotesCard: "chNoteText" };
@@ -425,10 +369,12 @@ function wireSkipLinks() {
       if (!id) return;
       e.preventDefault();
       var panel = document.getElementById("view-read");
-      var el = skipTargetFor(id); if (panel && panel.hidden && !el) { NTApp.switchView("read", { focusPanel: false }); el = skipTargetFor(id); }
-      if (panel && panel.hidden && el && panel.contains(el)) {
-        NTApp.switchView("read", { focusPanel: false });
-        el = skipTargetFor(id); }
+      var el = skipTargetFor(id);
+      if (panel && panel.hidden) {
+        var readPr = NTApp.switchView("read", { focusPanel: false });
+        if (readPr && typeof readPr.then === "function") { readPr.then(function () { focusSkipTarget(skipTargetFor(id)); }); return; }
+        el = skipTargetFor(id);
+      }
       focusSkipTarget(el);
     }); }); } function wireSrNavigation() { wireSrAnnouncer(); wireSkipLinks(); } /* US-155 idle prefetch: on idle (requestIdleCallback, else a 3s timer) and only when online, not Save-Data, not slow-2g/2g, NTApp.S.ui.prefetchNextBook!==false, and charging when the Battery API can tell us (unknown: absent/rejected -> proceed; known not charging -> skip). GETs the next book's ch.1 prerender page once so the SW fetch handler runtime-caches it (sw.js caches ok GETs) for offline reading. Scope: all book text already ships upfront, so there is no per-book data file to prefetch; this caches that one page only, failures/404s are silent, REV has no next book. */
 function prefetchSlug(name) { return String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); } function nextBookPrefetchUrl() { var books = NTApp.BOOKS, i = -1; if (!Array.isArray(books)) return null; books.forEach(function (b, j) { if (b && b.id === NTApp.state.book) i = j; }); var nb = i >= 0 && i < books.length - 1 ? books[i + 1] : null; if (!nb) return null; var slug = prefetchSlug(nb.name || nb.id); if (!slug) return null; var onPre = false; try { onPre = !!document.querySelector("article.prerender"); } catch (e) { onPre = false; } return (onPre ? "../../" : "") + slug + "/1/"; } NTApp.nextBookPrefetchUrl = nextBookPrefetchUrl;
@@ -440,6 +386,43 @@ function afterBattery() { if (typeof navigator.getBattery !== "function") return
 function wireBootExtras() { if (NTApp.wireIdlePrefetch) NTApp.wireIdlePrefetch(); if (NTApp.wireShortcuts) NTApp.wireShortcuts(); if (NTApp.wireVerseActionsSheet) NTApp.wireVerseActionsSheet(); if (NTApp.wireVerseRange) NTApp.wireVerseRange(); if (NTApp.wireRuler) NTApp.wireRuler(); if (NTApp.wireThumbSheet) NTApp.wireThumbSheet(); wireLazyBoot(); }
 function wireLazyBoot() { if (NTApp.wireLazyScripts) NTApp.wireLazyScripts(); } var LAZY_SCRIPTS = ["assets/kids-print.js", "assets/changelog.js", "assets/backup-reminder.js", "assets/migration-import.js", "assets/notices.js", "assets/pip-reader.js", "assets/qr-presenter.js", "assets/welcome.js", "assets/translation-links.js", "assets/print-covers.js", "assets/journal-export.js", "assets/calendar-export.js", "assets/progress-export.js", "assets/deck-share.js", "assets/audio-extras.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js"]; var lazyFailedToasted = false; var lazySeen = {}; var lazyPending = {}; function lazyLoadFailed() { if (lazyFailedToasted) return; lazyFailedToasted = true; if (NTApp.toast) NTApp.toast("Some optional features failed to load — reload to retry"); } function lazyDrain(src, ok) { var q = lazyPending[src]; delete lazyPending[src]; q.forEach(function (cb) { cb(ok); }); } function lazyStart(src, attempt) { lazySeen[src] = true; var e = document.createElement("script"); e.async = false; e.src = src; e.onload = function () { lazyDrain(src, true); }; e.onerror = function () { if (attempt < 1) { lazySeen[src] = false; setTimeout(function () { lazyStart(src, attempt + 1); }, 1000); } else { delete lazySeen[src]; lazyDrain(src, false); lazyLoadFailed(); } }; if (document.body) document.body.appendChild(e); } function loadLazyScript(src, attempt, onReady) { onReady = onReady || function () { /* idle loader needs no callback */ }; if (lazyPending[src]) { lazyPending[src].push(onReady); return; } if (lazySeen[src]) { onReady(false); return; } lazyPending[src] = [onReady]; lazyStart(src, attempt); } function loadLazyScripts() { LAZY_SCRIPTS.forEach(function (s) { loadLazyScript(s, 0); }); } NTApp.loadLazyScripts = loadLazyScripts; function wireLazyScripts() { if (NTApp._lazyWired) return; NTApp._lazyWired = true; var run = loadLazyScripts; if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 3000 }); else (window.setTimeout || setTimeout)(run, 3000); } NTApp.wireLazyScripts = wireLazyScripts;
 function ensureVerseNotesFor(book) { var src = VERSE_NOTE_FILE[book]; if (!src) return; loadLazyScript(src, 0, function (loaded) { if (!loaded || NTApp.state.view !== "read" || NTApp.state.book !== book || !NTApp.renderRead) return; var ae = document.activeElement; var cap = ae.id || ae.getAttribute("data-v") + "|" + ae.getAttribute("data-ch"); var y = window.scrollY || 0; NTApp.renderRead(); try { window.scrollTo(0, y); } catch (e) { /* scroll restore is best-effort */ } var p = cap.split("|"); var t = document.getElementById(cap) || (document.querySelector && document.querySelector("[data-v=\"" + p[0] + "\"]" + "[data-ch=\"" + p[1] + "\"]")); if (t) t.focus(); }); } var VERSE_NOTE_FILE = { ACT: "assets/verse-notes-acts.js", REV: "assets/verse-notes-revelation.js", HEB: "assets/verse-notes-hebrews.js", JAS: "assets/verse-notes-hebrews.js", "1PE": "assets/verse-notes-hebrews.js", "2PE": "assets/verse-notes-hebrews.js", "1JN": "assets/verse-notes-hebrews.js", "2JN": "assets/verse-notes-hebrews.js", "3JN": "assets/verse-notes-hebrews.js", JUD: "assets/verse-notes-hebrews.js", "2CO": "assets/verse-notes-paul2.js", EPH: "assets/verse-notes-paul2.js", PHP: "assets/verse-notes-paul2.js", COL: "assets/verse-notes-paul2.js", "1TH": "assets/verse-notes-paul2.js", "2TH": "assets/verse-notes-paul2.js", "1TI": "assets/verse-notes-paul2.js", "2TI": "assets/verse-notes-paul2.js", TIT: "assets/verse-notes-paul2.js", PHM: "assets/verse-notes-paul2.js" }; NTApp.ensureVerseNotesFor = ensureVerseNotesFor;
+/* US-154: per-tab view scripts, loaded on first visit via loadLazyScript. Files not listed here stay upfront in index.html (core: util/meta/nt-data/state/icons/illustrations/i18n/art-toggle/diagnostics/comfort/verse-card/switch-nav/lite-mode/care/minors/packet/remainder-101-102/presenter/highlights/bookmarks/focus-mode/reading-ruler/verse-range/verse-actions/thumb-sheet/prayer-tracker/discussion/shortcuts/app). Order within a view matters: data files first, the views-*.js renderer last (views-read before views-notes so its renderRead wrap applies). */
+NTApp.VIEW_SCRIPTS = {
+  overview: ["assets/hymns.js", "assets/views-timeline.js", "assets/views-overview.js"],
+  read: ["assets/translations-compare.js", "assets/chapter-quiz.js", "assets/ot-quote.js", "assets/single-verse-notes.js", "assets/cross-refs.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/ancient-excerpts.js", "assets/genealogies.js", "assets/evangelist-itineraries.js", "assets/evangelist-uniques.js", "assets/paul-chronology.js", "assets/allusions.js", "assets/textual-variants.js", "assets/contested-passages.js", "assets/difficult-passages.js", "assets/reading-scaffold.js", "assets/verse-notes-gospels.js", "assets/verse-notes-paul.js", "assets/characters.js", "assets/teachings.js", "assets/places.js", "assets/lexicon.js", "assets/greek-occurrences.js", "assets/views-terms.js", "assets/views-context.js", "assets/views-read.js", "assets/views-notes.js"],
+  parallels: ["assets/parallel-context.js", "assets/cross-refs.js", "assets/views-parallels.js"],
+  characters: ["assets/characters.js", "assets/character-arcs.js", "assets/views-characters.js"],
+  teachings: ["assets/teachings.js", "assets/views-teachings.js"],
+  places: ["assets/places.js", "assets/views-places.js"],
+  doctrines: ["assets/doctrines.js", "assets/glossary-terms.js", "assets/views-doctrines.js"],
+  quotes: ["assets/ot-quotes.js", "assets/quote-tiers.js", "assets/views-quotes.js"],
+  memorize: ["assets/characters.js", "assets/teachings.js", "assets/journal-templates.js", "assets/views-memorize.js"],
+  plans: ["assets/ot-quotes.js", "assets/foundations.js", "assets/lectionary.js", "assets/views-plans.js"],
+  search: ["assets/chapter-summaries.js", "assets/ot-quotes.js", "assets/ot-quote.js", "assets/goto-resolve.js", "assets/question-paths.js", "assets/views-search.js"],
+  missing: ["assets/citation.js", "assets/views-missing.js"],
+  symbols: ["assets/rev-symbols.js", "assets/views-symbols.js"],
+  difficult: ["assets/difficult-passages.js", "assets/views-difficult.js"],
+  speeches: ["assets/acts-speeches.js", "assets/views-speeches.js"],
+  map: ["assets/places.js", "assets/places-map.js", "assets/evangelist-itineraries.js", "assets/paul-chronology.js", "assets/views-map.js"],
+  trails: ["assets/theme-trails.js", "assets/views-trails.js"],
+  bookmarks: ["assets/views-bookmarks.js"]
+};
+var viewLoadCache = {};
+function viewScriptSrcs(v) { var s = NTApp.VIEW_SCRIPTS[v]; return Array.isArray(s) ? s : []; }
+function scriptTagPresent(src) { if (typeof document === "undefined" || !document.querySelectorAll) return false;
+  var nodes = document.querySelectorAll("script[src]"), suffix = "/" + src;
+  for (var i = 0; i < nodes.length; i++) { var a = nodes[i].getAttribute("src") || ""; if (a === src || a.slice(-suffix.length) === suffix) return true; }; return false;
+}; var viewFailedScripts = {};
+function loadOneViewScript(src) { if (!viewFailedScripts[src] && scriptTagPresent(src)) return Promise.resolve(true); return new Promise(function (res) {
+    loadLazyScript(src, 0, function (ok) { var loaded = !!(ok || lazySeen[src]); if (loaded) delete viewFailedScripts[src]; else viewFailedScripts[src] = true;
+      res(loaded); }); }); }
+function loadViewScriptList(srcs, i) { if (i >= srcs.length) return Promise.resolve(true);
+  return loadOneViewScript(srcs[i]).then(function (ok) { return ok ? loadViewScriptList(srcs, i + 1) : false; }); }
+/* US-154: loads (once, in order) the scripts for a view; resolves true when ready, false only on load failure (cache cleared so a retry can run). Unknown views and views whose scripts are already upfront resolve true immediately. Idempotent: concurrent and repeat calls return the same promise. Optional onReady callback receives the same boolean. */
+function ensureViewLoaded(view, onReady) { if (!viewScriptSrcs(view).length) { if (typeof onReady === "function") onReady(true); return Promise.resolve(true); }
+  if (!viewLoadCache[view]) { var p = loadViewScriptList(viewScriptSrcs(view), 0).then(function (ok) { if (!ok) delete viewLoadCache[view]; return ok; });
+    viewLoadCache[view] = p; }; if (typeof onReady === "function") viewLoadCache[view].then(function (ok) { onReady(ok); }); return viewLoadCache[view]; }
+NTApp.ensureViewLoaded = ensureViewLoaded;
 function assignmentStartState(fromHash) { var assign = parseAssignmentHash(window.location.hash || ""), ok = !!(assign && !assign.invalid); if (ok) { pendingAssignment = assign; NTApp._pendingAssignment = assign; NTApp.state.book = assign.book; NTApp.state.ch = assign.ch; } if (!fromHash && !ok && NTApp.S.last && NTApp.bookById(NTApp.S.last.book)) { NTApp.state.book = NTApp.S.last.book; NTApp.state.ch = NTApp.S.last.ch || 1; } return assign; }
 function startViewFor(fromHash, assign) { var ok = !!(assign && !assign.invalid), v = (fromHash || ok) ? "read" : (viewFromHash() || bundleBootView() || "overview"), q = null; try { q = new URLSearchParams(window.location.search).get("q"); } catch (e) { q = null; } if (q) { NTApp.state.searchQ = q; v = "search"; } return v; }
 function assignmentAfterStart(fromHash, assign, startView) { focusHashVerse(fromHash || (assign && !assign.invalid ? assign : null)); if (assign && assign.invalid && startView === "overview" && NTApp.toast) NTApp.toast("Invalid assignment code"); else if (assign && startView === "read" && NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(assign)); } /* US-219 bundle boot: ui.startPlan (legacy/preset/custom id) lands on Plans, else a valid ui.startView; unknown values ignored. Explicit hash/search/assignment still win. */
@@ -447,7 +430,7 @@ function bundlePresetKey(id) { if (id.indexOf("preset-") !== 0) return null; var
 function bundlePlanKey(id) { if (typeof id !== "string" || !id) return null; if (/^plan(7|30|90)$/.test(id) || id.indexOf("preset-") === 0) return /^plan(7|30|90)$/.test(id) ? id : bundlePresetKey(id); var cid = id.indexOf("custom-") === 0 ? id.slice(7) : id, plans = (NTApp.S && NTApp.S.customPlans) || []; return plans.some(function (p) { return p && p.id === cid; }) ? "custom-" + cid : null; }
 function bundleBootView() { var ui = (NTApp.S && NTApp.S.ui) || {}; if (bundlePlanKey(ui.startPlan)) return "plans"; return Object.prototype.hasOwnProperty.call(VIEW_RENDERERS, ui.startView) ? ui.startView : null; } NTApp.bundleBootView = bundleBootView;
 function focusBundlePlan() { var ui = (NTApp.S && NTApp.S.ui) || {}, key = bundlePlanKey(ui.startPlan); if (!key || (NTApp.state || {}).view !== "plans" || typeof document === "undefined" || !document.querySelector) return false; var el = document.querySelector("[data-pkey='" + key + "'], [data-plan^='" + key + "-']"); if (!el) return false; if (el.scrollIntoView) el.scrollIntoView(); if (el.focus) el.focus({ preventScroll: true }); return true; } NTApp.focusBundlePlan = focusBundlePlan;
-NTApp.consumeBundleStart = function () { var v = bundleBootView(); if (!v || typeof NTApp.switchView !== "function") return null; NTApp.switchView(v, { focusPanel: false }); if (v === "plans") focusBundlePlan(); var ui = (NTApp.S && NTApp.S.ui) || null; if (ui) { delete ui.startView; delete ui.startPlan; if (typeof NTApp.persist === "function") NTApp.persist(); } return v; };
+NTApp.consumeBundleStart = function () { var v = bundleBootView(); if (!v || typeof NTApp.switchView !== "function") return null; var bundlePr = NTApp.switchView(v, { focusPanel: false }); if (v === "plans") { if (bundlePr && typeof bundlePr.then === "function") bundlePr.then(function () { focusBundlePlan(); }); else focusBundlePlan(); } var ui = (NTApp.S && NTApp.S.ui) || null; if (ui) { delete ui.startView; delete ui.startPlan; if (typeof NTApp.persist === "function") NTApp.persist(); } return v; };
 function prerenderRoute() {
   var art = document.querySelector ? document.querySelector("article.prerender") : null;
   if (!art) return null;
@@ -480,18 +463,13 @@ function redirectCleanChapter(p) {
   return true;
 }
 NTApp.redirectCleanChapter = redirectCleanChapter; NTApp.cleanChapterBase = cleanChapterBase;
-function init() {
-  if (!NTApp.NT || !NTApp.NT.MAT) {
-    document.getElementById("view-overview").innerHTML =
-      "<p style='color:var(--accent)'>The embedded Bible text did not load. Check that the assets folder sits next to index.html.</p>";
-    return;
-  }
-  decorateTabs();
+function init() { if (!NTApp.NT || !NTApp.NT.MAT) { document.getElementById("view-overview").innerHTML =
+      "<p style='color:var(--accent)'>The embedded Bible text did not load. Check that the assets folder sits next to index.html.</p>"; return; }; decorateTabs();
   var fromHash = parseHash(), assign = assignmentStartState(fromHash);
   var preRoute = prerenderRoute(); if (preRoute && !fromHash && !assign) { NTApp.state.book = preRoute.book; NTApp.state.ch = preRoute.ch; fromHash = preRoute; }
   applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireInstallAfterFirstChapter(); wireSrNavigation(); wireSaveWarnPersistence();
-  var startView = startViewFor(fromHash, assign);
-  NTApp.switchView(startView, { focusPanel: false }); NTApp.focusBundlePlan();
-  assignmentAfterStart(fromHash, assign, startView); NTApp.updateBadges(); wireServiceWorker(); if (startView === "read") redirectCleanChapter(fromHash || assign);
-}
+  var startView = startViewFor(fromHash, assign); var startPr = NTApp.switchView(startView, { focusPanel: false });
+  if (startPr && typeof startPr.then === "function") startPr.then(function () { NTApp.focusBundlePlan(); assignmentAfterStart(fromHash, assign, startView); });
+  else { NTApp.focusBundlePlan(); assignmentAfterStart(fromHash, assign, startView); }
+  NTApp.updateBadges(); wireServiceWorker(); if (startView === "read") redirectCleanChapter(fromHash || assign); }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

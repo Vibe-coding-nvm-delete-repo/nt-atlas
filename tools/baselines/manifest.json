@@ -38,5 +38,35 @@
     "sha256": "9c7f7313eaa52225de16e1ee9289c541faa85d6780cafab66677b0dd6a708076",
     "bytes": 76248,
     "driver": "playwright-chromium"
+  },
+  "memorize-390x844.png": {
+    "view": "memorize",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "607fcbb133c3406d081a3db11edcf729e8c6e1df97e3d4c56f2ded7c99513641",
+    "bytes": 52051,
+    "driver": "playwright-chromium"
+  },
+  "search-390x844.png": {
+    "view": "search",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "f8b5e6158c074bd0bbf3acbe42ea835ea8fa10756c4c516641dd135ca8c3420e",
+    "bytes": 52368,
+    "driver": "playwright-chromium"
+  },
+  "plans-390x844.png": {
+    "view": "plans",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "69df15aa9a99e45b146ce993b1acccc7777c011524951a8b1ec365fd1ff27392",
+    "bytes": 51460,
+    "driver": "playwright-chromium"
   }
 }

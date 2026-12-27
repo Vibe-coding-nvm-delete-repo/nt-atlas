@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-41", version: "Entity pages & lazy loading", date: "Wave 41",
+    bullets: [
+      "113 entity pages (people and places) join the published site: every person and place named in at least two verses gets a page listing each mention, all derived only from the shipped text.",
+      "Search now builds its index lazily on your first search instead of when you open the tab, and the app gains per-tab view loaders and a per-book data loader (activation staged carefully so nothing reads empty text).",
+      "The smoke harness now also verifies the app opened straight from disk (file://) across the main views and captures size baselines for the Memorize, Search and Plans views on phones."
+    ]
+  },
+  {
     id: "wave-40", version: "Book intros & offline pack", date: "Wave 40",
     bullets: [
       "Every book page now opens with a full guided introduction (200+ words, drawn from the book's own summary data), and the sitemap is gated to match the generated page manifest exactly.",
@@ -241,38 +249,22 @@ var CHANGELOG_ENTRIES = [
       "Decorative art can be switched off entirely when you want plain text and nothing else."
     ]
   },
-  {
-    id: "wave-6", version: "Maps, places & journeys", date: "Wave 6",
-    bullets: [
+  { id: "wave-6", version: "Maps, places & journeys", date: "Wave 6", bullets: [
       "Places gained a map view with region tags, so geography can be pictured alongside the list.",
       "Journey routes for Jesus' ministry and Paul's travels are drawn over the map, step by step.",
-      "People pages now trace each character's appearances in story order, keeping same-name figures distinct."
-    ]
-  },
-  {
-    id: "wave-5", version: "Study notes & cross-references", date: "Wave 5",
-    bullets: [
+      "People pages now trace each character's appearances in story order, keeping same-name figures distinct." ] },
+  { id: "wave-5", version: "Study notes & cross-references", date: "Wave 5", bullets: [
       "Section-by-section study notes sit beside the text for the Gospels, Acts, the letters and Revelation.",
       "Single-verse notes split out the hardest passages so no tricky verse is buried in a paragraph.",
-      "Old Testament quotations are labelled by kind - quote, citation, allusion or echo - with the source passage alongside."
-    ]
-  },
-  {
-    id: "wave-4", version: "Search & reference tools", date: "Wave 4",
-    bullets: [
+      "Old Testament quotations are labelled by kind - quote, citation, allusion or echo - with the source passage alongside." ] },
+  { id: "wave-4", version: "Search & reference tools", date: "Wave 4", bullets: [
       "Search understands quoted phrases, abbreviations and misspellings, so typed references resolve the forgiving way.",
       "Tappable words open glossaries and concordance entries in place, without leaving the passage you are reading.",
-      "Cross-references, timelines and parallel passages make it easier to follow threads across the canon."
-    ]
-  },
-  {
-    id: "wave-3", version: "Languages", date: "Wave 3",
-    bullets: [
+      "Cross-references, timelines and parallel passages make it easier to follow threads across the canon." ] },
+  { id: "wave-3", version: "Languages", date: "Wave 3", bullets: [
       "The app interface can be shown in more than one language, with book names following the chosen language.",
       "Other translations were handled honestly: freely usable texts are shown with their licence, others by publisher link.",
-      "Spoken book and chapter names in search were added, so references can be typed the way they are heard."
-    ]
-  },
+      "Spoken book and chapter names in search were added, so references can be typed the way they are heard." ] },
   {
     id: "wave-2", version: "Bookmarks, highlights & journal", date: "Wave 2",
     bullets: [

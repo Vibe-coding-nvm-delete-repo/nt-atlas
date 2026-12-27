@@ -181,21 +181,27 @@ NTApp.wireInlineNotes = function (root) {
     });
   });
 };
-function wrapRenderRead() {
+/* The wrapper returns the original render's result and, when that result is a promise (meta.js's lazy book load still in flight), defers the inline-note placement until it settles fulfilled, so notes land on the freshly rendered DOM rather than the stale one. The synchronous path is unchanged: render, place notes, return the same result. Namespaced on NTApp so no global wrapper name exists to collide with meta.js. */
+NTApp._wrapNotesRenderRead = function () {
   if (!NTApp.renderRead || NTApp._notesWrapped) return;
   NTApp._notesWrapped = true;
   var origRenderRead = NTApp.renderRead;
   NTApp.renderRead = function () {
-    origRenderRead();
-    NTApp.placeInlineNotes();
-    NTApp.wireInlineNotes(document.getElementById("view-read"));
-    NTApp.wireOpenChips(document.getElementById("view-read"));
+    var r = origRenderRead.apply(this, arguments);
+    var after = function (v) {
+      NTApp.placeInlineNotes();
+      NTApp.wireInlineNotes(document.getElementById("view-read"));
+      NTApp.wireOpenChips(document.getElementById("view-read"));
+      return v;
+    };
+    if (r && typeof r.then === "function") return r.then(after);
+    return after(r);
   };
-}
+};
 /* views-read.js loads before this file, so renderRead already exists; the listener covers a
    changed script order without a poll. Wrapping (instead of a re-render on toggle) is what keeps
    focus and scroll untouched while notes move inline under their verse group. */
-wrapRenderRead();
+NTApp._wrapNotesRenderRead();
 if (!NTApp._notesWrapped && typeof document !== "undefined" && document.addEventListener) {
-  document.addEventListener("DOMContentLoaded", wrapRenderRead);
+  document.addEventListener("DOMContentLoaded", NTApp._wrapNotesRenderRead);
 }

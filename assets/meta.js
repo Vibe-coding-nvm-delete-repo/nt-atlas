@@ -445,3 +445,55 @@ NTApp.PARALLELS = [
   ["Resurrection appearances", "Matt 28:1-20", "Mark 16:1-20", "Luke 24:1-53", "John 20:1-29; 21"],
 ];
 NTApp.XREFS = {"John 3:16": ["Romans 5:8", "1 John 4:9", "John 1:12"], "John 1:14": ["John 1:1", "Colossians 1:15", "Hebrews 1:3"], "Romans 1:16": ["Romans 3:21", "Galatians 2:20", "1 Corinthians 15:3"], "Romans 8:38": ["Romans 8:1", "John 10:28", "Romans 8:39"], "Galatians 2:20": ["Romans 6:4", "2 Corinthians 5:15", "Galatians 5:24"], "Ephesians 2:8": ["Romans 3:24", "Titus 3:5"], "Philippians 4:13": ["2 Corinthians 12:9", "Ephesians 3:20", "Colossians 1:11"], "Hebrews 11:1": ["Hebrews 11:6", "Romans 4:21"], "James 2:26": ["James 1:22", "Romans 4:3", "Galatians 5:6"], "1 Peter 5:7": ["Philippians 4:6", "Matthew 11:28", "Hebrews 4:16"], "1 John 4:8": ["1 John 4:16", "John 3:16", "Romans 5:5"], "Revelation 21:4": ["Revelation 7:17", "Revelation 21:3", "Revelation 22:3"], "John 14:6": ["John 11:25", "Acts 4:12", "John 8:12"], "Matthew 11:28": ["Matthew 11:29", "John 7:37"], "Acts 1:8": ["Acts 2:39", "Matthew 28:18"], "Mark 10:45": ["Matthew 20:28", "Philippians 2:7", "1 Timothy 2:6"]};
+/* US-152 lazy per-book text: nt-data-index.js (loaded upfront) installs empty-text stubs; loadBookData swaps in the real book. */
+NTApp.NT = NTApp.NT || {}; NTApp._loadedBooks = NTApp._loadedBooks || {}; NTApp._bookDataPromises = NTApp._bookDataPromises || {};
+function bookDataLoaded(id) {
+  if (NTApp._loadedBooks[id]) return true;
+  var b = NTApp.NT && NTApp.NT[id];
+  return !!(b && !b._stub && b.chapters);
+}
+NTApp.bookDataLoaded = bookDataLoaded;
+function bookDataUrl(id) {
+  var idx = NTApp.NT_INDEX && NTApp.NT_INDEX[id];
+  return idx && idx.file ? idx.file : "assets/nt-data-" + id + ".js";
+}
+function loadBookScript(id) {
+  return new Promise(function (resolve, reject) {
+    var s = document.createElement("script"); s.src = bookDataUrl(id);
+    s.onload = function () {
+      if (bookDataLoaded(id)) { NTApp._loadedBooks[id] = true; resolve(NTApp.NT[id]); }
+      else { delete NTApp._bookDataPromises[id]; reject(new Error("book data did not load: " + id)); }
+    };
+    s.onerror = function () { delete NTApp._bookDataPromises[id]; reject(new Error("book data failed: " + id)); }; (document.head || document.body || document.documentElement).appendChild(s);
+  });
+}
+function loadBookData(id) {
+  id = String(id || "").toUpperCase();
+  var known = NTApp.BOOK_INDEX ? !!NTApp.BOOK_INDEX[id] : (NTApp.BOOKS || []).some(function (b) { return b.id === id; });
+  if (typeof Promise === "undefined") throw new Error("book data unavailable: no Promise"); if (!known) return Promise.reject(new Error("unknown book: " + id));
+  if (bookDataLoaded(id)) return Promise.resolve(NTApp.NT[id]);
+  if (NTApp._bookDataPromises[id]) return NTApp._bookDataPromises[id];
+  if (typeof document === "undefined" || !document.createElement) return Promise.reject(new Error("book data unavailable: no document"));
+  NTApp._bookDataPromises[id] = loadBookScript(id);
+  return NTApp._bookDataPromises[id];
+}
+NTApp.loadBookData = loadBookData;
+/* Read-view path: intercept views-read.js's later renderRead assignment and lazy-load the current book first when its real text is absent. The lazy wrapper lives only on the NTApp namespace (NTApp._lazyBookWrapRenderRead) and in this closure: there is no global wrapper name for another file to overwrite, and the setter calls the closure capture, never a dynamic global. */
+(function () {
+  var _renderReadOrig = null, _renderReadWrapped = null;
+  function lazyBookWrapRenderRead(fn) {
+    return function () {
+      var self = this, args = arguments;
+      var done = function () { return fn.apply(self, args); };
+      var id = (NTApp.state && NTApp.state.book) || "MAT";
+      if (bookDataLoaded(id)) return done();
+      return loadBookData(id).then(done, done);
+    };
+  }
+  NTApp._lazyBookWrapRenderRead = lazyBookWrapRenderRead;
+  try {
+    Object.defineProperty(NTApp, "renderRead", { configurable: true, enumerable: true,
+      get: function () { return _renderReadOrig ? _renderReadWrapped : _renderReadOrig; },
+      set: function (fn) { _renderReadOrig = fn; _renderReadWrapped = typeof fn === "function" ? lazyBookWrapRenderRead(fn) : fn; } });
+  } catch (e) { /* guarded: read view then relies on already-loaded text */ }
+})();

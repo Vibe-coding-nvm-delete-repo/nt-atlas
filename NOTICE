@@ -215,8 +215,9 @@ file a licence choice there).
     sha256 algorithm are recorded in the file): per-verse hashes of
     the BSB text, so its licence position follows row 1; the app
     never reads it at runtime. tools/baselines/manifest.json and
-    the four PNG screenshots in tools/baselines/ (overview and
-    read-john3 at 1280x900 and 390x844) are test fixtures generated
+    the seven PNG screenshots in tools/baselines/ (overview and
+    read-john3 at 1280x900 and 390x844, plus memorize, plans and
+    search at 390x844) are test fixtures generated
     by tools/e2e-smoke.mjs (driver recorded in the manifest as
     playwright-chromium) from this app's own rendering; the BSB
     words visible in them follow row 1 and the captures themselves
@@ -226,7 +227,8 @@ file a licence choice there).
 17. Build and verification tools — NT Atlas [NTA-2026]
     tools/build-data.py (row 1/16 generator), tools/build-data-pack.mjs,
     tools/static-api.mjs, tools/prerender.mjs, tools/make-icons.mjs
-    (row 8 generator), tools/server.mjs, tools/verify.mjs,
+    (row 8 generator), tools/server.mjs, tools/split-nt-data.mjs,
+    tools/verify.mjs,
     tools/a11y-check.mjs, tools/e2e-smoke.mjs (row 16 generator),
     tools/perf-baseline.mjs and tools/perf-throttled.mjs are this
     app's own scripts, dependency-free apart from Node/Python
@@ -319,15 +321,18 @@ Row 14: assets/ot-quote.js
 Row 15: 404.html, assets/style.css, index.html, manifest.webmanifest,
   package.json, robots.txt, sitemap.xml, sw.js
 Row 16: assets/verse-hashes.json, tools/baselines/manifest.json,
+  tools/baselines/memorize-390x844.png,
   tools/baselines/overview-1280x900.png,
   tools/baselines/overview-390x844.png,
+  tools/baselines/plans-390x844.png,
   tools/baselines/read-john3-1280x900.png,
-  tools/baselines/read-john3-390x844.png
+  tools/baselines/read-john3-390x844.png,
+  tools/baselines/search-390x844.png
 Row 17: tools/a11y-check.mjs, tools/build-data-pack.mjs, tools/build-data.py,
   tools/e2e-smoke.mjs, tools/lighthouse-run.mjs, tools/make-icons.mjs,
   tools/merge-prerender.mjs, tools/perf-baseline.mjs,
   tools/perf-throttled.mjs, tools/prerender.mjs, tools/server.mjs,
-  tools/static-api.mjs, tools/verify.mjs
+  tools/split-nt-data.mjs, tools/static-api.mjs, tools/verify.mjs
 Row 18: .gitignore, CONTRIBUTING.md, EPIC.md, LICENSE, NOTICE, README.md,
   docs/a11y-checklist.md, docs/charter.md, docs/code-of-conduct.md,
   docs/credits.md, docs/errata.md, docs/feasibility-audit.md,

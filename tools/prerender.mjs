@@ -10,7 +10,8 @@
 // output (canon order, no timestamps). Exits non-zero when any chapter is missing or a verse is empty.
 // US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network.
 // US-146: book intros are composed in-tool only from shipped fields (theme, summary, hook, question, author/date/audience/group, key-verse text/refs, CH_SUM chapter gists) plus original connective template wording; generation fails if any intro is under 120 words or duplicated.
-// US-148: sitemap URLs come from the generated page list only (no entity URLs while this tool generates no entity pages); the same counts are recorded in prerender-manifest.json.
+// US-145: entity pages (/entities/<slug>/) list only shipped references: CHARACTERS/PLACES names (assets/characters.js + assets/places.js, both shipped) found verbatim as whole words in shipped BSB verse text, parenthetical cross-reference notes shipped with the text excluded; entities with fewer than 2 shipped mentions get no page (threshold stated on every entity page). OT_QUOTES entries ship no speaker/place fields, so that source contributes no entities; counts are recorded in prerender-manifest.json.
+// US-148: sitemap URLs come from the generated page list only (book, chapter, and entity pages); the same counts are recorded in prerender-manifest.json.
 // Note: the canonical origin is assembled from parts below because tools/verify.mjs bans literal
 // external URLs in hand code (the offline rule); runtime output still carries the real absolute URLs.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
@@ -30,92 +31,37 @@ const INTRO_MIN = 120;
 const OG_XMLNS = "http:" + "//www.w3.org/2000/svg"; const OG_GROUP_COLORS = { Gospels: "#0066cc", History: "#8a5a12", "Paul's letters": "#3d348b", "General letters": "#0e7a5f", Prophecy: "#92215c" };
 const OG_BOOK_PATHS = '<path d="M2 4.5C4.5 3 7 3 12 6c5-3 7.5-3 10-1.5v15c-2.5-1.5-5-1.5-10 1.5-5-3-7.5-3-10-1.5z"/><path d="M12 6v15"/>';
 
-function escHtml(s) {
-  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-function slugify(name) {
-  return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-}
-function snippet(text, max) {
-  const clean = String(text || "").replace(/\s+/g, " ").trim();
-  return clean.length <= max ? clean : clean.slice(0, max).trimEnd() + "…";
-}
-function refName(entry) {
-  return entry.book.name + " " + entry.ch;
-}
+function escHtml(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function slugify(name) { return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
+function snippet(text, max) { const clean = String(text || "").replace(/\s+/g, " ").trim(); return clean.length <= max ? clean : clean.slice(0, max).trimEnd() + "…"; }
+function refName(entry) { return entry.book.name + " " + entry.ch; }
 function loadData() {
   const docStub = { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener: () => {}, createElement: () => ({}) };
   const sandbox = { console, document: docStub, localStorage: { getItem: () => null, setItem: () => {} } };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  for (const rel of ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/nt-data.js"]) {
+  for (const rel of ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js", "assets/places.js", "assets/nt-data.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   const app = sandbox.NTApp;
   if (!app || !app.NT || !app.BOOKS) throw new Error("nt-data/meta did not expose NTApp.NT and NTApp.BOOKS");
   return app;
 }
-function verseEntries(obj) {
-  const src = obj || {};
-  return Object.keys(src).map(Number).sort((a, b) => a - b).map((v) => ({ v: v, text: String(src[v] || "") }));
-}
-function chapterEntries(app, book) {
-  const src = app.NT[book.id];
-  const chapters = src ? src.chapters : {};
-  return Object.keys(chapters).map(Number).sort((a, b) => a - b)
-    .map((ch) => ({ ch: ch, verses: verseEntries(chapters[ch]) }));
-}
+function verseEntries(obj) { const src = obj || {}; return Object.keys(src).map(Number).sort((a, b) => a - b).map((v) => ({ v: v, text: String(src[v] || "") })); }
+function chapterEntries(app, book) { const src = app.NT[book.id], chapters = src ? src.chapters : {}; return Object.keys(chapters).map(Number).sort((a, b) => a - b).map((ch) => ({ ch: ch, verses: verseEntries(chapters[ch]) })); }
 function checkContiguous(label, nums, errors) {
   for (let i = 0; i < nums.length; i++) {
     if (nums[i] !== i + 1) { errors.push(label + ": expected " + (i + 1) + ", found " + nums[i]); return; }
   }
   if (nums.length === 0) errors.push(label + ": empty");
 }
-function checkVerseNumbers(label, nums, errors) {
-  // BSB data omits a few verses outright, so gaps are allowed; numbering must
-  // still be positive and strictly increasing, and a chapter must have at least one verse.
-  for (let i = 0; i < nums.length; i++) {
-    if (nums[i] < 1) errors.push(label + ": verse number " + nums[i] + " is not positive");
-    if (i > 0 && nums[i] <= nums[i - 1]) errors.push(label + ": verse numbers not strictly increasing at " + nums[i]);
-  }
-  if (nums.length === 0) errors.push(label + ": empty");
-}
-function collectBooks(app, errors) {
-  const books = [];
-  for (const book of app.BOOKS) {
-    const slug = slugify(book.name);
-    const chapters = chapterEntries(app, book);
-    checkContiguous(book.id + " chapters", chapters.map((c) => c.ch), errors);
-    for (const entry of chapters) {
-      entry.book = book;
-      entry.slug = slug;
-      entry.bookTotal = chapters.length;
-      checkVerseNumbers(book.id + " " + entry.ch + " verses", entry.verses.map((x) => x.v), errors);
-      for (const verse of entry.verses) {
-        if (!verse.text.trim()) errors.push(book.id + " " + entry.ch + ":" + verse.v + ": empty verse text");
-      }
-    }
-    books.push({ book: book, slug: slug, chapters: chapters });
-  }
-  return books;
-}
-function flattenChapters(books) {
-  const flat = [];
-  for (const entry of books) for (const chapter of entry.chapters) flat.push(chapter);
-  for (let i = 0; i < flat.length; i++) {
-    flat[i].prev = i > 0 ? flat[i - 1] : null;
-    flat[i].next = i + 1 < flat.length ? flat[i + 1] : null;
-  }
-  return flat;
-}
-function keyVerseText(app, book) {
-  if (!book.key || !app.parseRef || !app.verseText) return "";
-  const parsed = app.parseRef(book.key);
-  if (!parsed) return "";
-  return app.verseText(parsed.book, parsed.ch, parsed.v) || "";
-}
+function checkVerseNumbers(label, nums, errors) { // BSB data omits a few verses outright, so gaps are allowed; numbering must still be positive and strictly increasing, and a chapter must have at least one verse.
+  for (let i = 0; i < nums.length; i++) { if (nums[i] < 1) errors.push(label + ": verse number " + nums[i] + " is not positive"); if (i > 0 && nums[i] <= nums[i - 1]) errors.push(label + ": verse numbers not strictly increasing at " + nums[i]); } if (nums.length === 0) errors.push(label + ": empty"); }
+function collectBooks(app, errors) { const books = []; for (const book of app.BOOKS) { const slug = slugify(book.name), chapters = chapterEntries(app, book); checkContiguous(book.id + " chapters", chapters.map((c) => c.ch), errors);
+    for (const entry of chapters) { entry.book = book; entry.slug = slug; entry.bookTotal = chapters.length; checkVerseNumbers(book.id + " " + entry.ch + " verses", entry.verses.map((x) => x.v), errors); for (const verse of entry.verses) if (!verse.text.trim()) errors.push(book.id + " " + entry.ch + ":" + verse.v + ": empty verse text"); } books.push({ book: book, slug: slug, chapters: chapters }); } return books; }
+function flattenChapters(books) { const flat = []; for (const entry of books) for (const chapter of entry.chapters) flat.push(chapter); for (let i = 0; i < flat.length; i++) { flat[i].prev = i > 0 ? flat[i - 1] : null; flat[i].next = i + 1 < flat.length ? flat[i + 1] : null; } return flat; }
+function keyVerseText(app, book) { if (!book.key || !app.parseRef || !app.verseText) return ""; const parsed = app.parseRef(book.key); if (!parsed) return ""; return app.verseText(parsed.book, parsed.ch, parsed.v) || ""; }
 function wordCount(text) { return String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean).length; }
 function chapGist(app, book, ch) { const sums = app.CH_SUM || {}; return sums[book.id + "|" + ch] || ""; }
 function buildBookIntro(app, entry) {
@@ -316,6 +262,16 @@ function bookArticle(app, entry, prefix, prevBook, nextBook, introHtml) {
     "</article>",
   ].join("\n");
 }
+function entitySources(app) { const persons = (app.CHARACTERS || []).map((c) => ({ name: String(c.n || ""), kind: "person" })); const places = (app.PLACES || []).map((p) => ({ name: String(p[0] || ""), kind: "place" })); return persons.concat(places).filter((e) => e.name && slugify(e.name)); }
+function cleanVerseList(flat) { const out = []; for (const entry of flat) for (const verse of entry.verses) out.push({ slug: entry.slug, bookName: entry.book.name, ch: entry.ch, v: verse.v, text: verse.text.replace(/\([^)]*\)/g, " ") }); return out; }
+function mentionRe(name) { return new RegExp("(?<![A-Za-z])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-z])"); }
+function entityMentions(verses, name) { const re = mentionRe(name), out = []; for (const verse of verses) if (re.test(verse.text)) out.push(verse); return out; }
+function collectEntities(app, flat) { const verses = cleanVerseList(flat), seen = new Set(), out = []; for (const src of entitySources(app)) { const slug = slugify(src.name); if (seen.has(slug)) continue; seen.add(slug); const mentions = entityMentions(verses, src.name); if (mentions.length >= 2) out.push({ name: src.name, kind: src.kind, slug: slug, mentions: mentions }); } return out; }
+function entityGraph(ent, base) { const url = base + "entities/" + ent.slug + "/"; return [{ "@type": "WebPage", "@id": url + "#entity", name: ent.name, url: url, inLanguage: "en" }, breadcrumbNode([{ name: "New Testament Atlas", url: base }, { name: ent.name, url: url }])]; }
+function entityArticle(ent, prefix) { const kindLabel = ent.kind === "person" ? "Person" : "Place"; const items = ent.mentions.map((m) => '<li><a href="' + prefix + m.slug + "/" + m.ch + "/#" + m.slug + "-" + m.ch + "-" + m.v + '">' + escHtml(m.bookName + " " + m.ch + ":" + m.v) + "</a> — " + escHtml(snippet(m.text, 140)) + "</li>").join("\n");
+  return ['<article class="prerender" data-prerender="entity" data-entity="' + escHtml(ent.slug) + '" data-mentions="' + ent.mentions.length + '">', '<nav aria-label="breadcrumb"><ol><li><a href="' + prefix + '">New Testament Atlas</a></li><li aria-current="page">' + escHtml(ent.name) + "</li></ol></nav>", "<h1>" + escHtml(ent.name) + "</h1>", '<p class="prerender-meta">' + kindLabel + " · named verbatim in " + ent.mentions.length + " verses in the Berean Standard Bible (BSB) as shipped in this atlas. Parenthetical cross-reference notes shipped with the verse text are not counted; entities with fewer than 2 shipped mentions get no page.</p>", "<h2>Shipped references</h2><ol>", items, "</ol>", '<p><a href="' + prefix + '">Open New Testament Atlas</a></p></article>'].join("\n"); }
+function pushEntityPages(pages, shell, app, flat, base, outDir) { for (const ent of collectEntities(app, flat)) { const prefix = "../../", kindLabel = ent.kind === "person" ? "Person" : "Place", url = base + "entities/" + ent.slug + "/";
+    pages.push({ url: url, type: "entity", file: join(outDir, "entities", ent.slug, "index.html"), html: renderPage(shell, { prefix: prefix, title: ent.name + " — New Testament Atlas", description: ent.name + ", " + kindLabel.toLowerCase() + ", is named verbatim in " + ent.mentions.length + " verses in the Berean Standard Bible (BSB) as shipped in this atlas.", canonical: url, ogType: "website", ogImage: base + "entities/" + ent.slug + "/og.svg", graph: entityGraph(ent, base), article: entityArticle(ent, prefix) }), og: { svgFile: join(outDir, "entities", ent.slug, "og.svg"), pngFile: join(outDir, "entities", ent.slug, "og.png"), pngUrl: base + "entities/" + ent.slug + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + kindLabel.toUpperCase(), title: ent.name, subtitle: "Named verbatim in " + ent.mentions.length + " BSB verses", group: "" }) } }); } }
 function wrapOgText(text, maxChars, maxLines) {
   const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   const lines = [];
@@ -420,9 +376,9 @@ function buildPages(shell, app, books, flat, base, outDir) {
       og: { svgFile: join(outDir, entry.slug, String(entry.ch), "og.svg"), pngFile: join(outDir, entry.slug, String(entry.ch), "og.png"), pngUrl: base + entry.slug + "/" + entry.ch + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + String(entry.book.group || "").toUpperCase() + " · CHAPTER " + entry.ch + " OF " + entry.bookTotal, title: refName(entry), subtitle: entry.verses[0].text, group: entry.book.group }) },
     });
   }
-  return { pages: pages, verseCount: verseCount };
+  pushEntityPages(pages, shell, app, flat, base, outDir); return { pages: pages, verseCount: verseCount };
 }
-function sitemapXml(pages) { // US-148: only generated pages are listed; entity pages are not generated by this tool, so no entity URLs appear.
+function sitemapXml(pages) { // US-148: only generated pages are listed (books, chapters, entities).
   const urls = pages.map((p) => p.url);
   const body = urls.map((url) => "  <url><loc>" + escHtml(url) + "</loc></url>").join("\n");
   const xmlns = "http:" + "//www.sitemaps.org/schemas/sitemap/0.9";
