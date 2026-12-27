@@ -38,6 +38,13 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
 /* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
+  {
+    id: "wave-36", version: "Auto-advance, templates & install prompt", date: "Wave 36",
+    bullets: [
+      "Memorize gains an optional auto-advance pause (3, 5 or 8 seconds after the first-words cue; off by default), deck exports can carry your memory hooks and image cues, and study packets can be saved as reusable templates.",
+      "Every stored preference now says whether it applies to this profile or the whole device, the favourites empty state gets its illustration, and the install offer appears once after your first finished chapter — dismissing it pauses offers for 30 days."
+    ]
+  },
   { id: "wave-35", version: "Missing & Memorize in Spanish", date: "Wave 35",
     bullets: [
       "The Missing view and Memorize now follow your language setting in Spanish too — their cards, controls and dialogs, not just the Reader.",
@@ -277,11 +284,7 @@ var CHANGELOG_ENTRIES = [
   }
 ];
 
-var changelogSheetEl = null;
-var changelogBackdropEl = null;
-var changelogReturnEl = null;
-var changelogWired = false;
-var changelogBadgeGuard = false;
+var changelogSheetEl = null, changelogBackdropEl = null, changelogReturnEl = null, changelogWired = false, changelogBadgeGuard = false;
 
 function changelogEsc(s) {
   if (typeof changelogRoot.NTApp.esc === "function") return changelogRoot.NTApp.esc(s);
@@ -483,15 +486,9 @@ function changelogWire() {
   return true;
 }
 
-changelogRoot.NTApp.CHANGELOG = CHANGELOG_ENTRIES.slice();
-changelogRoot.NTApp.changelogHtml = changelogHtml;
-changelogRoot.NTApp.openChangelog = changelogOpen;
-changelogRoot.NTApp.closeChangelog = function () { changelogClose(true); };
-changelogRoot.NTApp.isChangelogOpen = changelogIsOpen;
-changelogRoot.NTApp.wireChangelog = changelogWire;
-changelogRoot.NTApp.changelogHasUnseen = changelogHasUnseen;
-changelogRoot.NTApp.markChangelogSeen = changelogMarkSeen;
-changelogRoot.NTApp.updateChangelogBadges = changelogUpdateBadges;
+changelogRoot.NTApp.CHANGELOG = CHANGELOG_ENTRIES.slice(); changelogRoot.NTApp.changelogHtml = changelogHtml; changelogRoot.NTApp.openChangelog = changelogOpen;
+changelogRoot.NTApp.closeChangelog = function () { changelogClose(true); }; changelogRoot.NTApp.isChangelogOpen = changelogIsOpen; changelogRoot.NTApp.wireChangelog = changelogWire;
+changelogRoot.NTApp.changelogHasUnseen = changelogHasUnseen; changelogRoot.NTApp.markChangelogSeen = changelogMarkSeen; changelogRoot.NTApp.updateChangelogBadges = changelogUpdateBadges;
 if (typeof document !== "undefined") {
   if (document.body) changelogWire();
   else if (document.addEventListener) document.addEventListener("DOMContentLoaded", changelogWire);

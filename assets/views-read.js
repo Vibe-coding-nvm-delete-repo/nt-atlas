@@ -101,9 +101,10 @@ function scholarsCard(book) { return "<div class='card'><h3>From the scholars (s
 function starredCard() {
   var favs = NTApp.S.favs.filter(function (f) { return f.book === NTApp.state.book && f.ch === NTApp.state.ch; });
   var h = "<div class='card no-print'><h3>Your starred verses in this chapter</h3>";
-  if (!favs.length) return h + "<p class='muted'>None yet. Tap a verse above to star it.</p></div>";
+  if (!favs.length) { var curT = starredTarget(); var act = "<p class='row'><button type='button' class='btn' style='min-height:44px;min-width:44px' data-open='" + NTApp.esc(curT) + "'>Open a passage in Read</button></p>"; if (typeof NTApp.emptyStateHtml === "function") { var st = NTApp.emptyStateHtml("favourites", { why: "None yet. Tap a verse above to star it.", actionHtml: act }); if (st) return h + st + "</div>"; } return h + "<p class='muted'>None yet. Tap a verse above to star it.</p>" + act + "</div>"; }
   favs.forEach(function (f) { h += "<div class='kv'><span><b>" + NTApp.esc(NTApp.refText(f.book, f.ch, f.v)) + "</b> " + NTApp.esc(NTApp.verseText(f.book, f.ch, f.v)) + "</span><span class='row'><button type='button' class='btn' data-copyfav='" + NTApp.esc(String(f.v)) + "'>Copy</button><button type='button' class='btn' data-unfav='" + NTApp.esc(String(f.v)) + "'>Remove</button></span></div>"; });
   return h + "</div>";
+  function starredTarget() { var curB = (NTApp.S && NTApp.S.book) || (NTApp.state && NTApp.state.book); var curC = (NTApp.S && NTApp.S.book && NTApp.S.ch != null) ? NTApp.S.ch : (NTApp.state && NTApp.state.ch); return (typeof curB === "string" && curB && isFinite(+curC) && +curC >= 1) ? curB + "|" + (+curC) : "JHN|1"; }
 }
 function stepChapter(delta) { var idx = NTApp.NT_ORDER.indexOf(NTApp.state.book); if (delta < 0 && NTApp.state.ch > 1) NTApp.state.ch--; else if (delta > 0 && NTApp.state.ch < NTApp.chapterCount(NTApp.state.book)) NTApp.state.ch++; else if (delta < 0 && idx > 0) { NTApp.state.book = NTApp.NT_ORDER[idx - 1]; NTApp.state.ch = NTApp.chapterCount(NTApp.state.book); } else if (delta > 0 && idx < NTApp.NT_ORDER.length - 1) { NTApp.state.book = NTApp.NT_ORDER[idx + 1]; NTApp.state.ch = 1; } NTApp.S.last = { book: NTApp.state.book, ch: NTApp.state.ch }; NTApp.persist(); NTApp.state._wantResume = true; stopSpeech(); NTApp.renderRead(); }
 function wireRead(el, book) {
@@ -483,7 +484,7 @@ NTApp.renderRead = function () {
     (NTApp.contextCardHtml ? NTApp.contextCardHtml(book) : "") + chNotesCard() +
     "<div class='two'>" + aboutCard(book) + scholarsCard(book) + "</div>" +
     keyVerseCard(book) + starredCard() + nextTeaserCard() + bottomBarHtml();
-  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); wireVerseActions(el); wireRulerBtn(el); wireEasyReadBtn(el); wireBrailleBtn(el); wireCompareBtn(el); wirePrintControls(el); if (NTApp.wireChapterQuiz) NTApp.wireChapterQuiz(el); NTApp.restoreResume(); updateChapProgress(); updateMiniBar();
+  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); wireVerseActions(el); wireRulerBtn(el); wireEasyReadBtn(el); wireBrailleBtn(el); wireCompareBtn(el); wirePrintControls(el); if (NTApp.wireChapterQuiz) NTApp.wireChapterQuiz(el); if (NTApp.wireOpenChips) NTApp.wireOpenChips(el); NTApp.restoreResume(); updateChapProgress(); updateMiniBar();
 };
 /* US-237: wake lock while listening + resume sync on foreground return. */
 var wlSentinel = null, wlGen = 0;

@@ -382,23 +382,23 @@ function wireServiceWorker() {
     reg.addEventListener("updatefound", function () { watchInstalling(reg); });
   }).catch(function () { /* offline cache is progressive; the site works without it */ });
 }
-/* US-165 (deferred capture slice): store beforeinstallprompt, never auto-show.
-   Callers use NTApp.promptInstall(); when it returns false they can toast
-   "Use your browser menu to install". A later slice may surface this after
-   first chapter completion with a 30-day dismissal suppression. */
-NTApp.deferredInstallPrompt = null;
-function captureInstallPrompt(e) {
-  if (e && e.preventDefault) e.preventDefault();
-  NTApp.deferredInstallPrompt = e || null;
-}
-NTApp.captureInstallPrompt = captureInstallPrompt;
-function wireInstallPrompt() {
-  if (!window.addEventListener) return;
-  window.addEventListener("beforeinstallprompt", captureInstallPrompt);
-  window.addEventListener("appinstalled", function () { NTApp.deferredInstallPrompt = null; });
-}
-NTApp.wireInstallPrompt = wireInstallPrompt;
-wireInstallPrompt();
+/* US-165: capture beforeinstallprompt, never auto-show on first paint. Offered once after the first ever mark-read (NTApp.setRead); dismissal suppresses 30 days via own storage key nt-atlas-install-dismissed-at (+ ui.installDismissedAt mirror, memory fallback). Never when standalone/installed. Manual NTApp.promptInstall() unchanged. */
+NTApp.deferredInstallPrompt = null; var INSTALL_DISMISSED_KEY = "nt-atlas-install-dismissed-at", INSTALL_SUPPRESS_MS = 2592000000, installDismissedMem = 0;
+function installStandaloneNow() { try { return !!((window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true); } catch (e) { return false; } }
+NTApp.installStandalone = installStandaloneNow;
+function installDismissedAt() { var v = installDismissedMem; try { var raw = localStorage.getItem(INSTALL_DISMISSED_KEY), n = raw === null ? NaN : +raw; if (isFinite(n) && n > 0) v = Math.max(v, n); } catch (e) { /* memory fallback */ } var u = NTApp.S && NTApp.S.ui ? NTApp.S.ui.installDismissedAt : undefined; if (typeof u === "number" && isFinite(u) && u > 0) v = Math.max(v, u); return v; }
+function installSuppressed(now) { var t = installDismissedAt(), n = typeof now === "number" && isFinite(now) ? now : Date.now(); return !!t && n - t >= 0 && n - t < INSTALL_SUPPRESS_MS; }
+NTApp.installSuppressed = installSuppressed; function removeInstallBanner() { NTApp._installOffered = false; var b = document.getElementById("installBar"); if (b && b.parentNode) b.parentNode.removeChild(b); }
+function recordInstallDismissed() { var t = Date.now(); installDismissedMem = t; try { localStorage.setItem(INSTALL_DISMISSED_KEY, String(t)); } catch (e) { /* memory still suppresses this session */ } NTApp.S = NTApp.S || {}; NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.installDismissedAt = t; if (NTApp.persist) NTApp.persist(); removeInstallBanner(); }
+NTApp.dismissInstall = recordInstallDismissed;
+function showInstallBanner() { if (NTApp._installOffered || installStandaloneNow() || installSuppressed() || !NTApp.deferredInstallPrompt || document.getElementById("installBar")) return false; NTApp._installOffered = true; var bar = document.createElement("div"); bar.id = "installBar"; bar.setAttribute("role", "status"); bar.setAttribute("aria-live", "polite"); bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--accent);border-radius:var(--r-md);padding:10px 14px;margin:10px auto;max-width:1180px;font-size:15px"; var txt = document.createElement("span"); txt.textContent = "Install NT Atlas on this device?"; bar.appendChild(txt); bar.appendChild(updateBarButton("Install", function () { var r = NTApp.promptInstall(); if (r && typeof r.then === "function") r.then(function (ok) { if (ok) removeInstallBanner(); else recordInstallDismissed(); }, function () { recordInstallDismissed(); }); else removeInstallBanner(); })); bar.appendChild(updateBarButton("Dismiss", recordInstallDismissed)); var header = document.querySelector("header"); if (header && header.parentNode) header.parentNode.insertBefore(bar, header.nextSibling); else document.body.insertBefore(bar, document.body.firstChild); return true; }
+function maybeOfferInstallAfterFirstChapter() { if (installStandaloneNow() || installSuppressed()) return false; if (!NTApp.deferredInstallPrompt || typeof NTApp.deferredInstallPrompt.prompt !== "function") { NTApp._installPendingFirst = true; return false; } NTApp._installPendingFirst = false; return showInstallBanner(); }
+NTApp.maybeOfferInstallAfterFirstChapter = maybeOfferInstallAfterFirstChapter; function captureInstallPrompt(e) { if (e && e.preventDefault) e.preventDefault(); NTApp.deferredInstallPrompt = e || null; if (NTApp._installPendingFirst) (window.setTimeout || setTimeout)(function () { maybeOfferInstallAfterFirstChapter(); }, 0); }
+NTApp.captureInstallPrompt = captureInstallPrompt; function wireInstallPrompt() { if (!window.addEventListener) return; window.addEventListener("beforeinstallprompt", captureInstallPrompt); window.addEventListener("appinstalled", function () { NTApp.deferredInstallPrompt = null; NTApp._installPendingFirst = false; removeInstallBanner(); }); }
+NTApp.wireInstallPrompt = wireInstallPrompt; wireInstallPrompt();
+function readChapterCount() { return NTApp.S && NTApp.S.read ? Object.keys(NTApp.S.read).length : 0; }
+function wireInstallAfterFirstChapter() { if (NTApp._installWired || typeof NTApp.setRead !== "function") return false; NTApp._installWired = true; var orig = NTApp.setRead; NTApp.setRead = function (bookId, ch, value) { var before = readChapterCount(), r = orig.apply(this, arguments); if (value && before === 0 && readChapterCount() > 0) (window.setTimeout || setTimeout)(function () { maybeOfferInstallAfterFirstChapter(); }, 0); return r; }; return true; }
+NTApp.wireInstallAfterFirstChapter = wireInstallAfterFirstChapter;
 NTApp.promptInstall = function () {
   var deferred = NTApp.deferredInstallPrompt;
   if (!deferred || typeof deferred.prompt !== "function" || NTApp._installPrompting) return false;
@@ -492,7 +492,7 @@ function init() {
   decorateTabs();
   var fromHash = parseHash(), assign = assignmentStartState(fromHash);
   var preRoute = prerenderRoute(); if (preRoute && !fromHash && !assign) { NTApp.state.book = preRoute.book; NTApp.state.ch = preRoute.ch; fromHash = preRoute; }
-  applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireSrNavigation(); wireSaveWarnPersistence();
+  applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireInstallAfterFirstChapter(); wireSrNavigation(); wireSaveWarnPersistence();
   var startView = startViewFor(fromHash, assign);
   NTApp.switchView(startView, { focusPanel: false });
   assignmentAfterStart(fromHash, assign, startView); NTApp.updateBadges(); wireServiceWorker();
