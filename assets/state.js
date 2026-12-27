@@ -117,7 +117,7 @@ function pickUi(raw, s) {
   if (!isPlainObj(raw.ui)) return;
   if (["serif", "sans", "easy"].indexOf(raw.ui.font) >= 0) s.ui.font = raw.ui.font;
   if (["light", "dark"].indexOf(raw.ui.theme) >= 0) s.ui.theme = raw.ui.theme;
-  if (["s", "m", "l"].indexOf(raw.ui.size) >= 0) s.ui.size = raw.ui.size;
+  if (["s", "m", "l", "xl", "xxl"].indexOf(raw.ui.size) >= 0) s.ui.size = raw.ui.size; pickUiReading(raw, s);
   if (typeof raw.ui.voiceURI === "string" && raw.ui.voiceURI.length <= 200) s.ui.voiceURI = raw.ui.voiceURI;
   if (typeof raw.ui.rate === "number" && raw.ui.rate >= 0.5 && raw.ui.rate <= 2) {
     var opts = [0.8, 0.95, 1.1, 1.25, 1.4];
@@ -128,17 +128,17 @@ function pickUi(raw, s) {
   pickUiProgress(raw, s);
 }
 function pickUiNum(u, key, lo, hi, s) { var v = u[key]; if (Number.isInteger(v) && v >= lo && v <= hi) s.ui[key] = v; }
+function pickUiReading(raw, s) { var u = raw.ui;
+  if (["compact", "std", "loose"].indexOf(u.lh) >= 0) s.ui.lh = u.lh; if (["normal", "wide", "widest"].indexOf(u.ls) >= 0) s.ui.ls = u.ls; if (["normal", "wide", "widest"].indexOf(u.ws) >= 0) s.ui.ws = u.ws;
+  if (["compact", "std", "loose"].indexOf(u.para) >= 0) s.ui.para = u.para; if (["narrow", "std", "wide"].indexOf(u.col) >= 0) s.ui.col = u.col; if (["none", "warm", "cool"].indexOf(u.tint) >= 0) s.ui.tint = u.tint;
+  if (typeof u.bold === "boolean") s.ui.bold = u.bold; if (["default", "relaxed", "maximum", "custom"].indexOf(u.preset) >= 0) s.ui.preset = u.preset; }
 function pickUiProgress(raw, s) {
   pickUiNum(raw.ui, "newLimit", 0, 500, s); pickUiNum(raw.ui, "reviewLimit", 0, 5000, s); pickUiNum(raw.ui, "comebackCap", 1, 500, s); pickUiNum(raw.ui, "weeklyGoal", 1, 7, s);
-  if (typeof raw.ui.comeback === "boolean") s.ui.comeback = raw.ui.comeback; if (validDay(raw.ui.comebackPushedDay)) s.ui.comebackPushedDay = raw.ui.comebackPushedDay;
-  if (["off", "10", "20", "30", "chapter"].indexOf(raw.ui.sleep) >= 0) s.ui.sleep = raw.ui.sleep; if (typeof raw.ui.autoNext === "boolean") s.ui.autoNext = raw.ui.autoNext;
-  pickResume(raw.ui.resume, s);
+  if (typeof raw.ui.comeback === "boolean") s.ui.comeback = raw.ui.comeback; if (validDay(raw.ui.comebackPushedDay)) s.ui.comebackPushedDay = raw.ui.comebackPushedDay; if (["off", "10", "20", "30", "chapter"].indexOf(raw.ui.sleep) >= 0) s.ui.sleep = raw.ui.sleep; if (typeof raw.ui.autoNext === "boolean") s.ui.autoNext = raw.ui.autoNext; pickResume(raw.ui.resume, s);
 }
-function pickResume(r, s) {
-  if (!isPlainObj(r) || !NTApp.BOOK_INDEX[r.book] || !Number.isInteger(r.ch) || r.ch < 1 || r.ch > NTApp.chapterCount(r.book)) return;
+function pickResume(r, s) { if (!isPlainObj(r) || !NTApp.BOOK_INDEX[r.book] || !Number.isInteger(r.ch) || r.ch < 1 || r.ch > NTApp.chapterCount(r.book)) return;
   var y = typeof r.y === "number" && isFinite(r.y) && r.y >= 0 ? Math.min(r.y, 10000000) : 0;
-  s.ui.resume = { book: r.book, ch: r.ch, v: Number.isInteger(r.v) && r.v >= 1 && verseExists(r.book, r.ch, r.v) ? r.v : null, y: y };
-}
+  s.ui.resume = { book: r.book, ch: r.ch, v: Number.isInteger(r.v) && r.v >= 1 && verseExists(r.book, r.ch, r.v) ? r.v : null, y: y }; }
 function validChNote(e) { return isPlainObj(e) && typeof e.t === "number" && isFinite(e.t) && typeof e.x === "string" && e.x.length > 0; }
 function pickChNotes(raw, s) {
   if (!isPlainObj(raw.chNotes)) return;

@@ -78,7 +78,9 @@ function stableStringify(x) {
   return "{" + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ":" + stableStringify(x[k]); }).join(",") + "}";
 }
 function backupPayload() {
-  var data = NTApp.S;
+  var data = Object.assign({}, NTApp.S);
+  if (NTApp.exportHighlights) data.highlights = NTApp.exportHighlights();
+  if (NTApp.listBookmarks) data.bookmarks = NTApp.listBookmarks();
   return { app: "nt-atlas", format: 2, exportedAt: new Date().toISOString(), checksum: checksumOf(stableStringify(data)), data: data };
 }
 function isWrapped(p) {
@@ -277,8 +279,13 @@ function replaceStore(parsed, merge, saveUndo) {
   NTApp.persist();
   resetAfterApply();
 }
+function applySidecars(parsed, merge) {
+  if (NTApp.importHighlights && parsed && parsed.highlights) { if (!merge) NTApp.clearHighlights(); NTApp.importHighlights(parsed.highlights); }
+  if (NTApp.listBookmarks && parsed && Array.isArray(parsed.bookmarks)) { if (!merge) NTApp.clearBookmarks(); parsed.bookmarks.forEach(function (b) { if (!NTApp.isBookmarked(b.book, b.ch, b.v)) NTApp.toggleBookmark(b.book, b.ch, b.v); }); }
+}
 function applyImport(parsed, msg, merge) {
   replaceStore(parsed, merge, true);
+  applySidecars(parsed, merge);
   msg.textContent = NTApp.storeOK
     ? (merge ? "Backup merged into your current progress and saved." : "Backup imported and saved. Theme and font re-applied.")
     : "Imported in memory, but saving failed - see the warning at the top.";

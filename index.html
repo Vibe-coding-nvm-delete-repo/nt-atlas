@@ -45,6 +45,7 @@
     <button type="button" role="tab" id="tab-speeches" aria-controls="view-speeches" data-view="speeches" aria-selected="false">Acts speeches</button>
     <button type="button" role="tab" id="tab-map" aria-controls="view-map" data-view="map" aria-selected="false">Map</button>
     <button type="button" role="tab" id="tab-trails" aria-controls="view-trails" data-view="trails" aria-selected="false">Theme trails</button>
+    <button type="button" role="tab" id="tab-bookmarks" aria-controls="view-bookmarks" data-view="bookmarks" aria-selected="false">Bookmarks</button>
   </nav>
 </header>
 <div id="saveWarn" role="alert">Saving failed in this browser (storage may be full or blocked). Your progress will not stick until this is fixed. Try a different browser or free up space, then export a backup from "What am I missing?"</div>
@@ -66,6 +67,7 @@
   <section id="view-speeches" role="tabpanel" aria-labelledby="tab-speeches" hidden></section>
   <section id="view-map" role="tabpanel" aria-labelledby="tab-map" hidden></section>
   <section id="view-trails" role="tabpanel" aria-labelledby="tab-trails" hidden></section>
+  <section id="view-bookmarks" role="tabpanel" aria-labelledby="tab-bookmarks" hidden></section>
 </main>
 <footer>Text: Berean Standard Bible (free to share) - see "What am I missing?" for why this translation, and for ESV / NRSVue notes. Works in any modern browser; bookmarks, cards and plans are saved only in this browser, so export a backup there to move devices.</footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -113,6 +115,8 @@
 <script defer src="assets/genealogies.js"></script>
 <script defer src="assets/goto-resolve.js"></script>
 <script defer src="assets/lexicon.js"></script>
+<script defer src="assets/highlights.js"></script>
+<script defer src="assets/bookmarks.js"></script>
 <script defer src="assets/views-notes.js"></script>
 <script defer src="assets/views-context.js"></script>
 <script defer src="assets/views-quotes.js"></script>
@@ -130,8 +134,10 @@
 <script defer src="assets/views-difficult.js"></script>
 <script defer src="assets/views-speeches.js"></script>
 <script defer src="assets/views-map.js"></script>
+<script defer src="assets/views-bookmarks.js"></script>
 <script defer src="assets/views-trails.js"></script>
 <script defer src="assets/views-terms.js"></script>
+<script defer src="assets/shortcuts.js"></script>
 <script defer src="assets/app.js"></script>
 </body>
 </html>

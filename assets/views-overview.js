@@ -51,12 +51,28 @@ function planTodayHtml() {
   var btn = first ? "<button type='button' class='btn tonal' id='todayReadBtn' data-book='" + first[0] + "' data-ch='" + first[1] + "'>" + NTApp.icon("read") + "Read today's chapters</button>" : "";
   return "<p><b>Day " + idx + " of 90</b><br><span class='muted'>" + NTApp.esc(label) + "</span></p>" + btn;
 }
+function recentPair(e) {
+  return { b: e.b || e.book, c: Number(e.c !== undefined ? e.c : e.ch) };
+}
+function recentEntryOk(p) {
+  if (!p.b || !NTApp.bookById || !NTApp.bookById(p.b) || !Number.isInteger(p.c) || p.c < 1) return false;
+  if (typeof NTApp.chapterCount === "function" && p.c > NTApp.chapterCount(p.b)) return false;
+  return true;
+}
+function recentEntries() {
+  var list = NTApp.S.recent || [], out = [], lastKey = "";
+  for (var i = 0; i < list.length && out.length < 5; i++) {
+    var p = recentPair(list[i] || {});
+    if (!recentEntryOk(p)) continue;
+    var key = p.b + "|" + p.c;
+    if (key === lastKey) continue;
+    lastKey = key; out.push(p);
+  }
+  return out;
+}
 function recentHtml() {
-  var list = NTApp.S.recent || [];
-  if (!list.length) return "";
-  var btns = list.map(function (e) {
-    var b = NTApp.bookById(e.b);
-    return b ? "<button type='button' class='btn tonal' data-recent='" + e.b + "|" + e.c + "'>" + NTApp.esc(b.name + " " + e.c) + "</button>" : "";
+  var btns = recentEntries().map(function (e) {
+    return "<button type='button' class='chip' data-open='" + e.b + "|" + e.c + "'>" + NTApp.esc(NTApp.bookById(e.b).name + " " + e.c) + "</button>";
   }).join(" ");
   return btns ? "<div class='card'><h3>Recently read</h3><p>" + btns + "</p></div>" : "";
 }
@@ -149,9 +165,6 @@ function wireOverviewButtons(el) {
   if (memo) memo.addEventListener("click", function () { NTApp.switchView("memorize"); });
   var planBtn = el.querySelector("#todayPlanBtn");
   if (planBtn) planBtn.addEventListener("click", function () { NTApp.switchView("plans"); });
-  el.querySelectorAll("[data-recent]").forEach(function (b) {
-    b.addEventListener("click", function () { var p = b.dataset.recent.split("|"); NTApp.openBook(p[0], +p[1]); });
-  });
   el.querySelectorAll("[data-reset-book]").forEach(function (b) {
     b.addEventListener("click", function () {
       var bk = NTApp.bookById(b.dataset.resetBook);
@@ -168,8 +181,10 @@ NTApp.renderOverview = function () {
   var el = document.getElementById("view-overview");
   el.innerHTML = heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
   el.querySelectorAll("[data-open]").forEach(function (b) {
-    b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });
+    if (b.dataset.open.indexOf("|") >= 0) return; /* chapter chips are wired by wireOpenChips below */
+    b.dataset.chipWired = "1"; b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });
   });
+  if (NTApp.wireOpenChips) NTApp.wireOpenChips(el);
   wireOverviewButtons(el);
 };
 /* Progress helpers that live here (state.js is at its LOC cap): backup merge for the new fields, per-book reset, comeback rescheduling, and exact reader resume. All run only after every script has loaded. */
