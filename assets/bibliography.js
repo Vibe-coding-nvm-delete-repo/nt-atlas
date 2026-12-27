@@ -223,3 +223,194 @@ NTApp.biblioHtml = function (bookId) {
   });
   return h + "</details>";
 };
+/* US-245/246/247 slice: structured bibliography records with stable citation ids,
+   a copyable passage citation (NTApp.citationFor), a sources panel/sheet
+   (NTApp.bibliographyHtml, #biblioSheet, [data-biblio] opens it) and a data-pack
+   manifest. Manifest only: no byte sizes and no pack file is claimed - the
+   service-worker BUILD_ID is not readable from the page, so version is the
+   static string "1" until release wiring stamps a real release version. */
+NTApp.BIBLIOGRAPHY = [
+  { id: "BSB-2020", kind: "translation", title: "Berean Standard Bible (BSB), New Testament text",
+    detail: "Bundled NT text (assets/nt-data.js), generated from the BSB USFX via eBible.org/open-bibles; NA28-based Greek text, 7,941 verses. Free to copy and share as bundled - cite this id for the wording used." },
+  { id: "KJV-1611", kind: "translation", title: "King James Version (KJV), pilot verses only",
+    detail: "Public-domain KJV wording for a handful of key verses in the Compare pilot (assets/translations-compare.js) only; the full KJV text is not bundled and is not the reader text." },
+  { id: "STR-1890", kind: "reference", title: "Strong's numbering basis for Greek word keys",
+    detail: "Greek terms are keyed by Strong's G-numbers with transliteration/gloss alignment (assets/greek-occurrences.js, cf. meta.js GREEK). Only the numbering/alignment is Strong's-derived; definitions and notes here are this app's own wording." },
+  { id: "COM-TRAD", kind: "commentary", title: "Named commentaries behind the book summaries (original wording)",
+    detail: "Per-book scholar lines (meta.js) and reading lists (NTApp.BIBLIO above) name real commentaries - e.g. Carson, Keener, Fee, France, Moo, Bock, Beale. Summaries and one-line notes in this app are original short wording informed by those traditions; they do not copy commentary text. Check the originals before teaching or publishing." },
+  { id: "LEC-RCL", kind: "reference", title: "Revised Common Lectionary pattern (12-Sunday pilot)",
+    detail: "The Sunday pilot (assets/lectionary.js) follows the Revised Common Lectionary pattern for its NT gospel/epistle readings only. It is a pattern credit, not reproduced RCL text; OT/psalm/collect readings are not included in this NT-only reader." },
+  { id: "NTA-2026", kind: "reference", title: "NT Atlas dataset (notes, summaries, study data)",
+    detail: "This app's own verse notes, chapter summaries and study data, keyed by passage (e.g. JHN|3|16). Cite with the data-pack version (NTApp.DATA_PACK.version): wording may be revised between versions, so record the version with any quotation." }
+];
+NTApp.DATA_PACK = {
+  name: "NT Atlas data pack",
+  version: "1",
+  includes: [
+    { group: "text", files: ["assets/nt-data.js"], licence: "Berean Standard Bible text; free to copy/share as bundled [BSB-2020]." },
+    { group: "verse-notes", files: ["assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js"], licence: "NT Atlas original wording, informed by named commentaries [COM-TRAD, NTA-2026]." },
+    { group: "ot-quotes-and-cross-refs", files: ["assets/ot-quotes.js", "assets/ot-quote.js", "assets/cross-refs.js"], licence: "NT Atlas original notes keyed by passage [NTA-2026]." },
+    { group: "translation-pilot", files: ["assets/translations-compare.js"], licence: "King James Version pilot verses only; public domain [KJV-1611]." },
+    { group: "glossary-and-lexicon", files: ["assets/glossary-terms.js", "assets/lexicon.js", "assets/greek-occurrences.js"], licence: "Own wording; Strong's G-numbers used as reference keys only [STR-1890]." },
+    { group: "lectionary", files: ["assets/lectionary.js"], licence: "Pattern credit: Revised Common Lectionary pattern, NT readings only; no RCL text reproduced [LEC-RCL]." },
+    { group: "bibliography", files: ["assets/bibliography.js"], licence: "Structured records in this file; per-book notes above are original [COM-TRAD]." }
+  ]
+};
+function biblioBook(book) {
+  if (!book) return null;
+  if (typeof NTApp.bookById === "function") { var b = NTApp.bookById(String(book)); if (b) return b; }
+  if (typeof NTApp.resolveBookId === "function") {
+    var id = NTApp.resolveBookId(book);
+    if (id && NTApp.bookById) return NTApp.bookById(id);
+  }
+  return null;
+}
+function biblioCitationVerse(meta, ch, verse, ref, key, url) {
+  if (verse === undefined || verse === null || verse === "") return { ref: ref, key: key, url: url };
+  var v = Number(verse);
+  if (!Number.isInteger(v) || v < 1) return null;
+  if (typeof NTApp.verseExists === "function" && !NTApp.verseExists(meta.id, ch, v)) return null;
+  return { ref: ref + ":" + v, key: key + "|" + v, url: url + "." + v };
+}
+/* Persistent, copyable citation for a passage/note: book + chapter[:verse], the
+   BSB and commentary-tradition ids, the passage note key, data-pack version and
+   the resolving hash link. Returns null for an unknown book or chapter/verse. */
+NTApp.citationFor = function (book, ch, verse) {
+  var meta = biblioBook(book);
+  ch = Number(ch);
+  if (!meta || !Number.isInteger(ch) || ch < 1) return null;
+  if (typeof NTApp.chapterCount === "function" && NTApp.chapterCount(meta.id) < ch) return null;
+  var parts = biblioCitationVerse(meta, ch, verse, meta.name + " " + ch, meta.id + "|" + ch, "#" + meta.id + "." + ch);
+  if (!parts) return null;
+  return parts.ref + " - Berean Standard Bible [BSB-2020]; NT Atlas note " + parts.key +
+    ", original wording after named commentaries [COM-TRAD]; data pack v" +
+    NTApp.DATA_PACK.version + " [NTA-2026]: " + parts.url;
+};
+function biblioEntryLine(e) {
+  return "<li><b>" + biblioEsc(e.id) + "</b> - " + biblioEsc(e.title) +
+    " <span class='muted'>[" + biblioEsc(e.kind) + "]</span><br>" + biblioEsc(e.detail) + "</li>";
+}
+NTApp.bibliographyHtml = function () {
+  var heads = { translation: "Translations", commentary: "Commentaries", reference: "Reference & pattern credits" };
+  var out = "<div class='row' style='align-items:center;justify-content:space-between'>" +
+    "<h2 id='biblioSheetTitle' style='margin:0'>Sources &amp; bibliography</h2>" +
+    "<button type='button' class='btn tonal' data-biblio-act='close'>Close</button></div>" +
+    "<p class='muted'>Stable source ids for citations. Notes and summaries in this app are original short wording; the per-book lists name the real works behind them - check originals before you publish.</p>";
+  ["translation", "commentary", "reference"].forEach(function (k) {
+    var items = NTApp.BIBLIOGRAPHY.filter(function (e) { return e.kind === k; }).map(biblioEntryLine).join("");
+    if (items) out += "<h3>" + biblioEsc(heads[k]) + "</h3><ul>" + items + "</ul>";
+  });
+  return out + "<p class='muted'>Data pack: " + biblioEsc(NTApp.DATA_PACK.name) + " v" +
+    biblioEsc(NTApp.DATA_PACK.version) + " - manifest groups and licences are in NTApp.DATA_PACK (assets/bibliography.js).</p>";
+};
+var BIBLIO_CSS = "#biblioBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9100}"
+  + "#biblioSheet{position:fixed;left:0;right:0;bottom:0;z-index:9101;max-height:82vh;overflow:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card,#fff);color:var(--ink,#161617);border-top:1px solid var(--line,#e6e6ea);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25)}"
+  + "#biblioSheet li{margin:0 0 10px}"
+  + "#biblioSheet[hidden],#biblioBackdrop[hidden]{display:none!important}"
+  + "@media print{#biblioSheet,#biblioBackdrop{display:none!important}}";
+var biblioSheetEl = null, biblioBackdropEl = null, biblioReturnEl = null, biblioWired = false;
+function biblioIsOpen() { return !!(biblioSheetEl && !biblioSheetEl.hidden); }
+function biblioClose(returnFocus) {
+  if (biblioSheetEl) biblioSheetEl.hidden = true;
+  if (biblioBackdropEl) biblioBackdropEl.hidden = true;
+  if (returnFocus && biblioReturnEl && biblioReturnEl.focus) biblioReturnEl.focus();
+}
+function biblioOpen() {
+  if (!biblioEnsureEls()) return false;
+  biblioReturnEl = document.activeElement || null;
+  biblioSheetEl.innerHTML = NTApp.bibliographyHtml();
+  biblioBackdropEl.hidden = false;
+  biblioSheetEl.hidden = false;
+  var btns = biblioSheetEl.querySelectorAll ? biblioSheetEl.querySelectorAll("button") : [];
+  if (btns[0] && btns[0].focus) btns[0].focus();
+  return true;
+}
+function biblioTrapTab(e) {
+  var btns = biblioSheetEl.querySelectorAll ? biblioSheetEl.querySelectorAll("button") : [];
+  var visible = [];
+  for (var i = 0; i < btns.length; i++) { if (!btns[i].hidden && !btns[i].disabled) visible.push(btns[i]); }
+  if (!visible.length) return;
+  if (e.shiftKey && document.activeElement === visible[0]) { e.preventDefault(); visible[visible.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === visible[visible.length - 1]) { e.preventDefault(); visible[0].focus(); }
+}
+function biblioOnKeydown(e) {
+  if (!biblioIsOpen() || !e) return;
+  if (e.key === "Escape") { e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); biblioClose(true); }
+  else if (e.key === "Tab") biblioTrapTab(e);
+}
+function biblioOpenerOf(target) {
+  var el = target;
+  while (el && el.nodeType === 1) {
+    if (el.getAttribute && el.getAttribute("data-biblio") !== null) return el;
+    el = el.parentNode;
+  }
+  return null;
+}
+function biblioInside(target) {
+  var el = target;
+  while (el) { if (el === biblioSheetEl || el === biblioBackdropEl) return true; el = el.parentNode; }
+  return false;
+}
+function biblioDocClick(e) {
+  if (!e || !e.target) return;
+  if (biblioOpenerOf(e.target)) { if (e.preventDefault) e.preventDefault(); biblioOpen(); return; }
+  if (biblioIsOpen() && !biblioInside(e.target)) biblioClose(false);
+}
+function biblioOnSheetClick(e) {
+  if (!e || !e.target) return;
+  var el = e.target;
+  while (el && el !== biblioSheetEl) {
+    if (el.dataset && el.dataset.biblioAct === "close") { biblioClose(true); return; }
+    el = el.parentNode;
+  }
+}
+function biblioEnsureStyle() {
+  if (document.getElementById("biblioStyle")) return true;
+  var el = document.createElement("style");
+  el.id = "biblioStyle";
+  el.type = "text/css";
+  el.textContent = BIBLIO_CSS;
+  var host = document.head || document.documentElement;
+  if (!host || !host.appendChild) return false;
+  host.appendChild(el);
+  return true;
+}
+function biblioEnsureEls() {
+  if (biblioSheetEl && biblioBackdropEl) return true;
+  if (typeof document === "undefined" || !document.body || !document.createElement) return false;
+  biblioEnsureStyle();
+  biblioBackdropEl = document.createElement("div");
+  biblioBackdropEl.id = "biblioBackdrop";
+  biblioBackdropEl.setAttribute("aria-hidden", "true");
+  biblioBackdropEl.hidden = true;
+  biblioBackdropEl.addEventListener("click", function () { biblioClose(true); });
+  biblioSheetEl = document.createElement("div");
+  biblioSheetEl.id = "biblioSheet";
+  biblioSheetEl.setAttribute("role", "dialog");
+  biblioSheetEl.setAttribute("aria-modal", "true");
+  biblioSheetEl.setAttribute("aria-labelledby", "biblioSheetTitle");
+  biblioSheetEl.hidden = true;
+  biblioSheetEl.addEventListener("click", biblioOnSheetClick);
+  document.body.appendChild(biblioBackdropEl);
+  document.body.appendChild(biblioSheetEl);
+  return true;
+}
+function biblioWire() {
+  if (typeof document === "undefined" || !document.body || !document.createElement) return false;
+  if (!biblioEnsureEls()) return false;
+  var mount = document.getElementById("biblioMount");
+  if (mount && !mount.innerHTML) mount.innerHTML = NTApp.bibliographyHtml();
+  if (biblioWired) return true;
+  biblioWired = true;
+  document.addEventListener("click", biblioDocClick, false);
+  document.addEventListener("keydown", biblioOnKeydown, false);
+  return true;
+}
+NTApp.openBiblio = biblioOpen;
+NTApp.closeBiblio = function () { biblioClose(true); };
+NTApp.isBiblioOpen = biblioIsOpen;
+NTApp.wireBiblio = biblioWire;
+if (typeof document !== "undefined") {
+  if (document.body) biblioWire();
+  else if (document.addEventListener) document.addEventListener("DOMContentLoaded", biblioWire);
+}

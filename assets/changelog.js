@@ -1,0 +1,367 @@
+"use strict";
+/* US-206 in-app changelog: "What's new" in About.
+   EPIC.md US-206 -- as a user checking what I am running, I want an in-app
+   changelog of user-facing changes in About so that I can see what changed
+   and whether my data was affected. NTApp.CHANGELOG lists entries newest
+   first, each { id, version, date, bullets[] }. Labels are wave names only
+   ("Wave N") -- no calendar dates are claimed, so nothing here can predate
+   the project. A parent-owned About button marked [data-changelog] opens
+   the sheet by delegation (this file creates no header button); a small
+   "new" dot is shown on every [data-changelog] button while the seen flag
+   in localStorage (nt-atlas-changelog-seen) is not the top entry id, and
+   opening the sheet records the top id and clears the dot.
+   Sheet housekeeping mirrors comfort.js: role=dialog + aria-modal, Tab
+   trapped among sheet buttons, Escape / backdrop / outside clicks close,
+   focus returns to the element that opened the sheet, z-index 9100/9101
+   below the shortcuts dialog (10000). Viewing the list changes no saved
+   data. API: NTApp.CHANGELOG, NTApp.changelogHtml(), NTApp.openChangelog(),
+   NTApp.closeChangelog(), NTApp.isChangelogOpen(), NTApp.wireChangelog(),
+   NTApp.changelogHasUnseen(), NTApp.markChangelogSeen(),
+   NTApp.updateChangelogBadges(). */
+var changelogRoot = typeof window !== "undefined" ? window : (typeof globalThis !== "undefined" ? globalThis : {});
+changelogRoot.NTApp = changelogRoot.NTApp || {};
+
+var CHANGELOG_CSS = "#changelogBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9100}"
+  + "#changelogSheet{position:fixed;left:0;right:0;bottom:0;z-index:9101;max-height:82vh;overflow:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card,#fff);color:var(--ink,#161617);border-top:1px solid var(--line,#e6e6ea);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25)}"
+  + "#changelogSheet .changelog-entry{border-top:1px solid var(--line,#e6e6ea);padding:14px 0}"
+  + "#changelogSheet .changelog-entry h3{margin:0 0 2px}"
+  + "#changelogSheet .changelog-when{font-weight:700;margin:0 0 6px}"
+  + "#changelogSheet .changelog-entry ul{margin:0;padding-left:22px}"
+  + "#changelogSheet .changelog-entry li{margin:0 0 4px;line-height:1.5}"
+  + "#changelogSheet .changelog-act{min-height:48px;padding:10px 16px;font:inherit;font-size:1.05rem;cursor:pointer}"
+  + "#changelogSheet[hidden],#changelogBackdrop[hidden]{display:none!important}"
+  + ".changelog-new-dot{display:inline-block;width:9px;height:9px;margin-left:6px;border-radius:50%;background:var(--primary,#b3261e);vertical-align:middle}"
+  + "@media print{#changelogSheet,#changelogBackdrop{display:none!important}}";
+
+var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
+
+/* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
+   honest wave label as `version` rather than an invented calendar date. */
+var CHANGELOG_ENTRIES = [
+  {
+    id: "wave-17", version: "Scanning, lite mode & visiting", date: "Wave 17",
+    bullets: [
+      "Switch scanning highlights verses one by one so you can choose with a single key or tap, and simple voice commands like next verse and memorize now work where supported.",
+      "Lite mode turns off pictures and animation for slow connections or older phones, without changing anything you have saved.",
+      "Visiting someone now has a care sheet with short passages to read or hear, plus a small visit checklist that stays on your device.",
+      "Sources & citations lists exactly what this reader is built from, with stable IDs you can quote."
+    ]
+  },
+  {
+    id: "wave-16", version: "Languages, questions & card tags", date: "Wave 16",
+    bullets: [
+      "Chrome labels now switch between English and Spanish, with a right-to-left layout option for Arabic, Hebrew, Persian and Urdu readers (the Bible text itself stays in English).",
+      "Some chapters end with friendly check questions, and group discussion questions sit beside the Listen button.",
+      "Your audio choices gained a small popover, flashcards gained tags and tiny memory hooks, and there is a printable kids checklist for all 260 chapters."
+    ]
+  },
+  {
+    id: "wave-11", version: "What's new in About", date: "Wave 11",
+    bullets: [
+      "A What's new list now lives in About, so you can see what changed without leaving the app.",
+      "A small dot marks the button while there is an entry you have not opened yet; opening the list clears it.",
+      "Reading this list changes nothing you have saved - bookmarks, highlights, plans and progress stay as they are."
+    ]
+  },
+  {
+    id: "wave-10", version: "Accessibility & comfort", date: "Wave 10",
+    bullets: [
+      "A Comfort button opens calming passages in large text, with Listen, Read and Share one tap away and no streak demands attached.",
+      "Focus mode clears the clutter down to plain text, and a reading ruler dims everything except the line you are on.",
+      "Reader controls moved within thumb reach at the bottom of the screen, with bigger tap targets.",
+      "Keyboard shortcuts gained a help dialog and fuller arrow, Home and Page key support for long chapters."
+    ]
+  },
+  {
+    id: "wave-9", version: "Plans & memorization", date: "Wave 9",
+    bullets: [
+      "Reading plans became easier to start, follow and finish, with gentle weekly goals instead of all-or-nothing streaks.",
+      "Memorization decks grew up: starred verses turn into flashcards you can review a few at a time.",
+      "Chapter quizzes and a flexible weekly rhythm help spaced review fit around a real week."
+    ]
+  },
+  {
+    id: "wave-8", version: "Offline reading", date: "Wave 8",
+    bullets: [
+      "The atlas now works offline: once loaded, chapters and tools stay available without a connection.",
+      "When a newer version is ready the app says so and lets you reload, instead of swapping pages under you.",
+      "The app can be added to your home screen and opens like a regular app."
+    ]
+  },
+  {
+    id: "wave-7", version: "Themes & display", date: "Wave 7",
+    bullets: [
+      "Reading themes and text sizes expanded, including larger sizes, bolder text and wider spacing choices.",
+      "An Auto theme follows your device light or dark setting, and sepia and high-contrast options cover bright light.",
+      "Decorative art can be switched off entirely when you want plain text and nothing else."
+    ]
+  },
+  {
+    id: "wave-6", version: "Maps, places & journeys", date: "Wave 6",
+    bullets: [
+      "Places gained a map view with region tags, so geography can be pictured alongside the list.",
+      "Journey routes for Jesus' ministry and Paul's travels are drawn over the map, step by step.",
+      "People pages now trace each character's appearances in story order, keeping same-name figures distinct."
+    ]
+  },
+  {
+    id: "wave-5", version: "Study notes & cross-references", date: "Wave 5",
+    bullets: [
+      "Section-by-section study notes sit beside the text for the Gospels, Acts, the letters and Revelation.",
+      "Single-verse notes split out the hardest passages so no tricky verse is buried in a paragraph.",
+      "Old Testament quotations are labelled by kind - quote, citation, allusion or echo - with the source passage alongside."
+    ]
+  },
+  {
+    id: "wave-4", version: "Search & reference tools", date: "Wave 4",
+    bullets: [
+      "Search understands quoted phrases, abbreviations and misspellings, so typed references resolve the forgiving way.",
+      "Tappable words open glossaries and concordance entries in place, without leaving the passage you are reading.",
+      "Cross-references, timelines and parallel passages make it easier to follow threads across the canon."
+    ]
+  },
+  {
+    id: "wave-3", version: "Languages", date: "Wave 3",
+    bullets: [
+      "The app interface can be shown in more than one language, with book names following the chosen language.",
+      "Other translations were handled honestly: freely usable texts are shown with their licence, others by publisher link.",
+      "Spoken book and chapter names in search were added, so references can be typed the way they are heard."
+    ]
+  },
+  {
+    id: "wave-2", version: "Bookmarks, highlights & journal", date: "Wave 2",
+    bullets: [
+      "Bookmarks, colour highlights and personal notes keep study marks separate from memorization stars.",
+      "Tapping a verse opens one tidy action sheet - copy, share, listen, highlight, note - instead of accidental toggles.",
+      "Your marks can be exported as a readable study sheet, and mistakes can be undone from the toast."
+    ]
+  },
+  {
+    id: "wave-1", version: "Reader foundations", date: "Wave 1",
+    bullets: [
+      "The Reader opened at the exact verse where you left off, with a contents bar that always shows where you are.",
+      "Find-in-chapter and go-to-verse boxes made long chapters quick to navigate.",
+      "Listen lets any chapter be heard aloud, with speed control, one tap from where you are reading."
+    ]
+  }
+];
+
+var changelogSheetEl = null;
+var changelogBackdropEl = null;
+var changelogReturnEl = null;
+var changelogWired = false;
+var changelogBadgeGuard = false;
+
+function changelogEsc(s) {
+  if (typeof changelogRoot.NTApp.esc === "function") return changelogRoot.NTApp.esc(s);
+  return String(s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function changelogTop() { return CHANGELOG_ENTRIES.length ? CHANGELOG_ENTRIES[0] : null; }
+function changelogTopId() { var t = changelogTop(); return t && t.id ? String(t.id) : ""; }
+function changelogSeenId() {
+  try {
+    if (typeof localStorage === "undefined" || !localStorage) return null;
+    return localStorage.getItem(CHANGELOG_SEEN_KEY);
+  } catch (e) { return null; }
+}
+function changelogMarkSeen() {
+  var id = changelogTopId();
+  if (!id) return id;
+  try {
+    if (typeof localStorage !== "undefined" && localStorage) localStorage.setItem(CHANGELOG_SEEN_KEY, id);
+  } catch (e) { /* storage unavailable: badge logic simply stays unseen */ }
+  return id;
+}
+function changelogHasUnseen() {
+  if (!changelogTopId()) return false;
+  return changelogSeenId() !== changelogTopId();
+}
+function changelogEntryHtml(e) {
+  var items = (e.bullets || []).map(function (b) { return "<li>" + changelogEsc(b) + "</li>"; }).join("");
+  return "<section class='changelog-entry'><h3>" + changelogEsc(e.version) + "</h3>" +
+    "<p class='changelog-when muted'>" + changelogEsc(e.date) + "</p><ul>" + items + "</ul></section>";
+}
+function changelogHtml() {
+  var items = CHANGELOG_ENTRIES.map(changelogEntryHtml).join("");
+  return "<div class='row' style='align-items:center;justify-content:space-between'>" +
+    "<h2 id='changelogSheetTitle' style='margin:0'>What's new</h2>" +
+    "<button type='button' class='btn tonal changelog-act' data-changelog-act='close'>Close</button></div>" +
+    "<p class='muted' style='font-size:1.05rem'>Recent changes to this app, newest first. Opening this list does not change your bookmarks, highlights, plans or progress.</p>" +
+    items +
+    "<p class='muted'>Entries are labelled by release wave rather than date. Your saved work stays in this browser unless you export it.</p>";
+}
+function changelogIsOpen() { return !!(changelogSheetEl && !changelogSheetEl.hidden); }
+function changelogClose(returnFocus) {
+  if (changelogSheetEl) changelogSheetEl.hidden = true;
+  if (changelogBackdropEl) changelogBackdropEl.hidden = true;
+  if (!returnFocus) return;
+  var target = changelogReturnEl && changelogReturnEl.focus ? changelogReturnEl : null;
+  if (target && target.focus) target.focus();
+}
+function changelogOpen() {
+  if (!changelogEnsureEls()) return false;
+  changelogReturnEl = (typeof document !== "undefined" && document.activeElement) || null;
+  changelogSheetEl.innerHTML = changelogHtml();
+  changelogMarkSeen();
+  changelogUpdateBadges();
+  changelogBackdropEl.hidden = false;
+  changelogSheetEl.hidden = false;
+  var btns = changelogSheetEl.querySelectorAll ? changelogSheetEl.querySelectorAll("button") : [];
+  if (btns[0] && btns[0].focus) btns[0].focus();
+  return true;
+}
+function changelogTrapTab(e) {
+  var btns = changelogSheetEl.querySelectorAll ? changelogSheetEl.querySelectorAll("button") : [];
+  var visible = [];
+  for (var i = 0; i < btns.length; i++) { if (!btns[i].hidden && !btns[i].disabled) visible.push(btns[i]); }
+  if (!visible.length) return;
+  var first = visible[0], last = visible[visible.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+function changelogOnKeydown(e) {
+  if (!changelogIsOpen() || !e) return;
+  if (e.key === "Escape") {
+    if (e.preventDefault) e.preventDefault();
+    if (e.stopPropagation) e.stopPropagation();
+    changelogClose(true);
+    return;
+  }
+  if (e.key === "Tab") changelogTrapTab(e);
+}
+function changelogOnSheetClick(e) {
+  if (!e || !e.target) return;
+  var el = e.target;
+  while (el && el !== changelogSheetEl) {
+    if (el.dataset && el.dataset.changelogAct === "close") {
+      if (e.preventDefault) e.preventDefault();
+      changelogClose(true);
+      return;
+    }
+    el = el.parentNode;
+  }
+}
+function changelogTriggerOf(target) {
+  var el = target;
+  while (el) {
+    if (el.getAttribute && el.getAttribute("data-changelog") !== null && el.getAttribute("data-changelog") !== undefined) return el;
+    if (el.dataset && "changelog" in el.dataset) return el;
+    // A plain [data-changelog] attribute with no value reads as "" via
+    // getAttribute; the check above already caught it, so only the
+    // parent chain remains to walk.
+    el = el.parentNode;
+  }
+  return null;
+}
+function changelogInside(target) {
+  var el = target;
+  while (el) {
+    if (el === changelogSheetEl || el === changelogBackdropEl) return true;
+    el = el.parentNode;
+  }
+  return false;
+}
+function changelogOnDocClick(e) {
+  if (!e || !e.target) return;
+  var trigger = changelogTriggerOf(e.target);
+  if (trigger) {
+    if (e.preventDefault) e.preventDefault();
+    changelogOpen();
+    return;
+  }
+  if (!changelogIsOpen()) return;
+  if (changelogInside(e.target)) return;
+  changelogClose(false);
+}
+function changelogDotOf(btn) {
+  if (!btn || !btn.querySelectorAll) return null;
+  var dots = btn.querySelectorAll(".changelog-new-dot");
+  return dots && dots.length ? dots[0] : null;
+}
+function changelogSyncBadge(btn, unseen) {
+  var dot = changelogDotOf(btn);
+  if (unseen && !dot && btn.appendChild) {
+    var span = document.createElement("span");
+    span.className = "changelog-new-dot"; if (span.setAttribute) { span.setAttribute("role", "img"); span.setAttribute("aria-label", "New"); }
+    span.setAttribute("aria-hidden", "true");
+    btn.appendChild(span);
+  } else if (!unseen && dot && dot.parentNode && dot.parentNode.removeChild) {
+    dot.parentNode.removeChild(dot);
+  }
+}
+function changelogUpdateBadges() {
+  if (changelogBadgeGuard) return false;
+  if (typeof document === "undefined" || !document.querySelectorAll) return false;
+  changelogBadgeGuard = true;
+  try {
+    var unseen = changelogHasUnseen();
+    var btns = document.querySelectorAll("[data-changelog]");
+    for (var i = 0; i < btns.length; i++) changelogSyncBadge(btns[i], unseen);
+    return true;
+  } finally {
+    changelogBadgeGuard = false;
+  }
+}
+function changelogEnsureStyle() {
+  if (document.getElementById("changelogStyle")) return true;
+  var el = document.createElement("style");
+  el.id = "changelogStyle";
+  el.type = "text/css";
+  el.textContent = CHANGELOG_CSS;
+  var host = document.head || document.documentElement;
+  if (!host || !host.appendChild) return false;
+  host.appendChild(el);
+  return true;
+}
+function changelogEnsureEls() {
+  if (changelogSheetEl && changelogBackdropEl) return true;
+  if (typeof document === "undefined" || !document.body || !document.createElement) return false;
+  changelogEnsureStyle();
+  changelogBackdropEl = document.createElement("div");
+  changelogBackdropEl.id = "changelogBackdrop";
+  changelogBackdropEl.className = "changelog-backdrop";
+  changelogBackdropEl.setAttribute("aria-hidden", "true");
+  changelogBackdropEl.hidden = true;
+  changelogBackdropEl.addEventListener("click", function () { changelogClose(true); });
+  changelogSheetEl = document.createElement("div");
+  changelogSheetEl.id = "changelogSheet";
+  changelogSheetEl.className = "changelog-sheet";
+  changelogSheetEl.setAttribute("role", "dialog");
+  changelogSheetEl.setAttribute("aria-modal", "true");
+  changelogSheetEl.setAttribute("aria-labelledby", "changelogSheetTitle");
+  changelogSheetEl.hidden = true;
+  changelogSheetEl.addEventListener("click", changelogOnSheetClick);
+  document.body.appendChild(changelogBackdropEl);
+  document.body.appendChild(changelogSheetEl);
+  return true;
+}
+function changelogWire() {
+  if (typeof document === "undefined" || !document.body || !document.createElement) return false;
+  if (!changelogEnsureEls()) return false;
+  changelogUpdateBadges();
+  if (changelogWired) return true;
+  changelogWired = true;
+  document.addEventListener("click", changelogOnDocClick, false);
+  document.addEventListener("keydown", changelogOnKeydown, false);
+  if (typeof MutationObserver === "function" && document.body) {
+    var observer = new MutationObserver(function () { changelogUpdateBadges(); });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+  return true;
+}
+
+changelogRoot.NTApp.CHANGELOG = CHANGELOG_ENTRIES.slice();
+changelogRoot.NTApp.changelogHtml = changelogHtml;
+changelogRoot.NTApp.openChangelog = changelogOpen;
+changelogRoot.NTApp.closeChangelog = function () { changelogClose(true); };
+changelogRoot.NTApp.isChangelogOpen = changelogIsOpen;
+changelogRoot.NTApp.wireChangelog = changelogWire;
+changelogRoot.NTApp.changelogHasUnseen = changelogHasUnseen;
+changelogRoot.NTApp.markChangelogSeen = changelogMarkSeen;
+changelogRoot.NTApp.updateChangelogBadges = changelogUpdateBadges;
+if (typeof document !== "undefined") {
+  if (document.body) changelogWire();
+  else if (document.addEventListener) document.addEventListener("DOMContentLoaded", changelogWire);
+}

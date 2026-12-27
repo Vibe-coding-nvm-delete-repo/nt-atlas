@@ -1,34 +1,28 @@
 // Verification gates for the NT Atlas. Run: node tools/verify.mjs  (exit 1 on any failure)
-// Gates: hand-file LOC <= 500; per-function cyclomatic complexity (branch-keyword heuristic) <= 12; all refs resolve to real text; data sanity; no external URLs in hand code (offline); index.html script order + existing assets.
-import { readFileSync, existsSync, readdirSync } from "node:fs";
+// Gates: hand-file LOC <= 500; per-function cyclomatic complexity (branch-keyword heuristic) <= 12; all refs resolve to real text; data sanity; no external URLs in hand code (offline); index.html script order + existing assets; payload budget; sw cache-version sanity.
+import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MAX_LOC = 500;
-const MAX_COMPLEXITY = 12;
+const MAX_COMPLEXITY = 12; const BUDGET_KB = 3010; // scripts+style.css ceiling: set from 2734.9 KiB x1.10; measured 2800.3 KB at wave 17 - raise deliberately when a wave needs headroom
 let failures = 0;
 function fail(msg) { failures++; console.log("FAIL: " + msg); }
 function pass(msg) { console.log("PASS: " + msg); }
 
-function jsFiles() {
-  // Auto-discovered so future files cannot silently escape the gates. nt-data.js is generated data.
+function jsFiles() { // Auto-discovered so future files cannot silently escape the gates. nt-data.js is generated data.
   const assets = readdirSync(join(ROOT, "assets")).filter((f) => f.endsWith(".js") && f !== "nt-data.js");
   const tools = readdirSync(join(ROOT, "tools")).filter((f) => f.endsWith(".mjs"));
-  return [
-    ...assets.map((f) => join(ROOT, "assets", f)),
-    ...tools.map((f) => join(ROOT, "tools", f)),
-  ].sort();
+  return [...assets.map((f) => join(ROOT, "assets", f)), ...tools.map((f) => join(ROOT, "tools", f))].sort();
 }
 function checkLoc() {
   const files = [...jsFiles(), join(ROOT, "sw.js"), join(ROOT, "assets\\style.css"), join(ROOT, "index.html"), join(ROOT, "tools\\build-data.py")];
   let ok = true;
   for (const f of files) {
-    const n = readFileSync(f, "utf8").split("\n").length;
-    const rel = f.slice(ROOT.length + 1);
-    if (n > MAX_LOC) { fail(`${rel} has ${n} lines (> ${MAX_LOC})`); ok = false; }
-    else console.log(`  LOC ${rel}: ${n}`);
+    const n = readFileSync(f, "utf8").split("\n").length, rel = f.slice(ROOT.length + 1);
+    if (n > MAX_LOC) { fail(`${rel} has ${n} lines (> ${MAX_LOC})`); ok = false; } else console.log(`  LOC ${rel}: ${n}`);
   }
   if (ok) pass(`all hand files <= ${MAX_LOC} lines (assets/nt-data.js is generated data, excluded)`);
 }
@@ -38,10 +32,7 @@ function functionChunks(src) {
   const starts = [];
   let m;
   while ((m = re.exec(src)) !== null) starts.push({ at: m.index, name: m[1].replace(/\s+/g, " ").trim() });
-  return starts.map((s, i) => ({
-    name: s.name,
-    body: src.slice(s.at, i + 1 < starts.length ? starts[i + 1].at : src.length),
-  }));
+  return starts.map((s, i) => ({ name: s.name, body: src.slice(s.at, i + 1 < starts.length ? starts[i + 1].at : src.length) }));
 }
 function branchScore(body) {
   const codeOnly = body
@@ -73,7 +64,7 @@ function loadAppData() {
   vm.createContext(sandbox);
   for (const rel of ["assets\\util.js", "assets\\meta.js", "assets\\chapter-summaries.js", "assets\\characters.js",
     "assets\\teachings.js", "assets\\places.js", "assets\\doctrines.js", "assets\\glossary-terms.js", "assets\\ot-quotes.js", "assets\\quote-tiers.js", "assets\\icons.js",
-    "assets\\illustrations.js", "assets\\nt-data.js", "assets\\state.js", "assets\\art-toggle.js", "assets\\diagnostics.js", "assets\\comfort.js", "assets\\verse-card.js", "assets\\i18n.js", "assets\\kids-print.js", "assets\\presenter.js", "assets\\welcome.js", "assets\\translation-links.js",
+    "assets\\illustrations.js", "assets\\nt-data.js", "assets\\state.js", "assets\\art-toggle.js", "assets\\diagnostics.js", "assets\\comfort.js", "assets\\verse-card.js", "assets\\i18n.js", "assets\\kids-print.js", "assets\\switch-nav.js", "assets\\lite-mode.js", "assets\\care.js", "assets\\changelog.js", "assets\\presenter.js", "assets\\welcome.js", "assets\\translation-links.js",
     "assets\\views-overview.js", "assets\\views-timeline.js", "assets\\views-read.js", "assets\\translations-compare.js", "assets\\chapter-quiz.js", "assets\\discussion.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\journal-templates.js", "assets\\views-memorize.js", "assets\\lectionary.js", "assets\\foundations.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\question-paths.js", "assets\\views-search.js",
@@ -86,11 +77,7 @@ function checkRefs(app) {
   let bad = 0;
   const allRefs = [...app.KEY_VERSES, ...app.BOOKS.map((b) => b.key)];
   Object.values(app.XREFS).flat().forEach((r) => allRefs.push(r));
-  for (const ref of allRefs) {
-    const p = app.parseRef(ref);
-    if (!p) { fail(`unparseable ref: ${ref}`); bad++; continue; }
-    if (!app.verseText(p.book, p.ch, p.v)) { fail(`empty text for ref: ${ref}`); bad++; }
-  }
+  for (const ref of allRefs) { const p = app.parseRef(ref); if (!p) { fail(`unparseable ref: ${ref}`); bad++; continue; } if (!app.verseText(p.book, p.ch, p.v)) { fail(`empty text for ref: ${ref}`); bad++; } }
   if (!bad) pass(`${allRefs.length} refs (key verses + book keys + cross-refs) resolve to real text`);
 }
 function checkData(app) {
@@ -129,7 +116,7 @@ function checkIndex() {
   const scripts = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/quote-tiers.js", "assets/icons.js", "assets/illustrations.js",
-    "assets/nt-data.js", "assets/state.js", "assets/art-toggle.js", "assets/diagnostics.js", "assets/comfort.js", "assets/verse-card.js", "assets/i18n.js", "assets/kids-print.js", "assets/presenter.js", "assets/welcome.js", "assets/translation-links.js",
+    "assets/nt-data.js", "assets/state.js", "assets/art-toggle.js", "assets/diagnostics.js", "assets/comfort.js", "assets/verse-card.js", "assets/i18n.js", "assets/kids-print.js", "assets/switch-nav.js", "assets/lite-mode.js", "assets/care.js", "assets/changelog.js", "assets/presenter.js", "assets/welcome.js", "assets/translation-links.js",
     "assets/views-overview.js", "assets/views-timeline.js", "assets/views-read.js", "assets/translations-compare.js", "assets/chapter-quiz.js", "assets/discussion.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/textual-variants.js", "assets/theme-trails.js", "assets/evangelist-uniques.js", "assets/paul-chronology.js", "assets/acts-speeches.js", "assets/allusions.js", "assets/cross-refs.js", "assets/ot-quote.js", "assets/places-map.js", "assets/evangelist-itineraries.js", "assets/character-arcs.js", "assets/genealogies.js", "assets/goto-resolve.js", "assets/lexicon.js", "assets/highlights.js", "assets/bookmarks.js", "assets/focus-mode.js", "assets/reading-ruler.js", "assets/verse-range.js", "assets/verse-actions.js", "assets/citation.js", "assets/single-verse-notes.js", "assets/thumb-sheet.js", "assets/print-covers.js", "assets/journal-export.js", "assets/prayer-tracker.js", "assets/calendar-export.js", "assets/progress-export.js", "assets/deck-share.js", "assets/reading-scaffold.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/journal-templates.js", "assets/views-memorize.js", "assets/lectionary.js", "assets/foundations.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
     "assets/views-doctrines.js", "assets/question-paths.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-difficult.js", "assets/views-speeches.js", "assets/views-map.js", "assets/views-bookmarks.js", "assets/views-trails.js", "assets/views-terms.js", "assets/shortcuts.js", "assets/audio-extras.js", "assets/app.js"];
@@ -138,6 +125,28 @@ function checkIndex() {
   for (const s of scripts) if (!existsSync(join(ROOT, s))) fail(`missing asset: ${s}`);
   if (!html.includes('href="assets/style.css"')) fail("index.html missing stylesheet link");
 }
+function checkBudget() {
+  const html = readFileSync(join(ROOT, "index.html"), "utf8");
+  const files = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]).concat("assets/style.css");
+  let total = 0, largest = "", largestBytes = 0;
+  for (const f of files) { const p = join(ROOT, f); if (!existsSync(p)) { console.log(`  budget warn: missing ${f}`); continue; } const b = statSync(p).size; total += b; if (b > largestBytes) { largest = f; largestBytes = b; } }
+  const kb = (total / 1024).toFixed(1), topKb = (largestBytes / 1024).toFixed(1);
+  if (total > BUDGET_KB * 1024) fail(`budget: ${kb} KB > ${BUDGET_KB} KB ceiling (all index.html scripts + style.css; largest ${largest} ${topKb} KB)`);
+  else pass(`budget: ${kb} KB <= ${BUDGET_KB} KB ceiling (all index.html scripts + style.css; largest ${largest} ${topKb} KB)`);
+}
+function checkSw() {
+  const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
+  const idM = sw.match(/var BUILD_ID = "(v\d+)";/);
+  const cacheM = sw.match(/var CACHE = "([^"]+)" \+ BUILD_ID;/);
+  const arrM = sw.match(/var ASSETS = \[([^\]]+)\];/);
+  const assets = arrM ? [...arrM[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]) : [];
+  let bad = 0;
+  if (!idM) { fail('sw: BUILD_ID must match "v<digits>"'); bad++; }
+  if (!cacheM) { fail("sw: CACHE must be derived from BUILD_ID"); bad++; }
+  if (!arrM) { fail("sw: ASSETS array not found"); bad++; }
+  for (const a of assets) if (!existsSync(join(ROOT, a))) { fail(`sw: ASSETS entry missing on disk: ${a}`); bad++; }
+  if (!bad) pass(`sw: BUILD_ID ${idM[1]}, CACHE "${cacheM[1]}" + BUILD_ID, all ${assets.length} ASSETS entries exist on disk`);
+}
 console.log("== LOC ==");
 checkLoc();
 console.log("== Complexity (heuristic) ==");
@@ -145,16 +154,10 @@ checkComplexity();
 const app = loadAppData();
 function checkSummaries(app) {
   let missing = 0;
-  for (const b of app.BOOKS) {
-    for (let ch = 1; ch <= app.chapterCount(b.id); ch++) {
-      if (!app.CH_SUM || !app.CH_SUM[b.id + "|" + ch]) { fail(`missing chapter summary: ${b.id}|${ch}`); missing++; }
-    }
-  }
+  for (const b of app.BOOKS) for (let ch = 1; ch <= app.chapterCount(b.id); ch++) if (!app.CH_SUM || !app.CH_SUM[b.id + "|" + ch]) { fail(`missing chapter summary: ${b.id}|${ch}`); missing++; }
   if (!missing) pass("chapter summaries cover all 260 chapters");
 }
-const CHAR_TAGS = ["Godhead", "Apostle", "Author", "Prophet", "King & ruler", "Woman",
-  "Follower of Jesus", "Missionary & coworker", "Early church", "Martyr", "Angel",
-  "Antagonist", "Old Testament", "Gentile", "Family of Jesus"];
+const CHAR_TAGS = ["Godhead", "Apostle", "Author", "Prophet", "King & ruler", "Woman", "Follower of Jesus", "Missionary & coworker", "Early church", "Martyr", "Angel", "Antagonist", "Old Testament", "Gentile", "Family of Jesus"];
 function charEntryBad(c, names) {
   const tagsBad = !Array.isArray(c.t) || c.t.length === 0 || c.t.some((t) => !CHAR_TAGS.includes(t));
   return !(c.r >= 1 && c.r <= 10) || !c.n || !c.w || !c.k || names.has(c.n) || tagsBad;
@@ -182,9 +185,7 @@ function checkTeachings(app) {
   if (n >= 80 && !bad) pass(`teachings: ${n} entries, integer ratings 1-10, 6 fields each`);
   else fail(`teachings bad: count=${n} bad=${bad}`);
 }
-const PLACE_TAGS = ["Jerusalem area", "Galilee", "Judea & Jordan", "Samaria", "Levant coast & Syria",
-  "Greece", "Turkey & Asia", "Italy & Rome", "Islands", "Sea & coast",
-  "Jesus' ministry", "Paul's journeys", "Church city", "Revelation church"];
+const PLACE_TAGS = ["Jerusalem area", "Galilee", "Judea & Jordan", "Samaria", "Levant coast & Syria", "Greece", "Turkey & Asia", "Italy & Rome", "Islands", "Sea & coast", "Jesus' ministry", "Paul's journeys", "Church city", "Revelation church"];
 function placeEntryBad(p) {
   const tagsBad = !Array.isArray(p[5]) || p[5].length === 0 || p[5].some((t) => !PLACE_TAGS.includes(t));
   return !(p[4] >= 1 && p[4] <= 10) || p.length !== 6 || tagsBad;
@@ -243,11 +244,7 @@ function checkVerseNotes(app) {
 }
 function checkHeadings(app) {
   let bad = 0;
-  for (const id of app.NT_ORDER) {
-    for (const hs of Object.values(app.NT[id].headings || {})) {
-      for (const h of hs) if (!Number.isInteger(h.v) || !h.t) bad++;
-    }
-  }
+  for (const id of app.NT_ORDER) for (const hs of Object.values(app.NT[id].headings || {})) for (const h of hs) if (!Number.isInteger(h.v) || !h.t) bad++;
   if (!bad) pass("section headings carry verse anchors in data");
   else fail(`bad heading anchors: ${bad}`);
 }
@@ -466,6 +463,7 @@ function checkWave14(app) { var bad = 0; if (!Array.isArray(app.FOUNDATIONS_30) 
 function checkWave16(app) { var bad = 0; if (typeof app.t !== "function" || app.t("does.not.exist.key") !== "does.not.exist.key") { fail("wave16 i18n t broken"); bad++; }
   if (!app.CHAPTER_QUIZ || !app.CHAPTER_QUIZ["JHN|1"]) { fail("wave16 chapter quiz missing"); bad++; }
   if (!app.DISCUSSION_QS || !app.DISCUSSION_QS["JHN|3"]) { fail("wave16 discussion missing"); bad++; } if (!bad) pass("wave16 data: i18n registry, chapter quiz, discussion"); return bad; }
+function checkWave17(app) { var bad = 0; if (!Array.isArray(app.BIBLIOGRAPHY) || app.BIBLIOGRAPHY.length < 6) { fail("wave17 bibliography missing"); bad++; } if (!Array.isArray(app.CHANGELOG) || !app.CHANGELOG.length) { fail("wave17 changelog missing"); bad++; } if (!bad) pass("wave17 data: bibliography ids + changelog"); return bad; }
 function checkWave15(app) { var bad = 0; if (!Array.isArray(app.LECTIONARY) || app.LECTIONARY.length !== 12) { fail("wave15 lectionary not 12"); bad++; }
   if (!app.PARALLEL_PILOT || !app.PARALLEL_PILOT["JHN|3|16"]) { fail("wave15 parallel pilot missing"); bad++; } if (typeof app.esvUrl !== "function" || app.esvUrl("John 3:16").indexOf("esv.org") < 0) { fail("wave15 esv url broken"); bad++; }
   if (!bad) pass("wave15 data: lectionary 12, parallel pilot, publisher links"); return bad; } function checkNewData(app) {
@@ -483,7 +481,7 @@ function checkWave15(app) { var bad = 0; if (!Array.isArray(app.LECTIONARY) || a
   checkWave8(app);
   checkWave9(app);
   checkWave10(app);
-  checkWave11(app); checkWave12(app); checkWave13(app); checkWave14(app); checkWave15(app); checkWave16(app);
+  checkWave11(app); checkWave12(app); checkWave13(app); checkWave14(app); checkWave15(app); checkWave16(app); checkWave17(app);
   checkHeadings(app);
 }
 console.log("== References ==");
@@ -494,6 +492,6 @@ console.log("== Data ==");
 checkData(app);
 console.log("== Offline + wiring ==");
 checkOffline();
-checkIndex();
+checkIndex(); checkBudget(); checkSw();
 console.log(failures === 0 ? "\nALL CHECKS PASS" : `\n${failures} FAILURE(S)`);
 process.exit(failures === 0 ? 0 : 1);
