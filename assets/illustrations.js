@@ -113,14 +113,18 @@ NTApp.illo = function (name) {
     "0 0 120 120");
   return NTApp.illo("scroll");
 };
-/* US-185 pilot: chapter-head illustrations for John only (21 chapters).
-   Each scene is a small original geometric motif in the same stroke style
-   as hero/dove above (classes .a/.s/.l), at most 8 SVG elements. Books
-   other than JHN, and chapters outside 1-21, return "" so the Reader shows
-   no art rather than borrowed art. Alt text lives in NTApp.ILLO_ALT under
-   keys JHN1..JHN21. views-overview.js replaces ILLO_ALT wholesale after
-   this file loads, so chapterHeadArt re-merges the John entries on each
-   call (chapterHeadMergeAlt) and wraps the SVG with role="img". */
+/* US-185: chapter-head illustrations. John keeps its 21 unique per-chapter
+   scenes (the EPIC pilot); every other book now has one unique per-book
+   motif (BOOK_HEAD_ART below, <=8 SVG elements, classes .a/.s/.l) shown at
+   each of its chapters, so no chapter shows borrowed art from another book.
+   Per-chapter scenes beyond John are NOT claimed: the EPIC proved the pilot
+   first "before scaling to all 260 chapters", and the alt text says "(book
+   motif)" rather than inventing a chapter scene. Unknown books and chapters
+   outside BOOK_CHAPTERS return "". Alt text lives in NTApp.ILLO_ALT under
+   keys JHN1..JHN21 and per-book ids. views-overview.js replaces ILLO_ALT
+   wholesale after this file loads, so chapterHeadArt re-merges the head-art
+   entries on each call (chapterHeadMergeAlt) and wraps the SVG with
+   role="img" (art-off hiding is the existing .chapter-head CSS pattern). */
 var JOHN_HEAD_ART = {
   1: '<path class="l" d="M16 100h208"/>' +
     '<path class="l" d="M36 18l7 9M58 12v11M80 18l-7 9"/>' +
@@ -254,26 +258,96 @@ var JOHN_HEAD_ALT = {
   JHN20: "Illustration for John 20: an empty arched tomb at sunrise beside garden flowers, recalling the resurrection morning.",
   JHN21: "Illustration for John 21: a boat, a fish and a charcoal fire on the shore, recalling breakfast by the sea and the restoration of Peter."
 };
-NTApp.ILLO_ALT = Object.assign({}, NTApp.ILLO_ALT || {}, JOHN_HEAD_ALT);
+/* US-185 scaling slice: one unique hand-SVG motif per remaining book (John
+   above keeps per-chapter scenes), same 240x120 viewBox and .a/.s/.l stroke
+   style, at most 8 elements and a few hundred bytes each (limit 10 KB). */
+var BOOK_HEAD_ART = {
+  MAT: '<path class="l" d="M16 100h208"/><path class="l" d="M70 96V56l24 16 26-30 26 30 24-16v40z"/><path class="l" d="M92 84h56"/><path class="a" d="M120 20l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>',
+  MRK: '<path class="l" d="M16 100h208"/><path class="l" d="M34 58h60M26 74h64M40 90h52"/><path class="l" d="M168 100V30M146 52h44"/><path class="a" d="M200 68l3 6 6 3-6 3-3 6-3-6-6-3 6-3z"/>',
+  LUK: '<path class="l" d="M16 100h208"/><path class="l" d="M104 100l10-34h12l10 34M116 84h8M118 72h4"/><circle class="a" cx="192" cy="30" r="12"/>',
+  ACT: '<path class="l" d="M16 100h208"/><path class="l" d="M104 100l14-48M136 100l-14-48M120 84v-6M120 68v-6"/><path class="l" d="M48 40c10-8 22-8 30 0M162 40c10-8 22-8 30 0"/><path class="a" d="M120 14c8 10 12 16 10 24-2 7-8 10-10 10s-8-3-10-10c-2-8 2-14 10-24z"/>',
+  ROM: '<path class="l" d="M16 100h208"/><path class="l" d="M120 100V38M96 100h48"/><path class="l" d="M72 38h96M72 38l-10 16M72 38l10 16M168 38l-10 16M168 38l10 16"/><path class="s" d="M54 54h36c0 10-8 16-18 16s-18-6-18-16zM150 54h36c0 10-8 16-18 16s-18-6-18-16z"/><circle class="a" cx="120" cy="30" r="6"/>',
+  "1CO": '<path class="l" d="M16 100h208"/><path class="a" d="M80 44h48c0 18-10 30-24 30s-24-12-24-30z"/><path class="l" d="M104 74v16M92 96h24"/><path class="s" d="M140 96c-4-14 6-26 20-26 12 0 20 10 18 26z"/><path class="l" d="M152 82l6 6M164 80l5 6"/>',
+  "2CO": '<path class="l" d="M16 100h208"/><path class="l" d="M104 100V62c0-8 6-12 16-12s16 4 16 12v38zM100 50h40"/><path class="l" d="M120 58l-6 12 8 8-4 12"/><path class="l" d="M94 26l6 10M146 26l-6 10"/><path class="a" d="M120 12l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
+  GAL: '<path class="l" d="M16 100h208"/><path class="l" d="M64 100V44M176 100V44"/><path class="l" d="M64 44h44M132 44h44M112 44l-8 12 10 8M128 44l8 12-10 8"/><path class="a" d="M116 74l3 6-3 8-3-8zM132 70l3 6-3 8-3-8z"/>',
+  EPH: '<path class="l" d="M16 100h208"/><path class="l" d="M94 48h52v28c0 14-12 22-26 28-14-6-26-14-26-28z"/><path class="a" d="M120 62v24M108 72h24"/><path class="l" d="M196 100V40M188 52h16"/>',
+  PHP: '<path class="l" d="M16 100h208"/><path class="l" d="M52 96c18-30 48-46 84-46"/><path class="l" d="M84 68c-12-2-20 2-24 10 8 4 18 2 24-4zM112 56c-10-6-20-6-27 0 6 7 16 8 23 4zM140 52c-6-10-6-20-1-27 7 6 9 16 6 25z"/><circle class="a" cx="104" cy="84" r="7"/><circle class="a" cx="128" cy="74" r="7"/><circle class="a" cx="152" cy="64" r="7"/>',
+  COL: '<path class="l" d="M40 108h160"/><path class="l" d="M120 96V58M120 72c-8-6-14-14-16-24M120 66c8-6 14-14 16-24M120 58V40"/><circle class="s" cx="102" cy="36" r="16"/><circle class="s" cx="138" cy="36" r="16"/><circle class="s" cx="120" cy="24" r="15"/><path class="l" d="M120 96c-8 6-16 8-24 6M120 96c8 6 16 8 24 6M120 96v12"/>',
+  "1TH": '<path class="l" d="M16 100h208"/><path class="a" d="M44 62l52-10v28L44 78z"/><path class="l" d="M96 52v28M44 56v28M30 50v40"/><path class="s" d="M150 100c-14 0-24-8-24-18 0-9 7-16 16-17 3-8 11-13 20-13 10 0 18 7 20 16 9 1 15 8 15 16 0 9-9 16-21 16z"/>',
+  "2TH": '<path class="l" d="M16 100h208"/><path class="l" d="M96 100l10-52h28l10 52M106 48h28"/><path class="l" d="M100 40h6v8h-6zM117 40h6v8h-6zM134 40h6v8h-6z"/><path class="a" d="M120 14c6 8 9 13 7 19-2 5-6 7-7 7s-5-2-7-7c-2-6 1-11 7-19z"/><path class="l" d="M70 32c6-6 14-8 22-6M170 26c8-2 16 0 22 6"/>',
+  "1TI": '<path class="l" d="M16 100h208"/><path class="l" d="M64 84c-14-16-14-38 0-54M128 84c14-16 14-38 0-54M88 92h16"/><circle class="a" cx="96" cy="58" r="8"/><rect class="l" x="150" y="36" width="52" height="56" rx="4"/><path class="a" d="M162 52h28M162 64h28M162 76h18"/>',
+  "2TI": '<path class="l" d="M16 100h208"/><circle class="l" cx="64" cy="64" r="12"/><circle class="l" cx="90" cy="64" r="12"/><path class="l" d="M136 92V56l18 12 18-22 18 22 18-12v36z"/><path class="a" d="M136 80h72M172 18l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
+  TIT: '<path class="s" d="M36 100c16-20 36-28 58-26 26 2 44 12 56 26z"/><path class="l" d="M96 88c-2-14 0-26 6-36"/><path class="l" d="M102 52c-10-8-22-10-32-6M102 52c-4-12-2-22 6-30M102 52c8-10 18-14 28-12M102 52c10-4 20-3 28 3"/><circle class="a" cx="190" cy="32" r="13"/><path class="l" d="M16 108c14-7 28-7 42 0s28 7 42 0 28-7 42 0 28 7 42 0 24-5 40-2"/>',
+  PHM: '<path class="l" d="M16 108h208"/><rect class="l" x="56" y="44" width="96" height="56" rx="4"/><path class="l" d="M56 48l48 32 48-32"/><path class="a" d="M104 92c-10-8-14-14-10-20 3-5 10-4 10 2 0-6 7-7 10-2 4 6 0 12-10 20z"/><path class="l" d="M176 52c10-8 22-8 32 0M184 62c8-5 16-5 24 0"/>',
+  HEB: '<path class="l" d="M16 108h208"/><path class="s" d="M56 16h52v72H56zM184 16h-52v72h52z"/><path class="l" d="M120 34v52M104 52h32M120 86c-14 0-24-8-26-20M120 86c14 0 24-8 26-20"/><path class="l" d="M94 66l-2 10 10-4M146 66l2 10-10-4"/><circle class="a" cx="120" cy="26" r="7"/>',
+  JAS: '<path class="l" d="M16 108h208"/><rect class="l" x="88" y="22" width="64" height="72" rx="6"/><path class="l" d="M112 94h16l4 14H108zM100 74l28-28"/><path class="a" d="M128 40l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
+  "1PE": '<path class="s" d="M40 104c26-14 120-20 160-8v8H40z"/><path class="l" d="M84 96V58l36-24 36 24v38M104 96V70h32v26"/><path class="a" d="M120 22v12M114 28h12"/><rect class="a" x="162" y="78" width="16" height="16"/>',
+  "2PE": '<path class="l" d="M16 104h208"/><path class="l" d="M96 96V52h48v44M104 52l16-22 16 22M96 70h48"/><path class="a" d="M120 62c5 7 7 10 5 15-2 4-8 4-10 0-2-5 0-8 5-15z"/><path class="l" d="M108 96h24l4 10h-32z"/><path class="a" d="M184 24l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/>',
+  "1JN": '<path class="l" d="M40 104h160"/><path class="l" d="M120 8v10M80 18l6 8M160 18l-6 8"/><path class="a" d="M120 92c-26-16-42-32-42-50 0-14 10-24 22-24 9 0 16 5 20 12 4-7 11-12 20-12 12 0 22 10 22 24 0 18-16 34-42 50z"/>',
+  "2JN": '<path class="l" d="M72 100V36M168 100V36M64 36h112M64 100h112"/><path class="l" d="M120 36v6"/><path class="a" d="M120 76c-14-9-22-17-22-26 0-7 5-12 11-12 5 0 9 3 11 7 2-4 6-7 11-7 6 0 11 5 11 12 0 9-8 17-22 26z"/>',
+  "3JN": '<path class="l" d="M76 104h96"/><path class="s" d="M96 100V34h48v66z"/><path class="l" d="M92 100V28h56v72M148 100V32l34-8v76z"/><circle class="a" cx="156" cy="64" r="4"/>',
+  JUD: '<path class="l" d="M40 100V64h160v36M40 82h160M70 64v18M100 82v18M130 64v18M160 82v18"/><path class="l" d="M120 64V48M108 40h24l-6 12h-12z"/><path class="a" d="M120 8c8 10 11 16 9 24-2 6-7 9-9 9s-7-3-9-9c-2-8 1-14 9-24z"/>',
+  REV: '<path class="l" d="M48 104V40c0-20 32-36 72-36s72 16 72 36v64"/><path class="l" d="M84 100c0-32 14-54 36-66 22 12 36 34 36 66M100 100c0-22 8-38 20-48 12 10 20 26 20 48"/><path class="l" d="M76 100h88"/><circle class="a" cx="120" cy="72" r="9"/><path class="a" d="M72 24l3 6-3 4-3-4zM96 18l3 6-3 4-3-4zM120 16l3 6-3 4-3-4zM144 18l3 6-3 4-3-4zM168 24l3 6-3 4-3-4z"/>'
+};
+var BOOK_HEAD_ALT = {
+  MAT: "a crown over a banded scroll, recalling Jesus as King and Teacher in Matthew.",
+  MRK: "speed strokes racing toward a cross, recalling the fast-paced story of the suffering Son of God in Mark.",
+  LUK: "a road climbing toward the sun, recalling the Savior who seeks the lost in Luke.",
+  ACT: "a road narrowing toward a flame, recalling the Spirit-filled journeys of Acts.",
+  ROM: "balanced scales, recalling righteousness and the gospel in Romans.",
+  "1CO": "a cup and a loaf, recalling the Lord's table and the church's shared life in 1 Corinthians.",
+  "2CO": "a cracked clay jar with light shining above it, recalling treasure in jars of clay in 2 Corinthians.",
+  GAL: "a snapped wooden yoke, recalling freedom from the law in Galatians.",
+  EPH: "a shield and sword, recalling the armor of God in Ephesians.",
+  PHP: "an olive branch with ripe olives, recalling joy and partnership in Philippians.",
+  COL: "a rooted tree, recalling being rooted and built up in Christ in Colossians.",
+  "1TH": "a trumpet beside a cloud, recalling the Lord's coming in 1 Thessalonians.",
+  "2TH": "a watchtower beacon, recalling watchfulness in 2 Thessalonians.",
+  "1TI": "a laurel wreath beside a written scroll, recalling disciplined ministry in 1 Timothy.",
+  "2TI": "a chain beside a crown, recalling enduring faithfulness in 2 Timothy.",
+  TIT: "a palm on an island under the sun, recalling good works in Crete in Titus.",
+  PHM: "a sealed letter with a heart, recalling Paul's appeal for Onesimus in Philemon.",
+  HEB: "parted curtains with an anchor in the light, recalling the veil and our sure hope in Hebrews.",
+  JAS: "a hand mirror with a bright star, recalling looking into the mirror of the word in James.",
+  "1PE": "a house built on rock with a cornerstone, recalling living stones in 1 Peter.",
+  "2PE": "a shaded lamp under a bright morning star, recalling the prophetic word in 2 Peter.",
+  "1JN": "a heart shining with light, recalling God as light and love in 1 John.",
+  "2JN": "a heart hanging in a gateway, recalling truth and love together in 2 John.",
+  "3JN": "an open door with light inside, recalling hospitality in 3 John.",
+  JUD: "a torch flame over a city wall, recalling contending for the faith in Jude.",
+  REV: "a throne within an open doorway ringed with lamps, recalling the throne room and the open door in Revelation."
+};
+NTApp.ILLO_ALT = Object.assign({}, NTApp.ILLO_ALT || {}, JOHN_HEAD_ALT, BOOK_HEAD_ALT);
+/* Chapter counts per book (sum 260, matching nt-data.js); used only to reject
+   out-of-range chapters, so this file need not wait for nt-data.js to load. */
+var BOOK_CHAPTERS = { MAT: 28, MRK: 16, LUK: 24, JHN: 21, ACT: 28, ROM: 16, "1CO": 16, "2CO": 13, GAL: 6, EPH: 6, PHP: 4, COL: 4, "1TH": 5, "2TH": 3, "1TI": 6, "2TI": 4, TIT: 3, PHM: 1, HEB: 13, JAS: 5, "1PE": 5, "2PE": 3, "1JN": 5, "2JN": 1, "3JN": 1, JUD: 1, REV: 22 };
+function bookHeadAltText(bookId, ch) {
+  var book = NTApp.bookById ? NTApp.bookById(bookId) : null;
+  var name = book && book.name ? book.name : bookId;
+  return "Illustration for " + name + " " + ch + " (book motif): " + (BOOK_HEAD_ALT[bookId] || "book motif.");
+}
 function chapterHeadMergeAlt() {
-  NTApp.ILLO_ALT = Object.assign({}, NTApp.ILLO_ALT || {}, JOHN_HEAD_ALT);
+  NTApp.ILLO_ALT = Object.assign({}, NTApp.ILLO_ALT || {}, JOHN_HEAD_ALT, BOOK_HEAD_ALT);
 }
 NTApp.chapterHeadArt = function (bookId, ch) {
-  if (String(bookId || "").toUpperCase() !== "JHN") return "";
+  var id = String(bookId || "").toUpperCase();
   var n = Number(ch);
-  if (n !== Math.floor(n) || n < 1 || n > 21) return "";
-  var body = JOHN_HEAD_ART[n];
-  if (!body) return "";
+  if (n !== Math.floor(n) || n < 1) return "";
+  var body = id === "JHN" ? JOHN_HEAD_ART[n] : BOOK_HEAD_ART[id];
+  var max = BOOK_CHAPTERS[id];
+  if (!body || !max || n > max) return "";
   chapterHeadMergeAlt();
-  var altTxt = JOHN_HEAD_ALT["JHN" + n] || "";
+  var altTxt = id === "JHN" ? (JOHN_HEAD_ALT["JHN" + n] || "") : bookHeadAltText(id, n);
   if (NTApp.esc) altTxt = NTApp.esc(altTxt);
   return '<svg class="illo chapter-head" viewBox="0 0 240 120" fill="none" role="img" aria-label="' + altTxt + '" focusable="false">' + body + "</svg>";
 };
 NTApp.chapterHeadAlt = function (bookId, ch) {
-  if (String(bookId || "").toUpperCase() !== "JHN") return "";
+  var id = String(bookId || "").toUpperCase();
   var n = Number(ch);
-  if (n !== Math.floor(n) || n < 1 || n > 21) return "";
-  return JOHN_HEAD_ALT["JHN" + n] || "";
+  if (n !== Math.floor(n) || n < 1) return "";
+  var max = BOOK_CHAPTERS[id];
+  if (!max || n > max) return "";
+  return id === "JHN" ? (JOHN_HEAD_ALT["JHN" + n] || "") : bookHeadAltText(id, n);
 };
 /* US-041 hand-SVG slice. BLOCKED remainder: EPIC acceptance asks for real
    licensed photographs (Pool of Bethesda) and a manuscript facsimile

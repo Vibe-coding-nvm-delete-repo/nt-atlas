@@ -324,13 +324,13 @@ function wireFlashcards(el, refs) {
     if (mzShowEmpty(ref)) return;
     mzShowCard(ref);
     function mzShowEmpty(ref) { var mw0 = el.querySelector("#fcDeckMoveWrap"); if (mw0) mw0.innerHTML = "";
-      if (!refs.length) { txtEl.textContent = "No cards yet. Star a verse while reading."; btnsEl.innerHTML = ""; return true; }
+      if (!refs.length) { var mzAct0 = "<p class='row'><button type='button' class='btn' style='min-height:44px;min-width:44px' data-open='JHN|1'>Open a passage in Read</button></p>"; if (typeof NTApp.emptyStateHtml === "function") { txtEl.innerHTML = NTApp.emptyStateHtml("due", { why: "No cards yet. Star a verse while reading.", actionHtml: mzAct0 }); if (NTApp.wireOpenChips) NTApp.wireOpenChips(el); } else { txtEl.innerHTML = "<p class='muted'>No cards yet. Star a verse while reading.</p>" + mzAct0; if (NTApp.wireOpenChips) NTApp.wireOpenChips(el); } btnsEl.innerHTML = ""; return true; }
       if (!ref) {
         var doneTxt = doneTodayText(refs);
         if (doneTxt) { refEl.textContent = "Done for today"; txtEl.textContent = doneTxt; metaEl.textContent = ""; btnsEl.innerHTML = ""; return true; }
-        refEl.textContent = "All caught up"; txtEl.innerHTML = '<div style="max-width:130px;margin:0 auto">' + NTApp.illo("dove") + "</div><div style='margin-top:8px'>Nothing is due right now. " + NTApp.esc(nextDueText(refs)) + "</div>";
-        metaEl.textContent = "Come back when the next card is due, or review the weakest cards anyway."; btnsEl.innerHTML = "<button type='button' class='btn' id='fcAnyway'>Review weakest anyway</button>";
-        btnsEl.querySelector("#fcAnyway").addEventListener("click", function () { NTApp.state.reviewAnyway = true; NTApp.state.cardShown = false; show(); });
+        var mzHas = typeof NTApp.emptyStateHtml === "function", mzAct1 = "<button type='button' class='btn' id='fcAnyway'>Review weakest anyway</button>"; refEl.textContent = "All caught up"; txtEl.innerHTML = mzHas ? NTApp.emptyStateHtml("due", { why: "Nothing is due right now. " + nextDueText(refs), actionHtml: mzAct1 }) : '<div style="max-width:130px;margin:0 auto">' + NTApp.illo("dove") + "</div><div style='margin-top:8px'>Nothing is due right now. " + NTApp.esc(nextDueText(refs)) + "</div>";
+        metaEl.textContent = "Come back when the next card is due, or review the weakest cards anyway."; btnsEl.innerHTML = mzHas ? "" : mzAct1;
+        var mzAnyway = el.querySelector("#fcAnyway"); if (mzAnyway) mzAnyway.addEventListener("click", function () { NTApp.state.reviewAnyway = true; NTApp.state.cardShown = false; show(); });
         return true;
       }
       return false;

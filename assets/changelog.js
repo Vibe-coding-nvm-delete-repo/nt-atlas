@@ -38,55 +38,55 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
 /* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
-  {
-    id: "wave-33", version: "On-demand notes, WebDAV sync & test harness", date: "Wave 33",
+  { id: "wave-34", version: "Book art everywhere & Spanish Reader", date: "Wave 34",
+    bullets: [
+      "Every book now opens with its own hand-drawn head illustration — all 260 chapters covered — and the remaining empty states (Memorize with no cards or nothing due, and no active plan) get illustrations with a plain reason and a working next step; a notes illustration now stands ready for any chapter that ever lacks notes.",
+      "The Reader's chrome — pickers, transport, voice, font and spacing controls — now follows your language setting (English and Spanish), joining the Missing view and notices translated earlier.",
+      "Developer testing gains committed screenshot baselines, a Chromium + WebKit browser matrix, and extra phone-viewport smoke passes in the headless harness."
+    ]
+  },
+  { id: "wave-33", version: "On-demand notes, WebDAV sync & test harness", date: "Wave 33",
     bullets: [
       "Verse notes for Acts, the later Paul letters, Hebrews–Jude and Revelation now load when you open those books instead of at startup, joining the other optional modules deferred in wave 32.",
       "Bring your own WebDAV server to sync backups between devices: server and username are saved on this device only, the password is asked fresh each sync and never stored, remote backups merge with an undo snapshot, and failures queue for retry.",
       "New developer tooling: a headless browser smoke harness, an accessibility checker (static + axe), a performance baseline report, and a data-pack card in Diagnostics that can verify all 7,941 bundled verses against their hashes in your browser."
     ]
   },
-  {
-    id: "wave-32", version: "Faster first load & empty states", date: "Wave 32",
+  { id: "wave-32", version: "Faster first load & empty states", date: "Wave 32",
     bullets: [
       "Fifteen optional modules (exports, QR, picture-in-picture, notices and more) now load quietly after first paint instead of blocking the cold start — about 248 KB less upfront; everything still works offline once loaded. Large downloads on slow connections now ask first with the size in KB.",
       "Empty states gain small illustrations with a plain reason and a working next action — wired first for search, bookmarks and finished quizzes — and place cards gain hand-drawn SVG scene marks where licensed photos are not available.",
       "The checker now also verifies every Old Testament quote target exists, and progress can be exported as a study bundle or cohort roster (counts only, no note text)."
     ]
   },
-  {
-    id: "wave-31", version: "Care requests, guardian PIN & flagged verses", date: "Wave 31",
+  { id: "wave-31", version: "Care requests, guardian PIN & flagged verses", date: "Wave 31",
     bullets: [
       "Care requests can be marked shared (visible in the care panel on this device) or private, and revoked any time; notes and prayers marked device-only are never included in backups, even when private notes are.",
       "Guardians can record consent and set a local PIN for the children's reading bands (a deterrent on this device, not strong security), withdraw consent to erase held signals, and give each child their own profile. Flagged verses show a preview card in younger bands with Skip for now and Tell a grown-up.",
       "Bibliography exports now carry the sourced BSB organisation/URL (corporate author in CSL) with honest omissions elsewhere, and the data pack also ships a USFM text with licence/citation sidecars and checksums for every file."
     ]
   },
-  {
-    id: "wave-30", version: "ePub export, evidence pack & project docs", date: "Wave 30",
+  { id: "wave-30", version: "ePub export, evidence pack & project docs", date: "Wave 30",
     bullets: [
       "Export the current book as an ePub for your ebook reader (headings, summaries and your chapter notes included; private notes stay out unless you include them), and download an evidence pack (storage inventory, counts and settings — never your notes or prayers) for support.",
       "Every backup and import now states its scope plainly: backups cover all profiles; imports restore per profile (merge keeps your active profile, replace switches to the backup's active profile and warns about profiles it drops). LICENSE and NOTICE files document what is bundled and that the project licence choice is still the maintainer's to make; the ethics charter, code of conduct, contributing guide and credits registry are published."
     ]
   },
-  {
-    id: "wave-29", version: "Care plans, guest sessions & full quiz coverage", date: "Wave 29",
+  { id: "wave-29", version: "Care plans, guest sessions & full quiz coverage", date: "Wave 29",
     bullets: [
       "Care: pick a situation (grief, anxiety, illness, loneliness and more) to generate a care plan with passages and reasons, an opening line, listening questions and a printable participant page; dated check-in intentions can be completed or snoozed and surface when due.",
       "Try the app as a guest: a guest session discards its changes on exit and never writes them to storage; deleting a custom deck moves its cards back to the main deck. Children get a Tell a grown-up button that queues a private signal for the guardian.",
       "Chapter quizzes now cover every chapter (summary-built questions labelled honestly where no curated quiz exists) with an Explain it back self-check; every verse note shows its dataset source, an errata log lives in docs, and versioned static JSON endpoints with an OpenAPI description are generated from the text."
     ]
   },
-  {
-    id: "wave-28", version: "Profiles, full lectionary & import choices", date: "Wave 28",
+  { id: "wave-28", version: "Profiles, full lectionary & import choices", date: "Wave 28",
     bullets: [
       "Separate profiles per person (switch or create in What am I missing?) keep each reader's cards, progress, notes and prayers apart while settings stay shared.",
       "The lectionary now covers a full 52-Sunday year with Old Testament and psalm references (see your Bible for those texts), original collects, and a daily morning/evening office cycle.",
       "Backup import previews per-section differences (chapters, starred verses, card conflicts with mine/backup values, notes) with keep/skip choices and a keep-both mode for notes; notices storage-key descriptions now read in Spanish too, and the next book's first chapter page prefetches quietly on idle when your connection allows."
     ]
   },
-  {
-    id: "wave-27", version: "Prerendered pages, encrypted backups & anchors", date: "Wave 27",
+  { id: "wave-27", version: "Prerendered pages, encrypted backups & anchors", date: "Wave 27",
     bullets: [
       "A prerender build now generates a crawlable page per chapter and per book (287 pages with canonical URLs, structured data, breadcrumbs and verse lists) that search engines can index while still opening the full app; every verse also has a stable anchor id like john-1-14.",
       "Backups can be encrypted with a passphrase (AES-GCM, nothing leaves the device) and decrypted on import with the same preview and undo flow; marking a chapter read now hints at the three pray-this-passage prompts in the prayer card.",

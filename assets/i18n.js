@@ -1,23 +1,16 @@
 "use strict";
-/* US-022 i18n FOUNDATION slice (honest scope): externalized chrome-string
-   registry (en + es) for ~40 high-traffic labels, NTApp.t/setLang, and RTL
-   direction support via dir/lang on <html>. NOT full US-022: view bodies and
-   dynamically built strings in app.js/views-*.js are untranslated, there is
-   no settings UI here (parent wires the toggle: set ui.lang/ui.rtl, then call
-   NTApp.setLang(code) / NTApp.applyDir()), and CSS logical-property flipping
-   is parent scope (this file only sets dir/lang attributes). US-022
-   notices slice: notices.* keys (en+es) cover the Notices sheet title,
-   Close, intro, section headings and section paragraphs (markup kept in
-   the values, inserted raw by notices.js). Storage-key descriptions
-   use notices.key.<slug> (en+es), slug-matched to notices.js entries.
-   Bible text stays BSB English: BSB is the only bundled translation, other
-   translations are link-out/user-supplied per US-022, and no hreflang is
-   emitted anywhere because no translated URLs ship.
-   Load after state.js (reads NTApp.S.ui.lang / ui.rtl, both already
-   whitelisted by pickUiProgress). Self-wires applyDir+applyChromeI18n on
-   DOMContentLoaded. applyChromeI18n stamps [data-i18n] text, [data-i18n-aria]
-   aria-labels, and #tabs [data-view] buttons (keys view.<id>); never tag #speakBtn or
-   #listenBarBtn, whose labels views-read.js owns (Listen/Pause/Resume). */
+/* US-022 i18n slice: chrome-string registry (en+es), NTApp.t/setLang, RTL dir/lang on <html>.
+   NOT full US-022: Bible text stays BSB English (only bundled translation; others link-out),
+   no hreflang (no translated URLs), view bodies beyond wired chrome remain English.
+   notices.* keys cover the Notices sheet; notices.key.<slug> matches notices.js entries.
+   read.* keys cover views-read.js chrome controls (pickers, nav/transport buttons, find/mini
+   bars) via rT(key, enFallback) there; card body copy, help paragraph and toasts stay English.
+   missing.* keys cover Missing-view titles/buttons wired with data-i18n in views-missing.js.
+   Parent wires toggle: set ui.lang/ui.rtl, then NTApp.setLang(code) / NTApp.applyDir().
+   CSS logical-property flipping is parent scope (this file sets dir/lang only).
+   Load after state.js (reads NTApp.S.ui.lang/ui.rtl). Self-wires on DOMContentLoaded.
+   applyChromeI18n stamps [data-i18n]/[data-i18n-aria] and #tabs [data-view]; never tag
+   #speakBtn/#listenBarBtn, whose labels views-read.js owns (Listen/Pause/Resume). */
 var NTApp = (typeof window !== "undefined" ? window : globalThis).NTApp || {};
 if (typeof window !== "undefined") window.NTApp = NTApp; else globalThis.NTApp = NTApp;
 
@@ -31,24 +24,11 @@ NTApp.STRINGS = {
     "brand.tagline": "All 27 books, visualized",
     "nav.sections": "Sections",
     "skip.content": "Skip to content",
-    "view.overview": "See it all",
-    "view.read": "Read",
-    "view.parallels": "Gospel parallels",
-    "view.characters": "Characters",
-    "view.teachings": "Teachings of Jesus",
-    "view.places": "Places",
-    "view.doctrines": "Core doctrines",
-    "view.quotes": "OT quotes in NT",
-    "view.memorize": "Memorize",
-    "view.plans": "Reading plans",
-    "view.search": "Search",
-    "view.missing": "What am I missing?",
-    "view.symbols": "Symbols",
-    "view.difficult": "Hard passages",
-    "view.speeches": "Acts speeches",
-    "view.map": "Map",
-    "view.trails": "Theme trails",
-    "view.bookmarks": "Bookmarks",
+    "view.overview": "See it all", "view.read": "Read", "view.parallels": "Gospel parallels", "view.characters": "Characters",
+    "view.teachings": "Teachings of Jesus", "view.places": "Places", "view.doctrines": "Core doctrines", "view.quotes": "OT quotes in NT",
+    "view.memorize": "Memorize", "view.plans": "Reading plans", "view.search": "Search", "view.missing": "What am I missing?",
+    "view.symbols": "Symbols", "view.difficult": "Hard passages", "view.speeches": "Acts speeches", "view.map": "Map",
+    "view.trails": "Theme trails", "view.bookmarks": "Bookmarks",
     "action.listen": "Listen",
     "action.pause": "Pause",
     "action.resume": "Resume",
@@ -159,14 +139,10 @@ NTApp.STRINGS = {
     "notices.contactTitle": "Contact &amp; feedback",
     "notices.contactRoute": "This reader publishes no separate contact address, so none is printed here. To send feedback, raise a licensing objection, or report a suspected security flaw, use the feedback route on <b>the project page where you found this reader</b>.",
     "notices.contactSafe": "Please do not include your notes or prayers in a report. The diagnostic bundle from the <b>What am I missing?</b> tab (counts and sizes only) is safe to attach. No acknowledgement or resolution time is promised here, because none is stated here.",
-    "notices.key.v2": "main store: cards, favourites, reading progress, plans, prayers, notes, display preferences",
-    "notices.key.v1": "earlier main store, kept only for migration",
-    "notices.key.bookmarks-v1": "bookmarked verses",
-    "notices.key.highlights-v1": "highlight colour per verse",
-    "notices.key.prayers-v1": "the prayer tracker's copy of your prayers",
-    "notices.key.mnemonics": "your memory hooks for verses",
-    "notices.key.leech": "hard-card flags per verse",
-    "notices.key.cloze": "your chosen cloze phrases per verse",
+    "notices.key.v2": "main store: cards, favourites, reading progress, plans, prayers, notes, display preferences", "notices.key.v1": "earlier main store, kept only for migration",
+    "notices.key.bookmarks-v1": "bookmarked verses", "notices.key.highlights-v1": "highlight colour per verse",
+    "notices.key.prayers-v1": "the prayer tracker's copy of your prayers", "notices.key.mnemonics": "your memory hooks for verses",
+    "notices.key.leech": "hard-card flags per verse", "notices.key.cloze": "your chosen cloze phrases per verse",
     "notices.key.mem-prefs": "memorize mode preference",
     "notices.key.preimport": "temporary snapshot held while an import is applied",
     "notices.key.care-checks": "care & visiting checklist ticks",
@@ -178,32 +154,34 @@ NTApp.STRINGS = {
     "notices.key.welcomed": "whether the welcome-back note was shown",
     "notices.key.lite-battery-hinted": "whether the low-battery lite suggestion was shown",
     "notices.key.backup-snooze": "day until the next backup reminder",
-    "notices.key.examen-seen": "whether the examen introduction was shown"
+    "notices.key.examen-seen": "whether the examen introduction was shown",
+    "read.chaptersSuffix": " ch)", "read.chapterPrefix": "Chapter ", "read.chapterReadSuffix": ", read", "read.chapterNotReadSuffix": ", not marked read", "read.currentChapterSuffix": ", current chapter", "read.chapterRead": "Read", "read.chapterNotRead": "Not marked read",
+    "read.floatingReader": "Floating reader", "read.packet": "Packet", "read.copyChapter": "Copy chapter", "read.markedRead": "Marked read", "read.removeReadMark": "Remove read mark", "read.markChapterAsRead": "Mark chapter as read", "read.copyLink": "Copy link",
+    "read.voice": "Voice", "read.voiceAria": "Read-aloud voice", "read.defaultVoice": "Default voice", "read.speed": "Speed", "read.speedAria": "Read-aloud speed", "read.font": "Font", "read.fontAria": "Reading font",
+    "read.fontSerif": "Serif", "read.fontSans": "Sans", "read.fontEasy": "Easy read", "read.sizeLabel": "Size", "read.sizeAria": "Text size", "read.sizeSmall": "Small", "read.sizeMedium": "Medium",
+    "read.sizeLarge": "Large", "read.sizeXl": "Extra large (28px)", "read.sizeXxl": "Largest (32px)", "read.spacingPreset": "Spacing preset", "read.presetCustom": "Custom", "read.presetDefault": "Default", "read.presetRelaxed": "Relaxed",
+    "read.presetMaximum": "Maximum spacing", "read.lineSpacing": "Line spacing", "read.optCompact": "Compact", "read.optStandard": "Standard", "read.optLoose": "Loose", "read.letterSpacing": "Letter spacing", "read.optNormal": "Normal",
+    "read.optWide": "Wide", "read.optWidest": "Widest", "read.wordSpacing": "Word spacing", "read.paragraphSpacing": "Paragraph spacing", "read.columnWidth": "Column width", "read.optNarrow": "Narrow", "read.backgroundTint": "Background tint",
+    "read.tintNone": "None", "read.tintWarm": "Warm", "read.tintCool": "Cool", "read.backgroundTintAria": "Reading background tint", "read.boldText": "Bold text", "read.resetDefaults": "Reset to defaults", "read.sleepTimer": "Sleep timer", "read.sleepOff": "Off",
+    "read.sleep10": "10 min", "read.sleep20": "20 min", "read.sleep30": "30 min", "read.sleepEnd": "End of chapter", "read.autoNext": "Next chapter automatically", "read.readingRuler": "Reading ruler", "read.readingRulerAria": "Reading ruler: dim other verses",
+    "read.printTextOnly": "Print text only", "read.easyRead": "Easy-read (pilot: John)", "read.easyReadAria": "Easy-read pilot, John only", "read.brailleMode": "Braille mode",
+    "read.brailleModeAria": "Braille mode: plain verse-per-line layout for screen readers and refreshable Braille displays", "read.compareKjv": "Compare KJV",
+    "read.compareKjvAria": "Compare pilot: show KJV (public domain) beside BSB for pilot verses", "read.bookCovers": "Book covers", "read.prevShort": "Prev", "read.markShort": "Mark", "read.readShort": "Read", "read.listenFromHere": "Listen from here", "read.nextShort": "Next", "read.floatingReaderAria": "Floating reader: open picture-in-picture reader (Chromium-based browsers only)", "read.floatingReaderTitle": "Floating reader (picture-in-picture) - Chromium-based browsers only; unsupported browsers show a message", "read.bookCoversTitle": "Cover page for normal chapter printing (not for Print text only)", "read.highlightFocusedVersePre": "Highlight focused verse ", "read.bookmarkFocusedVersePre": "Bookmark focused verse ",
+    "read.listenFromVerse": "Listen from verse ", "read.sectionAboutPre": " - about ", "read.sectionMinSuffix": " min", "read.findInChapter": "Find in chapter", "read.findPlaceholder": "Word or phrase", "read.prevMatch": "Previous match", "read.nextMatch": "Next match",
+    "read.find": "Find", "read.contents": "Contents", "read.sectionsAria": "Sections in this chapter", "read.verseLabel": "Verse", "read.goToVerseAriaPre": "Go to verse number, 1 to ", "read.goToVerse": "Go to verse", "read.escClearsFind": "Esc clears Find.",
+    "read.currentSectionPre": "Current section: ", "read.currentSectionMid": ", verses ", "read.currentSectionTo": " to "
   },
   es: {
     "brand.title": "Atlas del Nuevo Testamento",
     "brand.tagline": "Los 27 libros, visualizados",
     "nav.sections": "Secciones",
     "skip.content": "Saltar al contenido",
-    "view.overview": "Verlo todo",
-    "view.read": "Leer",
-    "view.parallels": "Paralelos evangélicos",
-    "view.characters": "Personajes",
-    "view.teachings": "Enseñanzas de Jesús",
-    "view.places": "Lugares",
-    "view.doctrines": "Doctrinas esenciales",
-    "view.quotes": "Citas del AT en el NT",
-    "view.memorize": "Memorizar",
-    "view.plans": "Planes de lectura",
-    "view.search": "Buscar",
-    "view.missing": "¿Qué me falta?",
-    "view.symbols": "Símbolos",
-    "view.difficult": "Pasajes difíciles",
-    "view.speeches": "Discursos de Hechos",
-    "view.map": "Mapa",
-    "view.trails": "Senderos temáticos",
-    "view.bookmarks": "Marcadores",
-    "action.listen": "Escuchar",
+    "view.overview": "Verlo todo", "view.read": "Leer", "view.parallels": "Paralelos evangélicos", "view.characters": "Personajes",
+    "view.teachings": "Enseñanzas de Jesús", "view.places": "Lugares", "view.doctrines": "Doctrinas esenciales", "view.quotes": "Citas del AT en el NT",
+    "view.memorize": "Memorizar", "view.plans": "Planes de lectura", "view.search": "Buscar", "view.missing": "¿Qué me falta?",
+    "view.symbols": "Símbolos", "view.difficult": "Pasajes difíciles", "view.speeches": "Discursos de Hechos", "view.map": "Mapa",
+    "view.trails": "Senderos temáticos", "view.bookmarks": "Marcadores",
+    "action.listen": "Oír",
     "action.pause": "Pausar",
     "action.resume": "Reanudar",
     "action.stop": "Detener",
@@ -313,14 +291,10 @@ NTApp.STRINGS = {
     "notices.contactTitle": "Contacto y comentarios",
     "notices.contactRoute": "Este lector no publica una dirección de contacto propia, por lo que no se imprime ninguna aquí. Para enviar comentarios, plantear una objeción de licencia o informar de un posible fallo de seguridad, usa la vía de contacto de <b>la página del proyecto donde encontraste este lector</b>.",
     "notices.contactSafe": "Por favor, no incluyas el texto de tus notas u oraciones en un informe. El paquete de diagnóstico de la pestaña <b>¿Qué me falta?</b> (solo conteos y tamaños) es seguro adjuntar. Aquí no se promete tiempo de acuse ni de resolución, porque ninguno se declara aquí.",
-    "notices.key.v2": "almacén principal: tarjetas, favoritos, progreso de lectura, planes, oraciones, notas, preferencias de pantalla",
-    "notices.key.v1": "almacén principal anterior, conservado solo para la migración",
-    "notices.key.bookmarks-v1": "versículos marcados",
-    "notices.key.highlights-v1": "color de destacado por versículo",
-    "notices.key.prayers-v1": "copia de tus oraciones en el rastreador de oraciones",
-    "notices.key.mnemonics": "tus trucos de memoria para los versículos",
-    "notices.key.leech": "marcas de tarjetas difíciles por versículo",
-    "notices.key.cloze": "tus frases de tipo cloze elegidas por versículo",
+    "notices.key.v2": "almacén principal: tarjetas, favoritos, progreso de lectura, planes, oraciones, notas, preferencias de pantalla", "notices.key.v1": "almacén principal anterior, conservado solo para la migración",
+    "notices.key.bookmarks-v1": "versículos marcados", "notices.key.highlights-v1": "color de destacado por versículo",
+    "notices.key.prayers-v1": "copia de tus oraciones en el rastreador de oraciones", "notices.key.mnemonics": "tus trucos de memoria para los versículos",
+    "notices.key.leech": "marcas de tarjetas difíciles por versículo", "notices.key.cloze": "tus frases de tipo cloze elegidas por versículo",
     "notices.key.mem-prefs": "preferencia del modo de memorización",
     "notices.key.preimport": "instantánea temporal retenida mientras se aplica una importación",
     "notices.key.care-checks": "marcas de la lista de cuidado y visitas",
@@ -332,7 +306,22 @@ NTApp.STRINGS = {
     "notices.key.welcomed": "si se mostró la nota de bienvenida",
     "notices.key.lite-battery-hinted": "si se mostró la sugerencia de modo lite por batería baja",
     "notices.key.backup-snooze": "día hasta el próximo recordatorio de copia de seguridad",
-    "notices.key.examen-seen": "si se mostró la introducción del examen"
+    "notices.key.examen-seen": "si se mostró la introducción del examen",
+    "read.chaptersSuffix": " cap.)", "read.chapterPrefix": "Capítulo ", "read.chapterReadSuffix": ", leído", "read.chapterNotReadSuffix": ", sin marcar como leído", "read.currentChapterSuffix": ", capítulo actual", "read.chapterRead": "Leído", "read.chapterNotRead": "Sin marcar como leído",
+    "read.floatingReader": "Lector flotante", "read.packet": "Paquete", "read.copyChapter": "Copiar capítulo", "read.markedRead": "Marcado como leído", "read.removeReadMark": "Quitar marca de lectura", "read.markChapterAsRead": "Marcar capítulo como leído", "read.copyLink": "Copiar enlace",
+    "read.voice": "Voz", "read.voiceAria": "Voz de lectura en voz alta", "read.defaultVoice": "Voz predeterminada", "read.speed": "Velocidad", "read.speedAria": "Velocidad de lectura en voz alta", "read.font": "Fuente", "read.fontAria": "Fuente de lectura",
+    "read.fontSerif": "Serif", "read.fontSans": "Sans", "read.fontEasy": "Lectura fácil", "read.sizeLabel": "Tamaño", "read.sizeAria": "Tamaño del texto", "read.sizeSmall": "Pequeño", "read.sizeMedium": "Mediano",
+    "read.sizeLarge": "Grande", "read.sizeXl": "Muy grande (28px)", "read.sizeXxl": "El más grande (32px)", "read.spacingPreset": "Ajuste de espaciado", "read.presetCustom": "Personalizado", "read.presetDefault": "Predeterminado", "read.presetRelaxed": "Relajado",
+    "read.presetMaximum": "Espaciado máximo", "read.lineSpacing": "Espaciado entre líneas", "read.optCompact": "Compacto", "read.optStandard": "Estándar", "read.optLoose": "Amplio", "read.letterSpacing": "Espaciado entre letras", "read.optNormal": "Normal",
+    "read.optWide": "Ancho", "read.optWidest": "El más ancho", "read.wordSpacing": "Espaciado entre palabras", "read.paragraphSpacing": "Espaciado entre párrafos", "read.columnWidth": "Ancho de columna", "read.optNarrow": "Estrecho", "read.backgroundTint": "Tono de fondo",
+    "read.tintNone": "Ninguno", "read.tintWarm": "Cálido", "read.tintCool": "Frío", "read.backgroundTintAria": "Tono de fondo de lectura", "read.boldText": "Texto en negrita", "read.resetDefaults": "Restablecer valores predeterminados", "read.sleepTimer": "Temporizador de apagado", "read.sleepOff": "Desactivado",
+    "read.sleep10": "10 min", "read.sleep20": "20 min", "read.sleep30": "30 min", "read.sleepEnd": "Fin del capítulo", "read.autoNext": "Siguiente capítulo automáticamente", "read.readingRuler": "Regla de lectura", "read.readingRulerAria": "Regla de lectura: atenuar los demás versículos",
+    "read.printTextOnly": "Imprimir solo el texto", "read.easyRead": "Lectura fácil (piloto: Juan)", "read.easyReadAria": "Piloto de lectura fácil, solo Juan", "read.brailleMode": "Modo Braille",
+    "read.brailleModeAria": "Modo Braille: diseño simple de un versículo por línea para lectores de pantalla y pantallas Braille refrescables", "read.compareKjv": "Comparar KJV",
+    "read.compareKjvAria": "Piloto de comparación: mostrar la KJV (dominio público) junto a la BSB en los versículos piloto", "read.bookCovers": "Portadas de libros", "read.prevShort": "Ant.", "read.markShort": "Marcar", "read.readShort": "Leído", "read.listenFromHere": "Escuchar desde aquí", "read.nextShort": "Sig.", "read.floatingReaderAria": "Lector flotante: abrir el lector de imagen en imagen (solo navegadores basados en Chromium)", "read.floatingReaderTitle": "Lector flotante (imagen en imagen) - solo navegadores basados en Chromium; los navegadores no compatibles muestran un mensaje", "read.bookCoversTitle": "Portada para la impresión normal del capítulo (no para Imprimir solo el texto)", "read.highlightFocusedVersePre": "Destacar el versículo enfocado ", "read.bookmarkFocusedVersePre": "Marcar el versículo enfocado ",
+    "read.listenFromVerse": "Escuchar desde el versículo ", "read.sectionAboutPre": " - unos ", "read.sectionMinSuffix": " min", "read.findInChapter": "Buscar en el capítulo", "read.findPlaceholder": "Palabra o frase", "read.prevMatch": "Coincidencia anterior", "read.nextMatch": "Coincidencia siguiente",
+    "read.find": "Buscar", "read.contents": "Contenido", "read.sectionsAria": "Secciones de este capítulo", "read.verseLabel": "Versículo", "read.goToVerseAriaPre": "Ir al número de versículo, del 1 al ", "read.goToVerse": "Ir al versículo", "read.escClearsFind": "Esc cierra la búsqueda.",
+    "read.currentSectionPre": "Sección actual: ", "read.currentSectionMid": ", versículos ", "read.currentSectionTo": " al "
   }
 };
 

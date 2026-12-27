@@ -480,6 +480,11 @@ function activeTodayHtml(desc) {
   var behind = overdueCount(desc, days.length), first = days[next][0].split("|");
   return "<p><b>" + NTApp.esc(desc.name) + " - Day " + (next + 1) + " of " + days.length + "</b><br><span class='muted'>" + NTApp.esc(label) + (behind ? "<br>Behind by " + behind + " day(s) - Spread remaining is in Plans." : "") + "</span></p><button type='button' class='btn tonal' id='todayReadBtn' data-book='" + first[0] + "' data-ch='" + first[1] + "'>" + NTApp.icon("read") + "Read today's chapters</button>";
 }
+function noActivePlanHtml() {
+  var w = "No plan started yet: pick a plan and its first day will appear here.", act = "<p class='row'><button type='button' class='btn tonal' id='todayPlanBtn'>Open reading plans</button></p>";
+  if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("plan", { why: w, actionHtml: act });
+  return "<p class='muted'>" + w + "</p>" + act;
+}
 NTApp.activePlanToday = function () {
   var candidates = [];
   (NTApp.S.customPlans || []).forEach(function (cp) { candidates.push(customDesc(cp)); });
@@ -488,5 +493,5 @@ NTApp.activePlanToday = function () {
   var i, desc;
   for (i = 0; i < candidates.length; i++) { desc = candidates[i]; if (pausedOf(desc) && !planProgress(desc, descDays(desc).length).complete) return activeTodayHtml(desc); }
   for (i = 0; i < candidates.length; i++) { desc = candidates[i]; if (descStartStr(desc) && !planProgress(desc, descDays(desc).length).complete) return activeTodayHtml(desc); }
-  return "";
+  return noActivePlanHtml();
 };

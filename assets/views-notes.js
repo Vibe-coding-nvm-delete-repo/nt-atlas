@@ -91,6 +91,19 @@ function chapterPreHtml(book, ch) {
   if (NTApp.genealogyHtml && ((book === "MAT" && ch === 1) || (book === "LUK" && ch === 3))) pre += NTApp.genealogyHtml(book);
   return pre;
 }
+/* US-208: chapter-notes empty state. Guidance keeps the verse-by-verse
+   attribution from the populated card; the action scrolls to the existing
+   chapter-notes textarea (#chNoteText in views-read.js, wired below). */
+function notesEmptyHtml() {
+  var w = "No notes yet for this chapter: no verse-by-verse notes for this passage yet. Plain-language notes are written for this app and informed by Keener, Carson, France, Fee, Wright and others where a passage has one. Jot what stood out while it is fresh; notes save in this browser and travel in your backup file.";
+  var act = "<p><button type='button' class='btn' data-notes-write>Write a note</button></p>";
+  var head = "<section class='card' id='verseNotesCard' aria-label='Verse by verse notes'><h3>Verse by verse</h3>";
+  if (typeof NTApp.emptyStateHtml === "function") {
+    var st = NTApp.emptyStateHtml("notes", { why: w, actionHtml: act });
+    if (st) return head + st + "</section>";
+  }
+  return head + "<p class='muted'>" + w + "</p>" + act + "</section>";
+}
 NTApp.verseNotesCard = function () {
   var notes = NTApp.VERSE_NOTES || {};
   var contestedAll = NTApp.CONTESTED || {};
@@ -106,7 +119,7 @@ NTApp.verseNotesCard = function () {
     ids.push(noteBodyId(book, ch, s.start));
   });
   var pre = chapterPreHtml(book, ch);
-  if (!rows) return pre;
+  if (!rows) return pre + notesEmptyHtml();
   return pre + "<section class='card' id='verseNotesCard' aria-label='Verse by verse notes'><h3>Verse by verse</h3>" +
     "<p class='muted'>Plain-language notes sit under each passage below — written for this app and informed by Keener, Carson, France, Fee, Wright and others. Use a note button, or the button here, to show or hide them.</p>" +
     "<p><button type='button' class='btn' id='notesToggleBtn' aria-expanded='false' aria-controls='" + ids.join(" ") + "'>Show all notes</button></p>" +
@@ -158,6 +171,15 @@ NTApp.wireInlineNotes = function (root) {
   });
   var master = scope.querySelector("#notesToggleBtn");
   if (master) master.addEventListener("click", function () { toggleAllNotes(master); });
+  scope.querySelectorAll("[data-notes-write]").forEach(function (b) {
+    if (b.dataset.wired) return; b.dataset.wired = "1";
+    b.addEventListener("click", function () {
+      var t = scope.querySelector("#chNoteText") || (typeof document !== "undefined" ? document.getElementById("chNoteText") : null);
+      if (!t) return;
+      if (t.scrollIntoView) t.scrollIntoView({ block: "center" });
+      if (t.focus) t.focus({ preventScroll: true });
+    });
+  });
 };
 function wrapRenderRead() {
   if (!NTApp.renderRead || NTApp._notesWrapped) return;

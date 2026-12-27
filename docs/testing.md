@@ -1,4 +1,4 @@
-# Testing the browser smoke harness (US-192 / US-193 / US-194 slice)
+# Testing the browser smoke harness (US-192 / US-193 / US-194 / US-204 / US-205 slice)
 
 `tools/e2e-smoke.mjs` is a dependency-free browser smoke harness. It spawns
 `tools/server.mjs` on a free port, drives the real app in a headless browser,
@@ -10,12 +10,16 @@ node tools/e2e-smoke.mjs --mode=playwright
 node tools/e2e-smoke.mjs --mode=cdp
 node tools/e2e-smoke.mjs --mode=http
 node tools/e2e-smoke.mjs --base-url=http://127.0.0.1:4173/
+node tools/e2e-smoke.mjs --matrix
+node tools/e2e-smoke.mjs --baseline
 ```
 
 Exit codes: `0` all checks passed, `1` at least one check failed, `2`
 harness/setup error (server never came up, or an explicitly requested mode is
 unavailable). Flags: `--mode=auto|playwright|cdp|http` (default `auto`),
-`--base-url=URL` (skip spawning the server and test that origin instead).
+`--base-url=URL` (skip spawning the server and test that origin instead),
+`--matrix` (US-194: run the browser suite on each available engine),
+`--baseline` (US-193: capture committed baselines instead of comparing).
 `NT_E2E_CHROME` (or `CHROME_PATH`) can point at a Chrome/Chromium executable
 for the CDP and Puppeteer drivers.
 
@@ -36,6 +40,13 @@ as well (see `CONTRIBUTING.md`, hard rule 5).
 Explicit `--mode=playwright` or `--mode=cdp` exits `2` with the exact enable
 command when that mode is unavailable, instead of silently falling back.
 
+`--matrix` ignores `--mode` and tries Chromium, Firefox, and WebKit in that
+order via `playwright`/`playwright-core` (cached builds under
+`%LOCALAPPDATA%\ms-playwright` are discovered by scanning for the engine
+executable; Chromium also falls back to system Chrome, and to the CDP driver
+when no Playwright package resolves). An engine with no launchable binary is
+reported `SKIP`, never a pass, and the summary line states how many ran.
+
 ## Checks (browser modes)
 
 1. App boots (tab bar rendered).
@@ -50,11 +61,23 @@ command when that mode is unavailable, instead of silently falling back.
    offered → Reveal verse → a grade button `[data-g]`), and grade the card.
 6. Screenshots: desktop (1280×900) and mobile (390×844) PNGs written to the
    OS temp folder as `nt-atlas-e2e-desktop.png` / `nt-atlas-e2e-mobile.png`.
-   These are smoke artifacts for eyeballing, **not** committed visual
+   These are smoke artifacts for eyeballing, **not** the committed US-193
    baselines (see US-193 below).
 7. No console errors: any `console` error, page error, or (CDP) error log
    entry fails the run. Resource-load failures count too — see the known
    finding below.
+8. US-204 keyboard journey (runs before the screenshots): skip link
+   activation lands focus in the reader; `?` opens the shortcuts Help dialog
+   with focus inside it; `Escape` closes it and restores focus to the trigger;
+   `/` focuses the search box. Synthetic `KeyboardEvent`s (see US-204 below).
+9. US-205 narrow passes (runs before the screenshots): at 320px and at 640px
+   CSS width (the 200%-zoom proxy), the document must have no horizontal
+   scroll and every visible `button`/`a.btn` must be at least 44px tall and
+   24px wide (`--tap` in `assets/style.css`). A 320px screenshot is saved to
+   temp. See US-205 below.
+10. US-193 baseline compare (browser modes, after the checks above): each
+    committed baseline must match its manifest SHA-256 and PNG dimensions
+    exactly. `--baseline` captures instead. See US-193 below.
 
 ## Environment probe (this machine, 2026-12-27 — recheck before quoting)
 
@@ -67,9 +90,107 @@ command when that mode is unavailable, instead of silently falling back.
   under `%LOCALAPPDATA%\ms-playwright` — which is why `--mode=playwright`
   works here without touching the repo. A clean checkout elsewhere will not
   have them.
+- Cache contents probed 2026-12-27 (read-only listing): `chromium-1234`
+  (`chrome-win64/chrome.exe`), `chromium_headless_shell-1234` and `-1248`,
+  `webkit-2370` (`Playwright.exe`), ffmpeg/winldd helpers — and **no Firefox
+  build at all**. The resolvable `playwright-core` expects different
+  revisions (chromium `1148`, firefox `1466`, webkit `2104`), so launching by
+  engine name fails; the harness discovers the cached executable paths above
+  and launches with `executablePath`. Probed launches: Chromium (cached
+  1234) OK, WebKit (cached 2370) OK, Firefox unavailable.
+- `pngjs` and `pixelmatch` are **not** resolvable from the repo or the parent
+  install (probed `ERR_MODULE_NOT_FOUND`). Pixel-tolerance diffing is
+  therefore not available without adding a dependency; US-193 comparison is
+  exact-hash (see below).
 - Chrome is installed (`C:\Program Files\Google\Chrome\Application\chrome.exe`);
   Edge is also present under Program Files (x86). The zero-dependency CDP mode
   uses whichever executable it finds first.
+
+## US-193 baselines (exact-hash, BRITTLE)
+
+`node tools/e2e-smoke.mjs --baseline` captures four PNGs into
+`tools/baselines/` — `overview` and `read-john3` views at 1280×900 and
+390×844 — plus `manifest.json` recording each file's viewport, PNG
+dimensions (IHDR), byte size, SHA-256, and the capturing driver label.
+Commit `tools/baselines/` (it is not gitignored). Default browser runs then
+compare every baseline: dimensions and SHA-256 must match **exactly**. A
+mismatch FAILs the run (exit 1) and saves the actual screenshot to the temp
+folder as `nt-atlas-diff-<name>.png` for eyeballing. With no manifest
+present, the compare is a labelled `SKIP` with the capture command.
+
+This is deliberately labelled BRITTLE: with no `pngjs`/`pixelmatch`
+resolvable, there is no per-pixel tolerance threshold — any byte change
+(font hinting, driver build, anti-aliasing) fails, including invisible ones.
+Baselines are also driver-specific. Observed 2026-12-27: baselines captured
+with `playwright-chromium` (cached Chromium 1234) match byte-exact on rerun
+in the same driver, but `--mode=cdp` (system Chrome) mismatches all four
+hashes at identical dimensions (exit 1, diff PNGs in temp). Capture and
+compare with the same driver — the default `auto` mode on this machine — and
+re-capture (`--baseline`) only as a deliberate, reviewed change. The EPIC
+acceptance ("pixel diffs above an agreed threshold" for each view) is
+therefore only partially met: two views, two widths, exact gate, no
+threshold. Adding a decoder (e.g. `pngjs` + a percent-differing budget) is
+the follow-up; it needs a dependency decision.
+
+## US-194 matrix
+
+`--matrix` runs the full browser suite (checks 1–9 above; baseline compare
+is single-mode only) on each available engine, results prefixed per engine.
+Observed 2026-12-27 on this machine:
+
+```
+SKIP matrix firefox - SKIP: engine unavailable on this machine ...
+E2E SMOKE: PASS (mode=matrix, 30/31 checks passed, 0 failed) MATRIX: attempted=3 run=2 skipped=1 (SKIP = engine binary unavailable here, NOT a pass)
+```
+
+Chromium and WebKit pass every check; Firefox is an honest `SKIP` (no cached
+build — see probe above), not a pass. Exit is 0 when every engine that ran
+passed; the summary line always states run/skipped counts. EPIC acceptance
+("passes on all three engines from a clean checkout via `file://`") is not
+met: Firefox is unverified here, and the harness serves over HTTP via
+`tools/server.mjs`, not `file://` (US-192's `file://` variant remains open).
+
+## US-204 keyboard journey
+
+The journey runs inside the page with synthetic `keydown` events dispatched
+on the focused element (bubbling to the app's document handlers) — uniform
+across Chromium, WebKit, and CDP, and honest about its limit: these are not
+OS-level keystrokes, and skip-link activation uses `click()` as the
+Enter-equivalent because synthetic events cannot trigger anchor activation.
+What is verified is the app's own keyboard logic: skip link moves focus into
+the reader, `?` opens the shortcuts Help dialog (`assets/shortcuts.js`) with
+focus moved inside it, `Escape` closes it and returns focus to the `?`
+trigger, and `/` focuses `#sq`. Chapter reading, search, and card grading
+are exercised by checks 3–5 with pointer-style activation; only the
+Help/focus/search-focus steps are keyboard-event driven. A real-key
+Playwright `keyboard.press` variant was probed in WebKit and rejected:
+`Shift+/` produced `/` (search focus) instead of `?` there.
+
+Setup note and finding: the journey preseeds `nt-atlas-welcomed=1`
+(returning user) and closes the welcome sheet if open. Without this, the
+first-run welcome auto-open (`assets/welcome.js`, 800ms after `load`)
+steals focus from the Help dialog in WebKit, where `load` lands mid-journey
+— observed focus on the welcome "Go to Read" button with the dialog open.
+That is a real first-run focus defect worth an app fix (suppress/queue the
+welcome while a dialog is open); it is recorded here, not fixed by this
+slice, and the preseed keeps the Help-dialog check deterministic.
+
+## US-205 narrow widths and 200% zoom proxy
+
+Two passes run the narrow probe: 320×568 (the EPIC width) and 640×450 CSS
+px. The second is the standard layout equivalence for 200% browser zoom on
+a 1280px-wide screen (zoom halves the CSS viewport), labelled as a proxy
+because headless drivers here expose no browser-zoom control; it verifies
+reflow at that CSS width, which is what zoom changes for layout. Each pass
+requires `documentElement.scrollWidth <= clientWidth + 1` (no document
+horizontal scroll) and zero visible `button`/`a.btn` controls under 44px
+tall or 24px wide. The tab bar scrolls internally by design
+(`nav.tabs { overflow-x: auto }`), so "clipped controls" is judged at
+document level plus target size, not by tab-button rectangles. Observed
+2026-12-27: both passes green in Chromium, WebKit, and CDP (`scrollW` =
+`clientW` at both widths; 249–251 visible controls, 0 small). A 320px
+screenshot is saved to temp (`nt-atlas-e2e-320.png`) for eyeballing; it is
+not a committed baseline.
 
 ## Enabling the Playwright mode on a clean checkout
 
@@ -119,20 +240,28 @@ exercise prefetch *from* a prerender page. The 9/9 PASS shows the gated-off
 main-app runs stay clean; it is not coverage of that prerender-page path
 locally.
 
-## Scope vs US-192 / US-193 / US-194
+## Scope vs US-192 / US-193 / US-194 / US-204 / US-205
 
-This slice is the smoke harness only:
+This slice is the smoke harness plus the checks above:
 
 - US-192 (full Playwright suite over `file://`, every view): **partial** —
   this harness covers boot/title/Reader/Search/Memorize over HTTP via the
-  local server, on Chromium only. Visiting every view and the `file://`
-  variant remain open.
-- US-193 (committed visual baselines + pixel-diff CI): **not done** —
-  screenshots go to the temp folder and are never committed; no pixel
-  comparison exists yet.
-- US-194 (Chromium/Firefox/WebKit matrix): **not done** — Chromium only.
-  The driver interface keeps the page flows engine-agnostic, so adding
-  Firefox/WebKit later means new launch code, not new checks.
+  local server. Visiting every view and the `file://` variant remain open.
+- US-193 (committed visual baselines + pixel-diff CI): **partial** —
+  baselines for two views at two widths are captured to `tools/baselines/`
+  and gated by exact SHA-256/dimensions (BRITTLE, no pixel tolerance; see
+  US-193 above). Remaining views and a threshold diff need a decoder
+  dependency decision.
+- US-194 (Chromium/Firefox/WebKit matrix): **partial** — `--matrix` runs
+  Chromium + WebKit green here; Firefox is `SKIP` (no cached build) and the
+  transport is HTTP, not `file://` (see US-194 above).
+- US-204 (keyboard-only journey): **partial** — scripted synthetic-key
+  journey covers skip link, Help dialog focus in/out, and `/` search focus,
+  after pointer-driven read/search/grade checks; not OS-level keystrokes
+  end-to-end (see US-204 above, including the welcome focus-theft finding).
+- US-205 (320px / 200% zoom / touch targets): **slice done** — 320px and
+  640px-proxy passes verify no document horizontal scroll and ≥44px-tall
+  targets in Chromium, WebKit, and CDP, with a temp 320px screenshot.
 
 Harness file rules (same gates as other `tools/*.mjs`): at most 500 lines,
 per-function complexity at most 12, no external URLs (only `127.0.0.1`
