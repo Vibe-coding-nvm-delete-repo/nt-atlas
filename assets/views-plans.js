@@ -462,10 +462,10 @@ NTApp.renderPlans = function () {
   var cert = certDesc && planProgress(certDesc, descDays(certDesc).length).complete ? certHtml(certDesc) : "";
   el.innerHTML = "<h2 tabindex='-1'>Reading plans</h2>" +
     "<p class='muted'>7 days = a sampler of 12 key chapters (1-2 a day). 30 days = about 9 chapters a day. 90 days = about 3 chapters a day, the pace most people finish. Marking a day done also marks its chapters read and starts that plan's date (the Overview Today card uses it). Unchecking a day never un-reads chapters you actually read. Any plan can be paused (resume continues at the next unread day, with no days auto-marked done), skipped as a rest day, or - when you fall behind - spread over the days left to the same finish date.</p>" +
-    builderHtml() + (NTApp.foundationsHtml ? NTApp.foundationsHtml() : "") + planCard(7) + planCard(30) + planCard(90) +
+    builderHtml() + (NTApp.foundationsHtml ? NTApp.foundationsHtml() : "") + (NTApp.lectionaryHtml ? NTApp.lectionaryHtml() : "") + planCard(7) + planCard(30) + planCard(90) +
     descs.filter(function (d) { return d.kind === "preset"; }).map(cardHtml).join("") +
     descs.filter(function (d) { return d.kind === "custom"; }).map(cardHtml).join("") + cert;
-  wireDayButtons(el); wireReadButtons(el); wireControlButtons(el); wireBuilder(el); wireCertButtons(el); if (NTApp.wireFoundations) NTApp.wireFoundations(el);
+  wireDayButtons(el); wireReadButtons(el); wireControlButtons(el); wireBuilder(el); wireCertButtons(el); if (NTApp.wireFoundations) NTApp.wireFoundations(el); if (NTApp.wireLectionary) NTApp.wireLectionary(el);
 };
 /* Overview Today card: the first started, unfinished plan (custom plans first, then 90/30/7-day, then presets). */
 function activeTodayHtml(desc) {

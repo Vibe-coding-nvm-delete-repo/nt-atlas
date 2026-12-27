@@ -189,6 +189,7 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .vnote-single{display:block;margin:6px 0 6px 18px;padding:8px 12px;border-left:3px solid var(--accent);background:var(--accent-soft);font-size:15px;line-height:1.5;border-radius:0 8px 8px 0}
 @media print{.vnote-single{display:none!important}}
 .easy-sent{display:block;margin:0 0 .35em}.easy-sym svg{margin-right:6px;vertical-align:-3px}
+@media(max-width:760px){.hrow .sub{display:none}.hrow h1{font-size:18px}}
 .sec-meta{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:3px}
 /* easy-read spacing is now governed by the --read-lh/--read-ls vars above (defaults: lh 1.75, ls 0) */
 .chapter-text .vnum{font-size:.62em;color:var(--muted);vertical-align:super;margin-right:.09em;font-family:var(--font-ui);font-weight:600}

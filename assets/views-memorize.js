@@ -256,16 +256,13 @@ function greekHtml() {
     "<div class='scrollx'><table><tr><th>G#</th><th>Word</th><th>Means</th></tr>" + rows + "</table></div></div>";
 }
 function journalHtml() {
-  return "<div class='card'><h3>Your journal (private, this browser only)</h3>" +
-    "<textarea id='journal' rows='6' style='width:100%' aria-label='Journal' placeholder='What struck you today? A question to bring back...'>" +
-    NTApp.esc(NTApp.S.notes) + "</textarea>" +
-    "<p><button type='button' class='btn' id='journalSave'>Save journal</button> " +
+  return "<div class='card' id='journalCard'><h3>Your journal (private, this browser only)</h3><div id='journalMount'></div><div id='journalFieldsWrap'><textarea id='journal' rows='6' style='width:100%' aria-label='Journal' placeholder='What struck you today? A question to bring back...'>" +
+    NTApp.esc(NTApp.S.notes) + "</textarea></div><p><button type='button' class='btn' id='journalSave'>Save journal</button> " +
     "<button type='button' class='btn tonal' id='journalExport'>Download dated journal (.md)</button> <span class='muted' id='jsaved'></span></p>" +
     "<p class='muted'>The download groups your chapter notes by date under their chapters, newest first, ready to paste into any notes app.</p></div>";
 }
 NTApp.renderMemorize = function () {
-  var el = document.getElementById("view-memorize");
-  var refs = NTApp.deckRefs();
+  var el = document.getElementById("view-memorize"); var refs = NTApp.deckRefs();
   var st = deckStats(refs);
   var sy = window.scrollY;
   el.innerHTML = "<h2 tabindex='-1'>Memorize what matters most</h2>" +
@@ -472,10 +469,16 @@ function journalMarkdown() {
   if (lines.length <= 2) lines.push("_Nothing recorded yet. Star verses, write chapter notes in the reader, or scribble in the journal above._");
   return lines.join("\n");
 }
+function journalCommitOrLegacy(el) {
+  var r = typeof NTApp.journalCommitComposer === "function" ? NTApp.journalCommitComposer(el) : null;
+  if (r) return r;
+  var t = el.querySelector("#journal"); NTApp.S.notes = t ? t.value : NTApp.S.notes || ""; return { ok: true, msg: "" };
+}
 function wireJournal(el) {
+  if (typeof NTApp.wireJournalTemplates === "function") NTApp.wireJournalTemplates(el);
+  else if (!el.dataset.jtLoading) { el.dataset.jtLoading = "1"; var s = document.createElement("script"); s.src = "assets/journal-templates.js"; s.onload = function () { if (NTApp.wireJournalTemplates) NTApp.wireJournalTemplates(el); }; s.onerror = function () { delete el.dataset.jtLoading; var m = el.querySelector("#jsaved"); if (m) m.textContent = "Journal templates unavailable - free write still works."; }; document.body.appendChild(s); }
   el.querySelector("#journalExport").addEventListener("click", function () {
-    NTApp.S.notes = el.querySelector("#journal").value;
-    NTApp.persist();
+    journalCommitOrLegacy(el); NTApp.persist();
     var blob = new Blob([journalMarkdown()], { type: "text/markdown" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -487,9 +490,10 @@ function wireJournal(el) {
     NTApp.toast("Dated journal downloaded");
   });
   el.querySelector("#journalSave").addEventListener("click", function () {
-    NTApp.S.notes = el.querySelector("#journal").value;
+    var r = journalCommitOrLegacy(el);
     NTApp.persist(); NTApp.recordActivity();
-    el.querySelector("#jsaved").textContent = NTApp.storeOK ? "Saved in this browser." : "Saving failed - see the warning at the top.";
-    NTApp.toast(NTApp.storeOK ? "Journal saved" : "Save failed");
+    if (NTApp.journalRenderList) NTApp.journalRenderList(el);
+    el.querySelector("#jsaved").textContent = r.ok ? (NTApp.storeOK ? "Saved in this browser." : "Saving failed - see the warning at the top.") : r.msg;
+    NTApp.toast(r.ok ? (NTApp.storeOK ? "Journal saved" : "Save failed") : "Journal not saved");
   });
 }

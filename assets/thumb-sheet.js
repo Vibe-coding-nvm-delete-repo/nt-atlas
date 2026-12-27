@@ -259,10 +259,12 @@ function thumbToggleSheet() {
 }
 function thumbForeignDialogOpen() {
   if (document.querySelector && document.querySelector(".shortcuts-dialog")) return true;
-  var va = document.querySelector ? document.querySelector("[data-va-sheet]") : null;
-  if (va && !va.hidden) return true;
-  var cs = document.querySelector ? document.querySelector("#comfortSheet") : null;
-  return !!(cs && !cs.hidden);
+  var sels = ["[data-va-sheet]", "#comfortSheet", "#presenterSheet", "#welcomeSheet"];
+  for (var i = 0; i < sels.length; i++) {
+    var el = document.querySelector && document.querySelector(sels[i]);
+    if (el && !el.hidden) return true;
+  }
+  return false;
 }
 function thumbTrapTab(e) {
   var btns = thumbSheetBtns.filter(function (b) { return !b.hidden && !b.disabled; });

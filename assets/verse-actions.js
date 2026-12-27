@@ -22,7 +22,8 @@
      preserve re-render pattern; notes jump expands the inline verse-note
      toggle for the verse's section; toasts via NTApp.toast.
    Boot (parent wires it): NTApp.wireVerseActionsSheet() — idempotent.
-   Pure helpers are exposed as NTApp._verseActionsHelpers for tests. */
+   Pure helpers are exposed as NTApp._verseActionsHelpers for tests.
+   US-023: pubLinksOn() on => ESV/NRSVue anchors + footer toggle; off => empty pub box. */
 window.NTApp = window.NTApp || {};
 var VA_LONG_MS = 550;
 var VA_MOVE_PX = 10;
@@ -96,6 +97,13 @@ function vaIsBookmarked(ctx) {
   if (!NTApp.isBookmarked) return false;
   return !!NTApp.isBookmarked(ctx.book, ctx.ch, ctx.v);
 }
+function vaPubLinksOn() { if (typeof NTApp.pubLinksOn === "function") return !!NTApp.pubLinksOn(); return !!(NTApp.S && NTApp.S.ui && NTApp.S.ui.pubLinks === true); }
+function vaPubSet(on) { if (typeof NTApp.setPubLinks === "function") return !!NTApp.setPubLinks(on); NTApp.S = NTApp.S || {}; NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.pubLinks = !!on; if (NTApp.persist) NTApp.persist(); return !!on; }
+function vaEscAttr(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function vaPubAnchor(url, label, ref) { var aria = vaEscAttr("View " + ref + " in " + label + " (opens in a new tab)"); return "<a class='btn' href='" + vaEscAttr(url) + "' target='_blank' rel='noopener' aria-label='" + aria + "' style='display:block;width:100%;min-height:44px;margin:4px 0;padding:10px 14px'>" + label + " ↗ (new tab)</a>"; }
+function vaPubLinkHtml(ctx) { if (!ctx) return ""; if (!vaPubLinksOn()) return ""; if (typeof NTApp.esvUrl !== "function") return ""; if (typeof NTApp.nrsvueUrl !== "function") return ""; var esv = NTApp.esvUrl(ctx.ref), nrs = NTApp.nrsvueUrl(ctx.ref); if (!esv || !nrs) return ""; return vaPubAnchor(esv, "ESV", ctx.ref) + vaPubAnchor(nrs, "NRSVue via BibleGateway", ctx.ref); }
+function vaSyncPubLinks() { if (!vaSheet) return; var box = vaSheet.querySelector("[data-va-pub]"); if (box) box.innerHTML = vaPubLinksOn() ? vaPubLinkHtml(vaCtx) : ""; var tog = vaSheet.querySelector("[data-va-pub-toggle]"); if (!tog) return; var on = vaPubLinksOn(); tog.textContent = on ? "Hide publisher links" : "Show publisher links"; tog.setAttribute("aria-pressed", on ? "true" : "false"); }
+function vaActPubToggle() { var on = vaPubSet(!vaPubLinksOn()); vaSyncSheet(); vaToast(typeof NTApp.esvUrl !== "function" ? "Publisher links are not available in this build" : on ? "Publisher links shown" : "Publisher links hidden"); var tog = vaSheet ? vaSheet.querySelector("[data-va-pub-toggle]") : null; if (tog && tog.focus) tog.focus(); }
 function vaToast(msg) {
   if (NTApp.toast) NTApp.toast(msg);
 }
@@ -115,7 +123,7 @@ function vaButtonHtml(act, label) {
 function vaSheetHtml() {
   var labels = vaActionLabels({ highlighted: false, bookmarked: false, starred: false });
   var h = "<h2 data-va-title style='font-size:18px;margin:4px 0'>Verse actions</h2>";
-  h += "<p class='muted' data-va-excerpt style='margin:4px 0 8px'></p>";
+  h += "<p class='muted' data-va-excerpt style='margin:4px 0 8px'></p><div data-va-pub></div><button type='button' class='btn muted' data-va-pub-toggle aria-pressed='false' style='display:block;width:100%;min-height:44px;text-align:left;margin:4px 0 8px;padding:10px 14px;font-size:13px'>Show publisher links</button>";
   labels.forEach(function (it) { h += vaButtonHtml(it.act, it.label); });
   return h;
 }
@@ -155,7 +163,7 @@ function vaSyncSheet() {
   var labels = vaActionLabels({ starred: vaIsStarred(vaCtx), highlighted: vaIsHighlighted(vaCtx), bookmarked: vaIsBookmarked(vaCtx) });
   var byAct = {};
   labels.forEach(function (it) { byAct[it.act] = it; });
-  vaSheet.querySelectorAll("[data-va-act]").forEach(function (btn) { vaApplyButton(btn, byAct); });
+  vaSheet.querySelectorAll("[data-va-act]").forEach(function (btn) { vaApplyButton(btn, byAct); }); vaSyncPubLinks();
 }
 function vaApplyButton(btn, byAct) {
   var item = byAct[btn.dataset.vaAct];
@@ -342,6 +350,7 @@ var vaActions = { copy: vaActCopy, share: vaActShare, listen: vaActListen, highl
 function vaOnSheetClick(e) {
   if (!e.target) return;
   if (!e.target.closest) return;
+  var tog = e.target.closest("[data-va-pub-toggle]"); if (tog) { vaActPubToggle(); return; }
   var btn = e.target.closest("[data-va-act]");
   if (!btn) return;
   var fn = vaActions[btn.dataset.vaAct];
@@ -390,7 +399,7 @@ function vaStopEvent(e) {
   if (e.preventDefault) e.preventDefault();
   if (e.stopPropagation) e.stopPropagation();
 }
-function vaTrapTab(e) { var btns = vaSheet ? vaSheet.querySelectorAll("button") : []; if (!btns.length) return; var first = btns[0], last = btns[btns.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
+function vaTrapTab(e) { var btns = vaSheet ? vaSheet.querySelectorAll("button, a[href]") : []; if (!btns.length) return; var first = btns[0], last = btns[btns.length - 1]; if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); } }
 function vaOnDocumentKeydown(e) {
   if (vaIsOpen()) {
     if (e.key === "Escape") { vaStopEvent(e); vaCloseSheet(true); return; } if (e.key === "Tab") { vaTrapTab(e); return; }
@@ -485,11 +494,6 @@ NTApp._verseActionsHelpers = {
   isLongDue: vaIsLongDue,
   movedTooFar: vaMovedTooFar,
   copyTextFor: vaCopyTextFor,
-  shareUrlFor: vaShareUrlFor,
-  resolveNoteStart: vaResolveNoteStart,
-  actionLabels: vaActionLabels,
-  goToVerseInNotes: vaGoToVerseInNotes
+  shareUrlFor: vaShareUrlFor, resolveNoteStart: vaResolveNoteStart, actionLabels: vaActionLabels,
+  goToVerseInNotes: vaGoToVerseInNotes, pubLinksOn: vaPubLinksOn, pubLinkHtml: vaPubLinkHtml
 };
-
-
-
