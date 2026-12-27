@@ -136,13 +136,20 @@ NTApp.switchView = function (v, opts) {
     if (h) h.focus({ preventScroll: true });
   }
 };
-var THEMES = ["light", "dark", "sepia", "contrast"];
+var THEMES = ["light", "dark", "sepia", "contrast", "auto"];
 function themeNext(t) { return THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; }
 NTApp.themeNext = themeNext;
-function themeLabel(t) { return t === "sepia" ? "sepia" : t === "contrast" ? "high contrast" : t; }
+function resolveTheme(stored, prefersDark) {
+  if (stored === "auto") return prefersDark ? "dark" : "light";
+  return THEMES.indexOf(stored) >= 0 ? stored : "light";
+}
+NTApp.resolveTheme = resolveTheme;
+function themeLabel(t) { return t === "sepia" ? "sepia" : t === "contrast" ? "high contrast" : t === "auto" ? "auto (follow system)" : t; }
+function prefersDarkNow() { return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches); }
 function applyUiPrefs() {
-  var ui = NTApp.S.ui || {};
-  var theme = THEMES.indexOf(ui.theme) >= 0 ? ui.theme : "light";
+  var ui = (NTApp.S && NTApp.S.ui) || {};
+  var stored = THEMES.indexOf(ui.theme) >= 0 ? ui.theme : "light";
+  var theme = resolveTheme(stored, prefersDarkNow());
   var font = ui.font || "serif";
   var size = ui.size || "m";
   document.documentElement.setAttribute("data-theme", theme);
@@ -151,7 +158,8 @@ function applyUiPrefs() {
   var themeBtn = document.getElementById("themeBtn");
   if (themeBtn) {
     themeBtn.innerHTML = NTApp.icon(theme === "dark" ? "sun" : "moon");
-    themeBtn.setAttribute("aria-label", "Switch to " + themeLabel(themeNext(theme)) + " theme");
+    themeBtn.setAttribute("aria-label", "Switch to " + themeLabel(themeNext(stored)) + " theme");
+    themeBtn.title = "Theme: " + themeLabel(stored) + (stored === "auto" ? " — follows your system light/dark" : "");
   }
   document.querySelectorAll(".fontSelR").forEach(function (s) { s.value = font; });
   document.querySelectorAll(".sizeSelR").forEach(function (s) { s.value = size; });
@@ -159,6 +167,14 @@ function applyUiPrefs() {
 }
 NTApp.applyUiPrefs = applyUiPrefs;
 NTApp.themeNext = themeNext;
+function wireSystemTheme() {
+  if (!window.matchMedia) return;
+  var mq = window.matchMedia("(prefers-color-scheme: dark)");
+  var onChange = function () { if (NTApp.S && NTApp.S.ui && NTApp.S.ui.theme === "auto") applyUiPrefs(); };
+  if (mq.addEventListener) mq.addEventListener("change", onChange);
+  else if (mq.addListener) mq.addListener(onChange);
+}
+NTApp.wireSystemTheme = wireSystemTheme;
 function wireHeader() {
   var tabs = Array.from(document.querySelectorAll("#tabs button"));
   tabs.forEach(function (b) {
@@ -387,6 +403,7 @@ function init() {
   }
   applyUiPrefs();
   wireHeader();
+  wireSystemTheme();
   wireKeys();
   wireBootExtras();
   wireHash();

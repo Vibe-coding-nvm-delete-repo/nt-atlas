@@ -2,9 +2,9 @@
 /* Memorize view: spaced-repetition flashcards (due cards first), type-the-verse test, book quizzes, Greek glossary, hooks, journal. */
 window.NTApp = window.NTApp || {};
 /* Sidecar stores (state.js cards only hold due/ef/rep/gap, so these live in dedicated keys):
-   nt-atlas-mnemonics {ref: "hook text"}; nt-atlas-leech {ref: {fails, suspended, hintFirst}};
-   nt-atlas-cloze {ref: "blanked phrase"}. Parsed safely; corrupt data falls back to {}. */
-var MZ_MNEM_KEY = "nt-atlas-mnemonics", MZ_LEECH_KEY = "nt-atlas-leech", MZ_CLOZE_KEY = "nt-atlas-cloze", mzCache = {};
+   nt-atlas-mnemonics {ref: "hook text"}; nt-atlas-leech {ref: {fails, suspended, hintFirst, split}};
+   nt-atlas-cloze {ref: "blanked phrase"}; nt-atlas-mem-prefs {mode}. Parsed safely; corrupt data falls back to {}. */
+var MZ_MNEM_KEY = "nt-atlas-mnemonics", MZ_LEECH_KEY = "nt-atlas-leech", MZ_CLOZE_KEY = "nt-atlas-cloze", MZ_PREF_KEY = "nt-atlas-mem-prefs", mzCache = {};
 function mzSideGet(k) {
   if (mzCache[k]) return mzCache[k];
   var o = {}, p = null;
@@ -12,25 +12,18 @@ function mzSideGet(k) {
   mzCache[k] = o; return o;
 }
 function mzSideSet(k, o) { mzCache[k] = o; try { localStorage.setItem(k, JSON.stringify(o)); } catch (e) { if (NTApp.toast) NTApp.toast("Saving failed in this browser."); } }
-function mzLeechEntry(ref) { var e = mzSideGet(MZ_LEECH_KEY)[ref] || {}; return { fails: Number.isInteger(e.fails) ? e.fails : 0, suspended: !!e.suspended, hintFirst: !!e.hintFirst }; }
-function mzIsSuspended(ref) { return mzLeechEntry(ref).suspended; }
+function mzLeechEntry(ref) { var e = mzSideGet(MZ_LEECH_KEY)[ref] || {}; return { fails: Number.isInteger(e.fails) ? e.fails : 0, suspended: !!e.suspended, hintFirst: !!e.hintFirst, split: !!e.split }; }
+function mzIsSuspended(ref) { return mzLeechEntry(ref).suspended; } function mzIsLeech(ref) { return mzLeechEntry(ref).fails >= 3; }
+function mzSetPrefMode(mode) { var o = mzSideGet(MZ_PREF_KEY); o.mode = mode; mzSideSet(MZ_PREF_KEY, o); }
+if (NTApp.state && !NTApp.state.cardMode) { var mzPrefMode = mzSideGet(MZ_PREF_KEY).mode; if (mzPrefMode === "cloze" || mzPrefMode === "reverse") NTApp.state.cardMode = mzPrefMode; }
 function mzGradeNote(ref, q) { var a = mzSideGet(MZ_LEECH_KEY), e = mzLeechEntry(ref); e.fails = q === 0 ? e.fails + 1 : (q === 3 ? e.fails : 0); a[ref] = e; mzSideSet(MZ_LEECH_KEY, a); }
 function mzFuzzGap(d) { return Math.round(d * (0.9 + Math.random() * 0.2) * 10) / 10; }
-function mzMiddayDue(gap) {
-  var d = new Date(Date.now() + gap * 86400000); d.setHours(12, 0, 0, 0); d.setMinutes(d.getMinutes() + Math.floor(Math.random() * 181) - 90);
-  if (d.getTime() <= Date.now()) d.setTime(d.getTime() + 86400000);
-  return d.getTime();
-}
+function mzMiddayDue(gap) { var d = new Date(Date.now() + gap * 86400000); d.setHours(12, 0, 0, 0); d.setMinutes(d.getMinutes() + Math.floor(Math.random() * 181) - 90); if (d.getTime() <= Date.now()) d.setTime(d.getTime() + 86400000); return d.getTime(); }
 function mzApplyGap(c, base) { if (base < 1) { c.gap = base; c.due = Date.now() + base * 86400000; return; } c.gap = mzFuzzGap(base); c.due = mzMiddayDue(c.gap); }
 function mzHardGap(c) { if (!c.rep) return 0.5; var h = Math.max(1, Math.round(c.gap || 1)), g = mzGoodGap(c); return h >= g ? Math.max(0.5, g - 1) : h; }
 function mzGoodGap(c) { if (!c.rep) return 1; if (c.rep === 1) return 3; return Math.round((c.gap || 1) * (c.ef || 2.5)); }
 function mzEasyGap(c) { var ef = Math.max(1.3, (c.ef || 2.5) + 0.15), e = Math.round((c.gap || 1) * ef * 1.4), g = mzGoodGap(c); return Math.max(e, g < 1 ? 4 : g + 1); }
-function mzRelearnQueue(ref, on) {
-  var q = NTApp.state._relearn || [];
-  if (on && q.indexOf(ref) < 0) q.push(ref);
-  if (!on) q = q.filter(function (r) { return r !== ref; });
-  NTApp.state._relearn = q;
-}
+function mzRelearnQueue(ref, on) { var q = NTApp.state._relearn || []; NTApp.state._relearn = on ? (q.indexOf(ref) < 0 ? q.concat(ref) : q) : q.filter(function (r) { return r !== ref; }); }
 /* US-085 grades: 0 Again, 3 Hard, 1 Good, 2 Easy. Codes 0/1/2 keep state.js meanings (type-test Good = 1).
    Hard is new (3). This replaces NTApp.gradeCard from state.js for this view's calls and replicates
    its wave-1 counters (recordReview/recordActivity/persist) so daily limits still advance. */
@@ -64,12 +57,14 @@ function mzVerseText(ref) { var p = NTApp.parseRef(ref); return p ? NTApp.verseT
 function mzRecallHint(ref) {
   var parts = [], note = mzSideGet(MZ_MNEM_KEY)[ref];
   if (note) parts.push("Hook: " + note);
-  if (mzLeechEntry(ref).hintFirst) parts.push("First words: " + mzVerseText(ref).split(/\s+/).slice(0, 3).join(" "));
+  var le = mzLeechEntry(ref); if (le.hintFirst || le.split) parts.push((le.split ? "Split, first chunk: " : "First words: ") + mzVerseText(ref).split(/\s+/).slice(0, le.split ? 4 : 3).join(" "));
   return parts.join(" ");
 }
+function mzChunkText(text) { var w = String(text || "").split(/\s+/).filter(Boolean), out = []; for (var i = 0; i < w.length; i += 4) out.push(w.slice(i, i + 4).join(" ")); return out.join(" / "); }
 function mzMetaFor(ref) {
-  var c = NTApp.cardFor(ref);
-  var base = c.rep ? "Streak: " + c.rep + " - after a Good grade, next wait about " + (c.gap || 0) + " day(s)." : "New card. Recall it first, then grade yourself honestly.";
+  var c = NTApp.cardFor(ref), le = mzLeechEntry(ref);
+  var flag = mzIsLeech(ref) ? "Leech: failed " + le.fails + " times in a row - see the leech list below to suspend, split, or hint first. " : "";
+  var base = flag + (c.rep ? "Streak: " + c.rep + " - after a Good grade, next wait about " + (c.gap || 0) + " day(s)." : "New card. Recall it first, then grade yourself honestly.");
   if (NTApp.state.cardShown) return base;
   if (NTApp.state.cardMode === "cloze" && NTApp.state.clozeHint) return "Missing phrase: " + mzClozePhrase(ref, mzVerseText(ref)) + " | " + base;
   var hint = mzRecallHint(ref); return hint ? hint + " | " + base : base;
@@ -77,67 +72,65 @@ function mzMetaFor(ref) {
 function mzRefLabel(ref) { return NTApp.state.cardMode === "reverse" && !NTApp.state.cardShown ? "Reverse card" : ref; }
 function mzPromptText(ref) {
   var text = mzVerseText(ref), mode = NTApp.state.cardMode || "forward";
-  if (mode === "reverse" && !NTApp.state.cardShown) return text + " What is the reference for this verse?";
+  var shownText = mzLeechEntry(ref).split ? mzChunkText(text) : text;
+  if (mode === "reverse" && !NTApp.state.cardShown) return shownText + " What is the reference for this verse?";
   if (mode === "cloze" && !NTApp.state.cardShown) return mzBlanked(text, mzClozePhrase(ref, text));
-  return NTApp.state.cardShown ? text : "(Recall, then reveal)";
+  if (NTApp.state.cardShown) return mode === "reverse" ? ref + " - " + shownText : shownText;
+  return "(Recall, then reveal)";
 }
 function mzFavRefs() { return (NTApp.S.favs || []).map(function (f) { return NTApp.refText(f.book, f.ch, f.v); }); }
-function mzAutoPhrase(text) { var best = ""; text.split(/\s+/).forEach(function (w) { if (w.length > best.length) best = w; }); return best.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""); }
-function mzClozePhrase(ref, text) { return mzSideGet(MZ_CLOZE_KEY)[ref] || mzAutoPhrase(text); }
-function mzBlanked(text, ph) { if (!ph) return text; var i = text.indexOf(ph); return i < 0 ? text : text.slice(0, i) + "_____" + text.slice(i + ph.length); }
-function mzNormalizePhrase(text, entered) {
-  var t = String(entered || "").trim(); if (!t) return mzAutoPhrase(text);
-  var i = text.toLowerCase().indexOf(t.toLowerCase()); return i >= 0 ? text.slice(i, i + t.length) : mzAutoPhrase(text);
+function mzAutoPhrase(text) { /* Deterministic by verse text hash: same verse always blanks the same 1-2 content words, never the first word. */
+  var toks = [], m, re = /\S+/g; while ((m = re.exec(text))) toks.push({ w: m[0].replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""), i: m.index, e: m.index + m[0].length });
+  var cand = toks.filter(function (t, idx) { return idx > 0 && t.w.length >= 4; }); if (!cand.length) cand = toks.filter(function (t, idx) { return idx > 0 && t.w.length >= 3; }); if (!cand.length) cand = toks.slice(1); if (!cand.length) return "";
+  var h = 0; for (var k = 0; k < text.length; k++) h = (h * 31 + text.charCodeAt(k)) >>> 0;
+  var start = cand[h % cand.length], si = toks.indexOf(start), n = ((h >> 4) % 2 === 1 && si < toks.length - 1) ? 2 : 1; return text.slice(start.i, toks[si + n - 1].e);
 }
+function mzClozePhrase(ref, text) { var s = mzSideGet(MZ_CLOZE_KEY)[ref]; return s && text.indexOf(s) > 0 ? s : mzAutoPhrase(text); }
+function mzBlanked(text, ph) { if (!ph) return text; var i = text.indexOf(ph); if (i === 0) i = text.indexOf(ph, 1); return i < 0 ? text : text.slice(0, i) + "_____" + text.slice(i + ph.length); }
+function mzNormalizePhrase(text, entered) { var t = String(entered || "").trim(); if (!t) return mzAutoPhrase(text); var lo = text.toLowerCase(), q = t.toLowerCase(), i = lo.indexOf(q); if (i === 0) i = lo.indexOf(q, 1); return i > 0 ? text.slice(i, i + t.length) : mzAutoPhrase(text); }
 function mzPracticeRef(refs) {
   var want = NTApp.state.modeRef || null;
   if (want && refs.indexOf(want) >= 0 && !mzIsSuspended(want)) return want;
   if (NTApp.state.cardMode === "cloze") return mzFavRefs().filter(function (r) { return !mzIsSuspended(r); })[0] || null;
   return null;
 }
-function mzStubbornRefs(refs) { return refs.filter(function (r) { return mzLeechEntry(r).fails >= 3; }).sort(function (a, b) { return mzLeechEntry(b).fails - mzLeechEntry(a).fails; }); }
+function mzStubbornRefs(refs) { return refs.filter(function (r) { return mzIsLeech(r); }).sort(function (a, b) { return mzLeechEntry(b).fails - mzLeechEntry(a).fails; }); }
 function mzStubbornAction(act, ref) {
   var a = mzSideGet(MZ_LEECH_KEY), e = mzLeechEntry(ref);
-  if (act === "suspend") e.suspended = true; else if (act === "resume") e.suspended = false; else if (act === "hint") e.hintFirst = true;
+  if (act === "suspend") e.suspended = true; else if (act === "resume") e.suspended = false; else if (act === "hint") e.hintFirst = true; else if (act === "split") e.split = !e.split;
   a[ref] = e; mzSideSet(MZ_LEECH_KEY, a); NTApp.state._restoreScroll = true; NTApp.renderMemorize();
 }
 function mzStubbornHtml(refs) {
   var bad = mzStubbornRefs(refs);
-  if (!bad.length) return "<div class='card'><h3>Stubborn verses</h3><p class='muted'>No verse has failed three times in a row. Cards that fail 3x in a row appear here.</p></div>";
-  var rows = bad.map(function (ref) { var e = mzLeechEntry(ref); var acts = e.suspended ? "<button type='button' class='btn' data-leech-act='resume' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Resume " + NTApp.esc(ref) + "'>Resume</button>" : "<button type='button' class='btn' data-leech-act='suspend' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Suspend " + NTApp.esc(ref) + "'>Suspend</button> <button type='button' class='btn tonal' data-leech-act='hint' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Hint first for " + NTApp.esc(ref) + "'>Hint first</button>"; return "<li><b>" + NTApp.esc(ref) + "</b> - failed " + e.fails + " times in a row" + (e.suspended ? " (suspended)" : "") + " " + acts + "</li>"; }).join("");
-  return "<div class='card'><h3>Stubborn verses</h3><p class='muted'>Failed 3 times in a row. Suspend removes a card from due until you resume it; hint first shows its first words on the recall side.</p><ul>" + rows + "</ul></div>";
+  if (!bad.length) return "<div class='card'><h3>Leech list - stubborn verses</h3><p class='muted'>No verse has failed three times in a row. Cards that fail 3x in a row appear here as leeches.</p></div>";
+  var rows = bad.map(function (ref) { var e = mzLeechEntry(ref); var acts = e.suspended ? "<button type='button' class='btn' data-leech-act='resume' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Resume " + NTApp.esc(ref) + "'>Resume</button>" : "<button type='button' class='btn' data-leech-act='suspend' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Suspend " + NTApp.esc(ref) + "'>Suspend</button> <button type='button' class='btn tonal' data-leech-act='hint' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Hint first for " + NTApp.esc(ref) + "'>Hint first</button> <button type='button' class='btn tonal' data-leech-act='split' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Split " + NTApp.esc(ref) + " into chunks'>" + (e.split ? "Unsplit" : "Split") + "</button>"; return "<li><b>" + NTApp.esc(ref) + "</b> - failed " + e.fails + " times in a row" + (e.suspended ? " (suspended)" : "") + " " + acts + "</li>"; }).join("");
+  return "<div class='card'><h3>Leech list - stubborn verses</h3><p class='muted'>Failed 3 times in a row. Suspend removes a card from due until you resume it (reversible here); hint first shows its first words on the recall side; split shows the verse in small chunks with the first chunk first.</p><ul>" + rows + "</ul></div>";
 }
 function mzWireStubborn(el) { el.querySelectorAll("[data-leech-act]").forEach(function (b) { b.addEventListener("click", function () { mzStubbornAction(b.dataset.leechAct, b.dataset.leechRef); }); }); }
 function mzClozeHtml() {
   var favs = mzFavRefs();
   var body = favs.length ? "<ul>" + favs.map(function (ref) { return "<li>" + NTApp.esc(ref) + " <button type='button' class='btn' data-cloze-ref='" + NTApp.esc(ref) + "' aria-label='Make cloze card for " + NTApp.esc(ref) + "'>Make cloze card</button> <button type='button' class='btn tonal' data-rev-ref='" + NTApp.esc(ref) + "' aria-label='Reverse practice for " + NTApp.esc(ref) + "'>Reverse practice</button></li>"; }).join("") + "</ul>" : "<p class='muted'>No starred verses yet. Star a verse while reading, then make a cloze or reverse card from it here.</p>";
-  return "<div class='card'><h3>Cloze &amp; reverse cards</h3><p class='muted'>Cloze blanks one key phrase (you choose it, or we auto-pick the longest word); tap Cloze hint on the flashcard to reveal the missing phrase. Reverse shows the verse text and asks the reference; both grade into the same schedule.</p>" + body + "</div>";
+  return "<div class='card'><h3>Cloze &amp; reverse cards</h3><p class='muted'>Cloze blanks one key phrase (you choose it, or we auto-pick the same 1-2 content words every time for a verse - never its first word); tap Cloze hint on the flashcard to reveal the missing phrase. Reverse shows the verse text and asks the reference; both grade into the same schedule.</p>" + body + "</div>";
 }
 function mzMakeCloze(ref) {
   var text = mzVerseText(ref); if (!text) return;
   var entered = window.prompt("Phrase to blank in " + ref + " (leave empty for auto-pick):", ""); if (entered === null) return;
   var a = mzSideGet(MZ_CLOZE_KEY); a[ref] = mzNormalizePhrase(text, entered); mzSideSet(MZ_CLOZE_KEY, a);
-  NTApp.state.cardMode = "cloze"; NTApp.state.modeRef = ref; NTApp.state.cardShown = false; NTApp.state.clozeHint = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize();
+  NTApp.state.cardMode = "cloze"; mzSetPrefMode("cloze"); NTApp.state.modeRef = ref; NTApp.state.cardShown = false; NTApp.state.clozeHint = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize();
 }
 function mzWireCloze(el) {
   el.querySelectorAll("[data-cloze-ref]").forEach(function (b) { b.addEventListener("click", function () { mzMakeCloze(b.dataset.clozeRef); }); });
-  el.querySelectorAll("[data-rev-ref]").forEach(function (b) { b.addEventListener("click", function () { NTApp.state.cardMode = "reverse"; NTApp.state.modeRef = b.dataset.revRef; NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }); });
+  el.querySelectorAll("[data-rev-ref]").forEach(function (b) { b.addEventListener("click", function () { NTApp.state.cardMode = "reverse"; mzSetPrefMode("reverse"); NTApp.state.modeRef = b.dataset.revRef; NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }); });
 }
-function mzSetCardMode(mode) { NTApp.state.cardMode = mode; NTApp.state.modeRef = null; NTApp.state.cardShown = false; NTApp.state.clozeHint = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }
+function mzSetCardMode(mode) { NTApp.state.cardMode = mode; mzSetPrefMode(mode); NTApp.state.modeRef = null; NTApp.state.cardShown = false; NTApp.state.clozeHint = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }
 function mzSetMnemonic(ref, text) { var a = mzSideGet(MZ_MNEM_KEY), t = String(text || "").trim(); if (t) a[ref] = t.slice(0, 500); else delete a[ref]; mzSideSet(MZ_MNEM_KEY, a); }
 function mzWireCardTools(el, getRef, refresh) {
   var modeEl = el.querySelector("#fcMode"); if (modeEl) modeEl.value = NTApp.state.cardMode || "forward";
   if (modeEl) modeEl.addEventListener("change", function () { mzSetCardMode(modeEl.value); });
   el.querySelector("#fcMnemBtn").addEventListener("click", function () { var ref = getRef(); if (!ref) return; var entered = window.prompt("Mnemonic / why it matters for " + ref + " (shown on the recall side only):", mzSideGet(MZ_MNEM_KEY)[ref] || ""); if (entered === null) return; mzSetMnemonic(ref, entered); NTApp.state._restoreScroll = true; NTApp.renderMemorize(); });
-  el.querySelector("#fcHintBtn").addEventListener("click", function () { NTApp.state.clozeHint = !NTApp.state.clozeHint; this.setAttribute("aria-pressed", String(!!NTApp.state.clozeHint)); refresh(); });
+  el.querySelector("#fcHintBtn").addEventListener("click", function () { NTApp.state.clozeHint = !NTApp.state.clozeHint; this.setAttribute("aria-pressed", String(!!NTApp.state.clozeHint)); refresh(); var hb = el.querySelector("#fcHintBtn"); if (hb) hb.focus(); });
 }
-function dueCards(refs) {
-  return refs
-    .map(function (r) { return { ref: r, due: NTApp.cardFor(r).due || 0 }; })
-    .filter(function (x) { return x.due <= Date.now() && !mzIsSuspended(x.ref); })
-    .sort(function (a, b) { return a.due - b.due; })
-    .map(function (x) { return x.ref; });
-}
+function dueCards(refs) { var now = Date.now(); return refs.map(function (r) { return { ref: r, due: NTApp.cardFor(r).due || 0 }; }).filter(function (x) { return x.due <= now && !mzIsSuspended(x.ref); }).sort(function (a, b) { return a.due - b.due; }).map(function (x) { return x.ref; }); }
 function deckStats(refs) {
   var due = dueCards(refs).length;
   var mastered = refs.filter(function (r) { return (NTApp.cardFor(r).rep || 0) >= 3; }).length;
@@ -190,12 +183,7 @@ function wireLimits(el) {
   });
 }
 function isNewCard(r) { return (NTApp.cardFor(r).rep || 0) === 0; }
-function mzMarkIntroduced(ref) {
-  var known = NTApp.todayNewRefs().slice();
-  if (known.indexOf(ref) >= 0) return;
-  known.push(ref);
-  NTApp.S.todayNew = { date: NTApp.todayKey(), refs: known };
-}
+function mzMarkIntroduced(ref) { var known = NTApp.todayNewRefs().slice(); if (known.indexOf(ref) < 0) known.push(ref); NTApp.S.todayNew = { date: NTApp.todayKey(), refs: known }; }
 function capNewCards(list) {
   var lim = (NTApp.S.ui || {}).newLimit;
   if (lim === undefined) lim = 10;

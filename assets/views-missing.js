@@ -51,6 +51,9 @@ function dataCard() {
     "<div class='row'><label><input type='checkbox' id='artOffCheckbox' data-art-toggle> Hide decorative art</label></div>" +
     "<div class='row'><button type='button' class='btn' id='exportBtn'>Export backup (JSON)</button>" +
     "<button type='button' class='btn' id='journalBtn'>Export study journal</button>" +
+    "<button type='button' class='btn' id='icsBtn'>Tomorrow verse (.ics)</button>" +
+    "<button type='button' class='btn' id='csvBtn'>Progress CSV</button>" +
+    "<button type='button' class='btn' id='ankiBtn'>Anki deck</button>" +
     "<label class='btn' for='importFile' style='display:inline-flex;align-items:center'>Import backup</label>" +
     "<input type='file' id='importFile' accept='application/json,.json' hidden>" +
     "<label class='muted'><input type='checkbox' id='mergeImport'> Merge with current progress (keep both)</label></div>" +
@@ -75,7 +78,7 @@ function dataCard() {
 NTApp.renderMissing = function () {
   var el = document.getElementById("view-missing");
   el.innerHTML = "<h2 tabindex='-1'>What else am I missing?</h2>" +
-    translationCard() + verseCountCard() + lettersCard() + placesCard() + resourcesCard() + habitsCard() + dataCard();
+    translationCard() + verseCountCard() + lettersCard() + placesCard() + resourcesCard() + habitsCard() + "<div id='prMount'></div>" + dataCard();
   wireData(el);
 };
 var PREIMPORT_KEY = "nt-atlas-preimport";
@@ -135,6 +138,7 @@ function wireExport(el, msg) {
     if (typeof NTApp.downloadJournalExport !== "function") { msg.textContent = "Study journal export is unavailable. Reload the page and try again."; return; }
     msg.textContent = NTApp.downloadJournalExport() ? "Study journal downloaded." : "Could not download the study journal.";
   });
+  [["#icsBtn", "downloadTomorrowIcs", "Tomorrow verse calendar downloaded.", "Could not create the calendar file."], ["#csvBtn", "downloadProgressCsv", "Progress CSV downloaded.", "Could not create the CSV."], ["#ankiBtn", "downloadAnkiDeck", "Anki deck downloaded.", "Could not create the deck file."]].forEach(function (t) { var b = el.querySelector(t[0]); if (b) b.addEventListener("click", function () { msg.textContent = typeof NTApp[t[1]] === "function" && NTApp[t[1]]() ? t[2] : t[3]; }); });
 }
 function validBackupShape(parsed) {
   return !!parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
@@ -474,10 +478,18 @@ function wireArtToggle(el, msg) {
       : "Decorative art shown. Your choice is saved.";
   });
 }
+function wirePrayersLazy(el, msg) {
+  function mount() { var m = el.querySelector("#prMount"); if (m && NTApp.prayerCardHtml) m.innerHTML = NTApp.prayerCardHtml(); if (NTApp.wirePrayers) NTApp.wirePrayers(el); }
+  if (typeof NTApp.wirePrayers === "function") { mount(); return; }
+  var s = document.createElement("script"); s.src = "assets/prayer-tracker.js"; s.onload = mount;
+  s.onerror = function () { var m = el.querySelector("#prMount"); if (m) m.innerHTML = "<div class='card'><h3>Prayer tracker</h3><p class='muted'>Could not load the prayer tracker. Reload the page and try again.</p></div>"; if (msg) msg.textContent = "Prayer tracker failed to load."; };
+  document.body.appendChild(s);
+}
 function wireData(el) {
   var msg = el.querySelector("#dataMsg");
   wireArtToggle(el, msg);
   wireExport(el, msg);
   wireImport(el, msg);
   wireCitation(el, msg);
+  wirePrayersLazy(el, msg);
 }

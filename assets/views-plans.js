@@ -70,10 +70,8 @@ function descOverrideDates(desc) {
   return spread && spread.dates && spread.dates.length ? spread.dates : null;
 }
 function descDayDate(desc, i) {
-  var dates = descOverrideDates(desc);
-  if (dates && dates[i]) return dates[i];
-  var start = descStartStr(desc);
-  return start ? addDaysStr(start, schedOffset(i, desc.perWeek)) : "";
+  var dates = descOverrideDates(desc), d = dates && dates[i] ? dates[i] : (descStartStr(desc) ? addDaysStr(descStartStr(desc), schedOffset(i, desc.perWeek)) : "");
+  return d && offsetOf(desc) ? addDaysStr(d, offsetOf(desc)) : d;
 }
 /* Chapters (deduped, in OT_QUOTES order) that contain a quoted OT verse. */
 function otQuoteChapters() {
@@ -98,6 +96,7 @@ function presetDefs() {
     { id: "paul", name: "Paul's letters", blurb: "Romans to Philemon in canonical order, about 15 minutes a day.", chapters: paul, minutes: 15, perWeek: 7 },
     { id: "advent", name: "Advent (25 days)", blurb: "Luke 1-24 plus John 1: one chapter a day, ending with the Word made flesh.", chapters: chaptersOf("LUK", 1, 24).concat(["JHN|1"]), minutes: 0, perDayChapters: 1, perWeek: 7 },
     { id: "lent", name: "Lent (40 days)", blurb: "John 1-21, Romans 5-8 and 12, Galatians 5-6, James 1-5, 1 Peter 1-5, Romans 15-16: one chapter a day.", chapters: lent, minutes: 0, perDayChapters: 1, perWeek: 7 },
+    { id: "daily7", name: "Short & daily (7 days)", blurb: "One loved chapter a day for a week - a verse-of-the-day pace in chapter form.", chapters: ["JHN|15", "ROM|12", "GAL|5", "EPH|3", "COL|3", "1PE|5", "REV|22"], minutes: 0, perDayChapters: 1, perWeek: 7 },
     { id: "otquotes", name: "OT quotes in the NT", blurb: "Every chapter containing one of the 49 OT quotation entries, in order, about 10 minutes a day.", chapters: otQuoteChapters(), minutes: 10, perWeek: 7 }
   ];
 }
@@ -105,6 +104,8 @@ function presetDaysFor(def) { return def.perDayChapters ? groupByCount(def.chapt
 NTApp.planPresets = function () {
   return presetDefs().map(function (d) { return { id: d.id, name: d.name, blurb: d.blurb, chapters: d.chapters, days: presetDaysFor(d).length, perWeek: d.perWeek, minutes: d.minutes || 0 }; });
 };
+/* US-100 catalog: {id, name, statedays, chapters} with human refs ("Matthew 1:1") that parseRef/verseExists resolve. */
+NTApp.PLAN_CATALOG = presetDefs().map(function (d) { return { id: d.id, name: d.name, statedays: presetDaysFor(d).length, chapters: d.chapters.map(function (x) { var p = x.split("|"); return NTApp.bookById(p[0]).name + " " + p[1] + ":1"; }) }; });
 /* One descriptor shape for legacy, preset, and custom plans; storage differs per kind. */
 function legacyDesc(n) { return { key: "plan" + n, storeKey: "plan" + n, startKey: String(n), kind: "legacy", legacyN: n, name: n + "-day plan", blurb: "", perWeek: 7, minutes: 0, def: null, custom: null }; }
 function presetDesc(def) { return { key: "preset-" + def.id, storeKey: "preset-" + def.id, startKey: "preset-" + def.id, kind: "preset", legacyN: 0, name: def.name, blurb: def.blurb, perWeek: def.perWeek || 7, minutes: def.minutes || 0, def: def, custom: null }; }
@@ -204,27 +205,24 @@ function toggleDone(desc, i) {
 }
 function skipNextDay(desc) {
   var i = nextOpenIndex(desc, descDays(desc).length);
-  if (i < 0) return;
+  if (i < 0 || pausedOf(desc)) return;
   setSkippedDay(desc, i, true); NTApp.persist();
   NTApp.toast("Skipped — that day is a rest day. The next unread day is now current.");
   NTApp.renderPlans(); refocusSel("[data-act='skip'][data-pkey='" + desc.key + "']");
 }
-function shiftStart(desc, extraDays) {
-  if (!extraDays) return;
-  if (desc.kind === "custom") { desc.custom.start = addDaysStr(descStartStr(desc), extraDays); return; }
-  var ts = (NTApp.S.planStart || {})[desc.startKey];
-  if (typeof ts === "number" && isFinite(ts)) NTApp.S.planStart[desc.startKey] = ts + extraDays * 86400000;
-}
+/* Pause offset (US-099): resume adds paused duration to offsetDays; descDayDate applies it. Start strings/timestamps never mutate. */
+function offsetOf(desc) { return desc.kind === "custom" ? (desc.custom.offsetDays || 0) : ((NTApp.S.planOffset || {})[desc.storeKey] || 0); }
+function setOffset(desc, n) { if (desc.kind === "custom") desc.custom.offsetDays = n; else { NTApp.S.planOffset = NTApp.S.planOffset || {}; NTApp.S.planOffset[desc.storeKey] = n; } }
 function pauseToggle(desc) {
   var paused = pausedOf(desc);
   if (!paused) { setPaused(desc, NTApp.todayKey()); NTApp.toast("Plan paused. Resume any time — you will continue at the next unread day."); }
-  else { setPaused(desc, null); shiftStart(desc, diffDaysStr(paused, NTApp.todayKey())); NTApp.toast("Plan resumed. Paused days do not count, and nothing was auto-marked done."); }
+  else { setPaused(desc, null); var extra = diffDaysStr(paused, NTApp.todayKey()); if (extra > 0) setOffset(desc, offsetOf(desc) + extra); NTApp.toast("Plan resumed at the next unread day. Paused days do not count, and nothing was auto-marked done."); }
   NTApp.persist(); NTApp.renderPlans(); refocusSel("[data-act='pause'][data-pkey='" + desc.key + "']");
 }
 function setDaysOverride(desc, days, perDay, dates) {
-  if (desc.kind === "custom") { desc.custom.days = days; desc.custom.perDay = perDay; desc.custom.dates = dates; return; }
-  NTApp.S.planSpread = NTApp.S.planSpread || {};
-  NTApp.S.planSpread[desc.storeKey] = { perDay: perDay, days: days, dates: dates };
+  if (desc.kind === "custom") { desc.custom.days = days; desc.custom.perDay = perDay; desc.custom.dates = dates; }
+  else { NTApp.S.planSpread = NTApp.S.planSpread || {}; NTApp.S.planSpread[desc.storeKey] = { perDay: perDay, days: days, dates: dates }; }
+  setOffset(desc, 0); /* Stored dates already include any offset (baked in by descDayDate). */
 }
 function spreadSlotDates(desc, totalDays) {
   var today = NTApp.todayKey(), out = [];
@@ -236,7 +234,14 @@ function canSpread(desc, days) {
   var firstOpen = nextOpenIndex(desc, days.length), slots = spreadSlotDates(desc, days.length).length;
   return firstOpen >= 0 && slots >= 1 && slots < days.length - firstOpen;
 }
+function catchupPreview(desc, days) {
+  var rem = 0; days.forEach(function (d, i) { if (!isDoneDay(desc, i) && !isSkippedDay(desc, i)) rem += d.length; });
+  return "Catch up preview: " + rem + " chapters spread over " + spreadSlotDates(desc, days.length).length + " remaining day(s) to the same finish date";
+}
+var spreadArmedKey = null;
 function spreadRemaining(desc) {
+  if (spreadArmedKey !== desc.key) { spreadArmedKey = desc.key; NTApp.toast("Spread remaining over the days left to your finish date? Press Spread again to apply."); NTApp.renderPlans(); refocusSel("[data-act='spread'][data-pkey='" + desc.key + "']"); return true; }
+  spreadArmedKey = null;
   var days = descDays(desc), start = descStartStr(desc);
   var firstOpen = nextOpenIndex(desc, days.length);
   if (!start || firstOpen < 0) return false;
@@ -254,8 +259,16 @@ function spreadRemaining(desc) {
   setDaysOverride(desc, days.slice(0, firstOpen).concat(regrouped), perDay, dates);
   NTApp.persist();
   NTApp.toast("Spread remaining over " + regrouped.length + " days at about " + perDay + " min a day — finish date unchanged. Days before the current day stay done.");
-  NTApp.renderPlans();
+  NTApp.renderPlans(); refocusSel("[data-pkey='" + desc.key + "']");
   return true;
+}
+/* US-100 Start: materialize a preset as a custom-plan instance (same shape as builder plans) in S.customPlans. */
+function startPreset(desc) {
+  if (desc.kind !== "preset") return;
+  NTApp.S.customPlans = NTApp.S.customPlans || [];
+  if (NTApp.S.customPlans.some(function (cp) { return cp.name === desc.name; })) { NTApp.toast("\"" + desc.name + "\" is already started - see Custom plans below."); return; }
+  var days = presetDaysFor(desc.def), cp = { id: "c" + Date.now().toString(36) + Math.floor(Math.random() * 100000).toString(36), name: desc.name, items: flatChapters(days).map(function (x) { var p = x.split("|"); return { b: p[0], c: +p[1] }; }), perWeek: desc.perWeek || 7, perDay: desc.minutes || 15, start: NTApp.todayKey(), doneDays: [], skippedDays: [], paused: null, offsetDays: 0, days: days };
+  NTApp.S.customPlans.push(cp); NTApp.persist(); NTApp.toast("Started \"" + desc.name + "\" - " + days.length + " days from today. It appears under Custom plans."); NTApp.renderPlans();
 }
 function deleteCustom(desc) {
   if (desc.kind !== "custom") return;
@@ -323,21 +336,21 @@ function statusHtml(desc, prog, days) {
   var lines = [], paused = pausedOf(desc);
   if (paused && !prog.complete) lines.push("Paused since " + fmtDateLong(paused) + ". Resume continues at the next unread day - paused days are not counted and nothing is auto-marked done.");
   var behind = overdueCount(desc, days.length);
-  if (behind > 0) lines.push("Behind by " + behind + " day(s)." + (canSpread(desc, days) ? " Spread remaining reshapes the rest of the plan so you still finish on the original end date, with a heavier daily load." : " The original end date has passed, so spread is unavailable; pause and resume, or skip days as rest, to move the clock."));
+  if (behind > 0) lines.push("Behind by " + behind + " day(s)." + (canSpread(desc, days) ? " " + catchupPreview(desc, days) + ". Press Spread remaining to apply." : " The original end date has passed, so spread is unavailable; pause and resume, or skip days as rest, to move the clock."));
   if (prog.skipped > 0) lines.push(prog.skipped + " rest day(s) skipped so far (skipped days are not marked done and their chapters stay unread in this plan).");
   if (isSpread(desc) && !prog.complete) lines.push("Remaining days were spread to catch up - daily load adjusted, finish date unchanged.");
   if (prog.complete) lines.push("Plan complete - well done. Print your certificate below to mark it.");
   return lines.map(function (x) { return "<p class='muted'>" + NTApp.esc(x) + "</p>"; }).join("");
 }
 function controlsHtml(desc, prog, days) {
-  var paused = pausedOf(desc), h = "";
-  if (!prog.complete) h += "<button type='button' class='btn tonal' data-act='pause' data-pkey='" + desc.key + "'>" + (paused ? "Resume plan" : "Pause plan") + "</button> ";
-  if (nextOpenIndex(desc, days.length) >= 0 && !prog.complete) h += "<button type='button' class='btn' data-act='skip' data-pkey='" + desc.key + "'>Skip today (rest day)</button> ";
-  if (canSpread(desc, days)) h += "<button type='button' class='btn' data-act='spread' data-pkey='" + desc.key + "'>Spread remaining (catch up)</button> ";
-  if (prog.complete) h += "<button type='button' class='btn primary' data-act='cert' data-pkey='" + desc.key + "'>Print certificate</button> ";
-  if (desc.kind === "custom") h += "<button type='button' class='btn' data-act='del' data-pkey='" + desc.key + "'>Delete plan</button> ";
+  var paused = pausedOf(desc), started = !!descStartStr(desc), h = "";
+  if (!prog.complete && started) h += "<button type='button' class='btn tonal' data-act='pause' data-pkey='" + desc.key + "'>" + (paused ? "Resume plan" : "Pause plan") + "</button> ";
+  if (started && !paused && nextOpenIndex(desc, days.length) >= 0 && !prog.complete) h += "<button type='button' class='btn' data-act='skip' data-pkey='" + desc.key + "'>Skip today (rest day)</button> ";
+  if (canSpread(desc, days)) h += "<button type='button' class='btn' data-act='spread' data-pkey='" + desc.key + "'>" + (spreadArmedKey === desc.key ? "Tap again: spread (catch up)" : "Spread remaining (catch up)") + "</button> ";
+  h += planTailButtons(desc, prog);
   return h ? "<p class='row'>" + h + "</p>" : "";
 }
+function planTailButtons(desc, prog) { var h = ""; if (prog.complete) h += "<button type='button' class='btn primary' data-act='cert' data-pkey='" + desc.key + "'>Print certificate</button> "; if (desc.kind === "preset" && !prog.complete) h += "<button type='button' class='btn tonal' data-act='start' data-pkey='" + desc.key + "'>Start plan</button> "; if (desc.kind === "custom") h += "<button type='button' class='btn' data-act='del' data-pkey='" + desc.key + "'>Delete plan</button> "; return h; }
 function cardHtml(desc) {
   var days = descDays(desc), prog = planProgress(desc, days.length);
   var h = "<div class='card'><h3>" + NTApp.esc(desc.name) + " - " + prog.done + "/" + days.length + " days done (" + prog.pct + "%)</h3>" +
@@ -371,7 +384,7 @@ function updateBuilderPreview(el) { var p = el.querySelector("#cpPreview"); if (
 function buildCustomFromBuilder(el) {
   var v = builderValues(el);
   if (v.scope.error) { NTApp.toast(v.scope.error); return; }
-  var cp = { id: "c" + Date.now().toString(36) + Math.floor(Math.random() * 100000).toString(36), name: v.name || (v.scope.label + " custom plan"), items: v.scope.items, perWeek: v.perWeek, perDay: v.perDay, start: v.start, doneDays: [], skippedDays: [], paused: null };
+  var cp = { id: "c" + Date.now().toString(36) + Math.floor(Math.random() * 100000).toString(36), name: v.name || (v.scope.label + " custom plan"), items: v.scope.items, perWeek: v.perWeek, perDay: v.perDay, start: v.start, doneDays: [], skippedDays: [], paused: null, offsetDays: 0 };
   NTApp.S.customPlans = NTApp.S.customPlans || [];
   NTApp.S.customPlans.push(cp); NTApp.persist();
   NTApp.toast("Saved: " + builderPreviewText(v.scope, v.perWeek, v.perDay, v.start));
@@ -415,6 +428,7 @@ function wireControlButtons(el) {
       var desc = planDescByKey[b.dataset.pkey];
       if (!desc) return;
       if (b.dataset.act === "pause") pauseToggle(desc);
+      else if (b.dataset.act === "start") startPreset(desc);
       else if (b.dataset.act === "skip") skipNextDay(desc);
       else if (b.dataset.act === "spread") spreadRemaining(desc);
       else if (b.dataset.act === "cert") showCertificate(desc);

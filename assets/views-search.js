@@ -262,11 +262,116 @@ function resolvedLabel(r) {
   var name = NTApp.bookById(r.book).name;
   return r.v ? name + " " + r.ch + ":" + r.v : name + " " + r.ch;
 }
+/* US-121: graceful Old Testament references (table: Name:maxChapters:aliases; digit, compact "Ps23", and spoken refs, chapter within count). */
+function otNormKey(s) { var t = String(s || "").toLowerCase(); if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); return t.replace(/[^a-z0-9]/g, ""); }
+var OT_BOOKS = "Genesis:50:gen|Exodus:40:ex,exod|Leviticus:27:lev|Numbers:36:num|Deuteronomy:34:deut,dt|Joshua:24:josh|Judges:21:judg|Ruth:4:rut|1 Samuel:31:1sam,1sa|2 Samuel:24:2sam,2sa|1 Kings:22:1ki|2 Kings:25:2ki|1 Chronicles:29:1chr|2 Chronicles:36:2chr|Ezra:10:ezr|Nehemiah:13:neh|Esther:10:est|Job:42:jb|Psalms:150:ps,psalm,psa,salmo,salmos|Proverbs:31:pro,prov|Ecclesiastes:12:eccl,ecc|Song of Solomon:8:song,sol,solomon|Isaiah:66:isa|Jeremiah:52:jer|Lamentations:5:lam|Ezekiel:48:ezek|Daniel:12:dan|Hosea:14:hos|Joel:3:jl|Amos:9:am|Obadiah:1:obad,ob|Jonah:4:jon|Micah:7:mic|Nahum:3:nah|Habakkuk:3:hab|Zephaniah:3:zeph|Haggai:2:hag|Zechariah:14:zech,zec|Malachi:4:mal";
+var OT_LOOKUP = {};
+OT_BOOKS.split("|").forEach(function (p) {
+  var a = p.split(":"), e = { name: a[0], max: +a[1], key: otNormKey(a[0]) };
+  OT_LOOKUP[e.key] = e; (a[2] || "").split(",").forEach(function (al) { if (al) OT_LOOKUP[otNormKey(al)] = e; });
+});
+function otBookKey(raw) {
+  var toks = String(raw || "").split(/\s+/).filter(Boolean), pre = { first: "1", second: "2", third: "3", i: "1", ii: "2", iii: "3", "1": "1", "2": "2", "3": "3" };
+  return toks.length > 1 && pre[toks[0]] ? pre[toks[0]] + otNormKey(toks.slice(1).join(" ")) : otNormKey(raw);
+}
+function otEntryFor(raw) { return OT_LOOKUP[otBookKey(raw)] || null; }
+function otRefOut(e, ch, v) { return e && ch >= 1 && ch <= e.max ? { name: e.name, key: e.key, ch: ch, v: v || null } : null; }
+var OT_ONES = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+var OT_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+function otSpokenAt(toks, i) {
+  var t = toks[i];
+  if (t === undefined) return null;
+  if (OT_TENS[t] !== undefined) { var v = OT_TENS[t]; i++; if (toks[i] !== undefined && OT_ONES[toks[i]] >= 1 && OT_ONES[toks[i]] <= 9) { v += OT_ONES[toks[i]]; i++; } return { v: v, n: i }; }
+  if (OT_ONES[t] === undefined) return null;
+  var one = OT_ONES[t]; i++;
+  if (toks[i] !== "hundred" || !one) return { v: one, n: i };
+  i++; if (toks[i] === "and") i++;
+  var rest = otSpokenAt(toks, i), hv = one * 100;
+  if (rest) { hv += rest.v; i = rest.n; }
+  return { v: hv, n: i };
+}
+function otSpokenRef(toks) {
+  var skip = { chapter: 1, chapters: 1, verse: 1, verses: 1, ch: 1, v: 1, vs: 1 };
+  for (var s = 1; s < toks.length; s++) {
+    var nums = [], i = s, ok = true;
+    while (i < toks.length && ok) {
+      if (skip[toks[i]]) { i++; continue; }
+      var p = otSpokenAt(toks, i);
+      if (!p) ok = false; else { nums.push(p.v); i = p.n; }
+    }
+    if (ok && nums.length >= 1 && nums.length <= 2) return { raw: toks.slice(0, s).join(" "), nums: nums };
+  }
+  return null;
+}
+function otCleanQuery(q) {
+  var t = NTApp.normalizeDigits ? NTApp.normalizeDigits(String(q)) : String(q); t = t.trim().toLowerCase();
+  if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  t = t.replace(/[\u2010-\u2015]/g, "-").replace(/([a-z])-([a-z])/g, "$1 $2").replace(/(\d)\.(\d)/g, "$1:$2").replace(/\.\s+/g, " ").replace(/\s*-\s*\d+\s*$/, "").replace(/[!?;.]+$/, "").replace(/\s+/g, " ").trim();
+  return t.replace(/^(please\s+|go\s+|open\s+|turn\s+|show\s+|find\s+|read\s+)?(to\s+|the\s+)?/, "").replace(/^(gospel|book|epistle|letter)(\s+of)?\s+/, ""); }
+function otDigitMatch(t) { return t.match(/^([123ivx]{0,3}\s*[a-z][a-z ]*?)\s*(\d+)(?::(\d+))?$/); }
+function searchOtRef(q) {
+  if (q === null || q === undefined) return null;
+  var t = otCleanQuery(q), m = otDigitMatch(t);
+  if (m) { var e1 = otEntryFor(m[1]); if (e1) return otRefOut(e1, +m[2], m[3] ? +m[3] : null); }
+  var sp = otSpokenRef(t.split(/\s+/).filter(Boolean));
+  if (!sp) return null;
+  var e2 = otEntryFor(sp.raw); return e2 ? otRefOut(e2, sp.nums[0], sp.nums.length > 1 ? sp.nums[1] : null) : null; }
+var OT_GENERIC = [["MAT", 11, 28, "Matthew 11:28 — rest for the weary"], ["JHN", 14, 0, "John 14 — peace and home"], ["ROM", 8, 28, "Romans 8:28 — all things for good"], ["JHN", 3, 16, "John 3:16 — God so loved the world"]];
+var OT_CURATED = {
+  "psalms|23": [["JHN", 10, 11, "John 10:11 — the Good Shepherd"], ["REV", 7, 17, "Revelation 7:17 — the Lamb their shepherd"], ["LUK", 15, 0, "Luke 15 — the lost sheep"], ["MAT", 11, 28, "Matthew 11:28 — rest for the weary"]],
+  "psalms|22": [["MAT", 27, 46, "Matthew 27:46 — Jesus cries Psalm 22:1"], ["MRK", 15, 34, "Mark 15:34 — the same cry in Mark"]], "psalms|91": [["MAT", 4, 6, "Matthew 4:6 — angels guard you (quoted there)"], ["JHN", 14, 27, "John 14:27 — peace, do not fear"]], "psalms|46": [["JHN", 14, 27, "John 14:27 — peace, do not fear"], ["PHP", 4, 6, "Philippians 4:6 — prayer instead of anxiety"]], "psalms|": [["JHN", 14, 27, "John 14:27 — peace, do not fear"], ["ROM", 8, 28, "Romans 8:28 — all things for good"], ["PHP", 4, 6, "Philippians 4:6 — prayer instead of anxiety"]],
+  "isaiah|53": [["ACT", 8, 32, "Acts 8:32 — led like a sheep to slaughter"]], "isaiah|40": [["LUK", 3, 4, "Luke 3:4 — prepare the way"]], "isaiah|9": [["MAT", 4, 16, "Matthew 4:16 — a great light"]], "isaiah|61": [["LUK", 4, 18, "Luke 4:18 — good news to the poor"]], "isaiah|7": [["MAT", 1, 23, "Matthew 1:23 — Immanuel"]], "jeremiah|29": [["ROM", 8, 28, "Romans 8:28 — all things for good"], ["JHN", 14, 27, "John 14:27 — peace, do not fear"]], "genesis|1": [["JHN", 1, 1, "John 1:1 — in the beginning, the Word"], ["COL", 1, 15, "Colossians 1:15 — Christ above all creation"]],
+  "genesis|15": [["ROM", 4, 3, "Romans 4:3 — Abraham believed God"]], "exodus|12": [["JHN", 19, 36, "John 19:36 — no bone broken"], ["1CO", 5, 7, "1 Corinthians 5:7 — Christ, our Passover"]], "daniel|7": [["REV", 1, 7, "Revelation 1:7 — coming with the clouds"]], "micah|5": [["MAT", 2, 6, "Matthew 2:6 — ruler from Bethlehem"]], "zechariah|9": [["MAT", 21, 5, "Matthew 21:5 — king on a donkey"]], "hosea|11": [["MAT", 2, 15, "Matthew 2:15 — out of Egypt"]], "habakkuk|2": [["ROM", 1, 17, "Romans 1:17 — live by faith"]] };
+function otCuratedSugs(ot) { var raw = OT_CURATED[ot.key + "|" + ot.ch] || OT_CURATED[ot.key + "|"] || OT_GENERIC; return raw.map(function (a) { return { book: a[0], ch: a[1], v: a[2] || 0, label: a[3] }; }); }
+function otSugOk(s) {
+  if (!s || !NTApp.BOOKS || !NTApp.bookById(s.book) || s.ch < 1) return false;
+  if (NTApp.chapterCount && s.ch > NTApp.chapterCount(s.book)) return false;
+  if (!s.v) return true;
+  if (NTApp.verseExists) return !!NTApp.verseExists(s.book, s.ch, s.v);
+  return NTApp.verses ? s.v <= Object.keys(NTApp.verses(s.book, s.ch)).length : true;
+}
+function otNtLabel(id, ch, v) { return NTApp.bookById(id).name + " " + ch + (v ? ":" + v : ""); }
+function otResolvedNtRef(s) {
+  var r = NTApp.resolveRef ? NTApp.resolveRef(s) : null;
+  if (r && !r.ot && !r.ambiguous && r.book && NTApp.bookById(r.book)) return { book: r.book, ch: r.ch, v: r.v || 0, label: otNtLabel(r.book, r.ch, r.v) };
+  return null; }
+function otFallbackNtRef(s) {
+  var m = String(s).match(/^(.+?)\s+(\d+)(?:\s*:\s*(\d+))?/);
+  if (!m || !NTApp.resolveBookId || !NTApp.bookById) return null;
+  var id = NTApp.resolveBookId(m[1]); if (id && NTApp.bookById(id)) return { book: id, ch: +m[2], v: m[3] ? +m[3] : 0, label: otNtLabel(id, m[2], m[3]) };
+  return null; }
+function otParseNtRef(s) { return otResolvedNtRef(s) || otFallbackNtRef(s); }
+function otQuoteSugFor(item, ot, m, seen) {
+  var e = otEntryFor(m[1]); if (!e || e.key !== ot.key || +m[2] !== ot.ch) return null;
+  var sug = otParseNtRef(item.nt); if (!sug || !otSugOk(sug)) return null;
+  var k = sug.book + "|" + sug.ch + "|" + (sug.v || 0); if (seen[k]) return null;
+  seen[k] = 1; sug.note = item.note || ""; return sug; }
+function otQuoteMatches(item, ot, seen, out) {
+  var rx = /([123 ]?[A-Za-z][A-Za-z ]*?)\s+(\d+)\s*:\s*(\d+)/g, m;
+  while ((m = rx.exec(item.ot || "")) !== null) { var sug = otQuoteSugFor(item, ot, m, seen); if (sug) out.push(sug); } }
+/* NT verses quoting/echoing an OT ref: NTApp.OT_QUOTES + NTApp.OT_QUOTE_TEXTS (NTApp.XREFS in meta.js is NT-to-NT only). */
+function otQuoteSugs(ot) {
+  var out = [], seen = {};
+  (NTApp.OT_QUOTES || []).forEach(function (r) { otQuoteMatches({ nt: r[0], ot: r[1], note: r[2] }, ot, seen, out); });
+  if (NTApp.OT_QUOTE_TEXTS) Object.keys(NTApp.OT_QUOTE_TEXTS).forEach(function (k) { otQuoteMatches(NTApp.OT_QUOTE_TEXTS[k], ot, seen, out); });
+  return out;
+}
+function otChipHtml(s) { return "<button type='button' class='chip' data-open='" + s.book + "|" + s.ch + (s.v ? "|" + s.v : "") + "'>" + NTApp.esc(s.label) + "</button> "; }
+function otPickSugs(ot) {
+  var quotes = otQuoteSugs(ot).filter(otSugOk).slice(0, 3), seen = {}, picked = [];
+  quotes.forEach(function (s) { seen[s.book + "|" + s.ch + "|" + (s.v || 0)] = 1; picked.push(s); });
+  otCuratedSugs(ot).forEach(function (s) {
+    if (picked.length >= 4 || !otSugOk(s)) return;
+    var k = s.book + "|" + s.ch + "|" + (s.v || 0);
+    if (!seen[k]) { seen[k] = 1; picked.push(s); }
+  });
+  return { quotes: quotes, picked: picked };
+}
 function tryReference(q) {
   if (!NTApp.resolveRef) return false;
   var r = NTApp.resolveRef(q);
-  if (!r) return false;
-  if (r.ot) return "ot";
+  if (!r) { var ot0 = searchOtRef(q); return ot0 ? { otRef: ot0 } : false; }
+  if (r.ot) { var otF = searchOtRef(q); if (otF) return { otRef: otF }; var otF2 = searchOtRef("Psalms " + r.ch); return otF2 ? { otRef: otF2 } : false; }
   if (r.ambiguous) return r;
   if (!validRefTarget(r)) return false;
   if (NTApp.toast) NTApp.toast("Opening " + resolvedLabel(r));
@@ -275,7 +380,7 @@ function tryReference(q) {
 }
 function searchRefOutcome(code, out) {
   if (code === true) return true;
-  if (code === "ot") { out.innerHTML = searchOtNoteHtml(); return true; }
+  if (code && code.otRef) { out.innerHTML = searchOtNoteHtml(code.otRef); if (NTApp.wireOpenChips) NTApp.wireOpenChips(out); return true; }
   if (code && code.ambiguous) { out.innerHTML = searchAmbiguousHtml(code); NTApp.wireOpenChips(out); return true; }
   return false;
 }
@@ -329,8 +434,15 @@ function searchAmbiguousHtml(r) {
   if (!btns) return "<p class='muted'>That reference does not exist in any of those books (chapter " + r.ch + (r.v ? ", verse " + r.v : "") + "). Check the chapter number and try again, for example with the full book name.</p>";
   return "<p class='muted'>That abbreviation could be more than one book. Pick one:</p><p class='row'>" + btns + "</p>";
 }
-function searchOtNoteHtml() {
-  return "<p class='muted'>Psalms is in the Old Testament. NT Atlas covers the New Testament only, so that reference cannot be opened here. Try a New Testament reference like John 3:16.</p>";
+function searchOtNoteHtml(ot) {
+  if (!ot || !ot.key) return "<p><b>That reference is Old Testament — this atlas covers the New Testament.</b></p><p class='muted'>That reference cannot be opened here. Try a New Testament reference like John 3:16 in the search box above.</p>";
+  var ref = ot.name + " " + ot.ch + (ot.v ? ":" + ot.v : ""), got = otPickSugs(ot);
+  if (!got.picked.length) return "<p><b>That reference is Old Testament — this atlas covers the New Testament.</b></p><p class='muted'>" + NTApp.esc(ref) + " is in the Old Testament, so it cannot be opened here. Try a New Testament reference like John 3:16 in the search box above.</p>";
+  var quoteChips = got.quotes.map(otChipHtml).join(""), cureChips = got.picked.slice(got.quotes.length).map(otChipHtml).join("");
+  var h = "<p><b>That reference is Old Testament — this atlas covers the New Testament.</b></p>" + "<p class='muted'>" + NTApp.esc(ref) + " is in the Old Testament, so that reference cannot be opened here. The search box above still works — type a New Testament reference or word there.</p>";
+  if (quoteChips) { h += "<p class='muted'>Where the New Testament quotes or echoes " + NTApp.esc(ref) + ":</p><p class='row'>" + quoteChips + "</p>"; if (got.quotes[0] && got.quotes[0].note) h += "<p class='muted'>" + NTApp.esc(got.quotes[0].note) + "</p>"; }
+  if (cureChips) h += "<p class='muted'>New Testament passages to read instead:</p><p class='row'>" + cureChips + "</p>";
+  return h;
 }
 function searchPhraseHeadHtml(count, capNote, phrase) {
   if (!count) return "";
