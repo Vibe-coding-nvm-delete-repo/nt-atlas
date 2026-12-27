@@ -56,7 +56,9 @@ function noticesKeysSummaryHtml() {
     ["nt-atlas-lastbackup", "day you last exported a backup"],
     ["nt-atlas-lastvisit", "day you last opened the reader"],
     ["nt-atlas-lite-hinted", "whether the lite-mode suggestion was shown"],
-    ["nt-atlas-welcomed", "whether the welcome-back note was shown"]
+    ["nt-atlas-welcomed", "whether the welcome-back note was shown"],
+    ["nt-atlas-lite-battery-hinted", "whether the low-battery lite suggestion was shown"],
+    ["nt-atlas-backup-snooze", "day until the next backup reminder"]
   ];
   return "<ul>" + known.map(function (k) {
     return "<li><code>" + noticesEsc(k[0]) + "</code> — " + noticesEsc(k[1]) + "</li>";

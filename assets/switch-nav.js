@@ -3,12 +3,9 @@
    Parent wiring: load after util.js; add a <button data-switch-toggle> in
    the header (wired here by delegation) and add NTApp.isSwitchNavOn() to
    Escape arbiter lists. This file also exits on a clean Escape itself.
-   HONEST SCOPE: Read view only, cycling main action buttons, then chapter
-   verses, then this bar's controls — NOT every control in the app
-   (fullscreen scanning is out of scope; the bar header states this).
-   Voice uses Web Speech recognition where offered, else the mic button
-   says so. Session only (no persisted pref); enabling from another view
-   first switches to Read. */
+   HONEST SCOPE: active view's buttons/links/inputs (+ verses in Read),
+   then this bar's controls last. Starts in the current view and travels
+   between views. Voice: Web Speech where offered. Session only. */
 window.NTApp = window.NTApp || {};
 
 var SWITCH_MIN_MS = 400;
@@ -26,7 +23,7 @@ var switchItems = [];
 var switchIndex = -1;
 var switchHighlightedEl = null;
 var switchRecognition = null;
-var switchVoiceOn = false;
+var switchVoiceOn = false; var switchScanView = ""; var switchTravelToastShown = false;
 
 function switchClampMs(v) {
   var n = Math.round(+v);
@@ -36,25 +33,28 @@ function switchClampMs(v) {
   return n;
 }
 function switchIntervalMs() { return switchClampMs(NTApp.switchIntervalMs); }
-function switchRoot() {
-  return (typeof document !== "undefined" && document.getElementById) ? document.getElementById("view-read") : null;
-}
+function switchActiveViewName() { return (NTApp.state && NTApp.state.view) ? String(NTApp.state.view) : ""; }
+function switchRoot() { var v = switchActiveViewName(), el = (v && typeof document !== "undefined" && document.getElementById) ? document.getElementById("view-" + v) : null; if (el) return el; var panels = switchQueryAll(typeof document !== "undefined" ? document : null, "[id^='view-']"); for (var i = 0; i < panels.length; i++) if (panels[i] && !panels[i].hidden) return panels[i]; return (typeof document !== "undefined" && document.getElementById) ? document.getElementById("view-read") : null; }
+function switchViewId() { var r = switchRoot(); return (r && r.id) || (switchActiveViewName() ? "view-" + switchActiveViewName() : ""); }
+function switchIsReadRoot(root) { return (root && root.id) ? root.id === "view-read" : (switchActiveViewName() === "read" || !switchActiveViewName()); }
 function switchVerseNum(el) {
   if (!el) return null;
   var raw = (el.dataset && el.dataset.v) || (el.getAttribute ? el.getAttribute("data-v") : null);
   var n = raw === null || raw === undefined || raw === "" ? NaN : +raw;
   return Number.isInteger(n) && n >= 1 ? n : null;
 }
+function switchLabelNorm(value) { return String(value || "").replace(/\s+/g, " ").trim(); }
+function switchLabelPrimary(el) { return switchLabelNorm((el.getAttribute ? el.getAttribute("aria-label") : null) || el.textContent); }
+function switchLabelVerse(el, text) { var v = switchVerseNum(el); if (v === null) return null; return "Verse " + v + (text && text !== String(v) ? ": " + text.slice(0, 60) : ""); }
+function switchLabelElemText(el) { try { var lab = (el.labels && el.labels[0]) ? el.labels[0] : switchClosest(el, "label"); return lab ? switchLabelNorm(lab.textContent) : ""; } catch (e) { return ""; } }
 function switchLabel(el) {
   if (!el) return "";
-  var labelled = el.getAttribute ? (el.getAttribute("aria-label") || "") : "";
-  var text = labelled || (el.textContent || "");
-  text = String(text).replace(/\s+/g, " ").trim();
-  var v = switchVerseNum(el);
-  if (v !== null) return "Verse " + v + (text && text !== String(v) ? ": " + text.slice(0, 60) : "");
+  var text = switchLabelPrimary(el), verse = switchLabelVerse(el, text);
+  if (verse !== null) return verse;
+  if (!text) text = switchLabelElemText(el);
   return text.slice(0, 60) || el.id || "Button";
 }
-function switchInHidden(el) { try { return !!(el.closest && el.closest("[hidden]")); } catch (e) { return true; } }
+function switchInHidden(el) { try { var h = el.closest ? el.closest("[hidden]") : null; if (h && h.id && h.id === switchViewId()) return false; return !!h; } catch (e) { return true; } }
 function switchHasNoRects(el) { try { return !!(el.getClientRects && el.getClientRects().length === 0); } catch (e) { return false; } }
 function switchZeroRect(el) { try { var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null; return !!(r && r.width === 0 && r.height === 0); } catch (e) { return false; } }
 function switchVisible(el) {
@@ -74,13 +74,17 @@ function switchQueryAll(root, sel) {
   try { return Array.prototype.slice.call(root.querySelectorAll(sel) || []); }
   catch (e) { return []; }
 }
+function switchGenericOk(el) { var t = el && el.tagName ? String(el.tagName).toUpperCase() : ""; if (t === "A" && !((el.getAttribute && el.getAttribute("href")) || el.href)) return false; if (t === "TEXTAREA") return false; if (t === "INPUT") { var ty = el.type ? String(el.type).toLowerCase() : "text"; if (ty !== "checkbox" && ty !== "radio") return false; } return !switchClosest(el, "#switchNavBar"); }
+function switchOrderInDoc(list) { if (!list || list.length < 2 || !list[0] || typeof list[0].compareDocumentPosition !== "function") return list || []; try { return list.slice().sort(function (a, b) { var p = (a && a.compareDocumentPosition) ? a.compareDocumentPosition(b) : 0; return (p & 4) ? -1 : (p & 2) ? 1 : 0; }); } catch (e) { return list; } }
+function switchCollectGeneric(root) { var out = []; ["button", "a[href]", "a", "input", "select", "textarea"].forEach(function (tag) { out = out.concat(switchQueryAll(root, tag)); }); return switchDedupeVisible(switchOrderInDoc(out.filter(switchGenericOk))); }
 function switchCollectButtons(root) {
   var sels = ["#speakBtn", "#listenBarBtn", "#markReadBtn", "#prevCh", "#nextCh", "#nextTeaserBtn", "#hlVerseBtn", "#bmVerseBtn", "[data-act='listen']", "[data-act='mark']", "[data-act='prev']", "[data-act='next']"];
   var found = [];
   sels.forEach(function (sel) { found = found.concat(switchQueryAll(root, sel)); });
-  return switchDedupeVisible(found);
+  return switchDedupeVisible(found.concat(switchCollectGeneric(root)));
 }
 function switchCollectVerses(root) {
+  if (!switchIsReadRoot(root)) return [];
   var verses = switchQueryAll(root, "#chapterText .v");
   if (!verses.length) verses = switchQueryAll(root, ".v");
   return switchDedupeVisible(verses);
@@ -93,7 +97,7 @@ function switchCollectBarButtons() {
 function switchCollectItems() {
   var root = switchRoot();
   if (!root) return [];
-  return switchCollectButtons(root).concat(switchCollectVerses(root), switchCollectBarButtons());
+  return switchCollectButtons(root).concat(switchIsReadRoot(root) ? switchCollectVerses(root) : [], switchCollectBarButtons());
 }
 function switchEnsureStyle() {
   if (typeof document === "undefined" || !document.createElement) return;
@@ -139,7 +143,7 @@ function switchEnsureBar() {
   bar.setAttribute("role", "region");
   bar.setAttribute("aria-label", "Switch scanning controls");
   var head = document.createElement("span");
-  head.textContent = "Switch scanning (Read view): main action buttons, then chapter verses, then these controls. Space or Enter chooses the highlighted item; Esc exits.";
+  head.textContent = "Switch scanning: buttons, links and inputs on this screen, plus verses in Read, then these controls. Space or Enter chooses the highlighted item; Esc exits.";
   bar.appendChild(head);
   var status = document.createElement("span");
   status.id = "switchNavStatus";
@@ -226,14 +230,16 @@ function switchDialogOpen() {
 }
 function switchAdvance() {
   if (!switchOnState) return null;
-  if (NTApp.state && NTApp.state.view && NTApp.state.view !== "read") { switchSetOn(false); switchToast("Scanning stopped - use it in the Read view"); return null; }
+  var viewId = switchViewId();
+  if (viewId && switchScanView && viewId !== switchScanView && !switchTravelToastShown) { switchTravelToastShown = true; switchToast("Scanning travels with you between screens"); }
+  if (viewId) switchScanView = viewId;
   if (switchDialogOpen()) { switchClearHighlight(); switchStatus("A dialog is open — scanning paused. Close it to resume."); return null; }
   var previousEl = switchItems[switchIndex] || switchHighlightedEl;
   switchItems = switchCollectItems();
   if (!switchItems.length) {
     switchClearHighlight();
     switchIndex = -1;
-    switchStatus("No chapter verses or main action buttons found here — open the Read view.");
+    switchStatus("No scannable items found on this screen.");
     return null;
   }
   var base = switchFindByKey(switchItems, previousEl);
@@ -262,19 +268,17 @@ function switchActivateHighlighted() {
   return true;
 }
 function switchSetOnStart(bar) {
-  if (NTApp.state && NTApp.state.view && NTApp.state.view !== "read" && NTApp.switchView) {
-    try { NTApp.switchView("read"); } catch (e) { /* keep scanning attempt; collect will report empty */ }
-  }
+  switchScanView = switchViewId(); switchTravelToastShown = false;
   if (bar) bar.hidden = false;
   switchSyncIntervalLabel(); switchSyncMicButton();
   switchItems = switchCollectItems();
   switchIndex = switchItems.length ? 0 : -1;
-  switchApplyHighlight(); switchRestartTimer();
+  if (!switchDialogOpen()) switchApplyHighlight(); switchRestartTimer();
 }
 function switchSetOnStop(bar) {
   if (switchTimer !== null && typeof clearInterval === "function") clearInterval(switchTimer);
   switchTimer = null; switchClearHighlight();
-  switchItems = []; switchIndex = -1;
+  switchItems = []; switchIndex = -1; switchScanView = "";
   if (bar) bar.hidden = true;
   switchStopVoice();
 }
@@ -301,7 +305,7 @@ function switchKeyBlocked(e) { return switchIsTypingTarget(e.target) || switchDi
 function switchOnKeydown(e) {
   if (!switchOnState || !e || switchHasModifier(e)) return;
   if (e.key === "Escape") {
-    if (switchKeyBlocked(e)) return;
+    if (switchDialogOpen()) return;
     if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation();
     switchSetOn(false);
     return;

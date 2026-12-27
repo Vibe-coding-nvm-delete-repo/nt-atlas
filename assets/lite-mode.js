@@ -22,6 +22,10 @@
    - NTApp.maybeOfferLite()    the one-time slow-connection offer; true
                                that it offered. Separate from wiring so
                                hosts/tests can re-check after load.
+   - NTApp.maybeOfferLiteBattery()
+                               US-234: Promise<true that it offered> for
+                               the one-time low-battery offer. Battery
+                               alone never enables lite; it only offers.
 
    Choice (vs artOff): lite implies art-off VISUALLY ONLY. The injected
    sheet reuses the exact decorative selectors style.css hides under
@@ -42,6 +46,17 @@
    when a toast is actually shown, so a missing toast surface retries
    on a later wire/offer call instead of silently consuming the offer.
 
+   Battery (US-234): on wire and on battery "levelchange" (listener
+   registered once, guarded), when navigator.getBattery reports
+   charging===false and level<=0.2 with lite off, a once-only toast
+   offers lite mode. The separate localStorage key
+   "nt-atlas-lite-battery-hinted" (same guarded + in-memory pattern)
+   makes it once only; it is set when the toast is actually shown,
+   which covers dismissal (the toast API has no dismiss callback) and
+   blocks repeats while the toast is visible. The action only ever
+   offers: battery alone never turns lite on. Unavailable/rejecting
+   getBattery is silent and leaves the slow-connection path unchanged.
+
    Parent wiring still to do: load after state.js/util.js, add
    pickUiBool(raw.ui, "lite", s) in pickUiProgress, and add the
    missing-view control carrying [data-lite-toggle]; delegation here
@@ -59,8 +74,12 @@ var LITE_CSS = "@media screen{"
   + "html[data-lite=\"1\"] *{box-shadow:none!important;"
   + "-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}";
 var LITE_HINT_KEY = "nt-atlas-lite-hinted";
+var LITE_BATTERY_HINT_KEY = "nt-atlas-lite-battery-hinted";
 var liteWired = false;
 var liteHintedMem = false;
+var liteBatteryHintedMem = false;
+var liteBatteryWired = false;
+var liteBatteryPromise = null;
 
 function liteUi() {
   NTApp.S = NTApp.S || {};
@@ -161,6 +180,55 @@ function maybeOfferLite() {
   liteMarkHinted();
   return true;
 }
+function liteBatteryHinted() {
+  if (liteBatteryHintedMem) return true;
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(LITE_BATTERY_HINT_KEY) === "1";
+  } catch (e) { return false; }
+}
+function liteMarkBatteryHinted() {
+  liteBatteryHintedMem = true;
+  try { localStorage.setItem(LITE_BATTERY_HINT_KEY, "1"); } catch (e) { /* in-memory flag still guards this session */ }
+}
+function liteIsLowBattery(batt) {
+  return !!batt && batt.charging === false && typeof batt.level === "number" && batt.level <= 0.2;
+}
+function liteOfferForBattery(batt) {
+  if (liteOn() || liteBatteryHinted() || !liteIsLowBattery(batt)) return false;
+  var shown = liteToast(
+    "Battery is low - turn on lite mode to save power?",
+    { undoLabel: "Enable lite", undo: function () { liteMarkBatteryHinted(); setLite(true); } });
+  if (!shown) return false;
+  liteMarkBatteryHinted();
+  return true;
+}
+function liteEnsureBatteryListener(batt) {
+  if (liteBatteryWired) return;
+  if (!batt || typeof batt.addEventListener !== "function") return;
+  try {
+    batt.addEventListener("levelchange", function () { liteOfferForBattery(batt); });
+    batt.addEventListener("chargingchange", function () { liteOfferForBattery(batt); });
+    liteBatteryWired = true;
+  } catch (e) { /* battery surface present but unlistenable */ }
+}
+function liteBatteryFetch() {
+  if (liteBatteryPromise) return liteBatteryPromise;
+  var nav = (typeof navigator !== "undefined") ? navigator : null;
+  if (!nav || typeof nav.getBattery !== "function" || typeof Promise !== "function") return null;
+  try { liteBatteryPromise = Promise.resolve(nav.getBattery()); if (liteBatteryPromise && liteBatteryPromise.catch) liteBatteryPromise.catch(function () { liteBatteryPromise = null; }); }
+  catch (e) { return null; }
+  return liteBatteryPromise;
+}
+function maybeOfferLiteBattery() {
+  if (typeof Promise !== "function") return false;
+  if (liteBatteryHinted()) return Promise.resolve(false);
+  var p = liteBatteryFetch();
+  if (!p) return Promise.resolve(false);
+  return p.then(function (batt) {
+    liteEnsureBatteryListener(batt);
+    return liteOfferForBattery(batt);
+  }, function () { return false; }).catch(function () { return false; });
+}
 function liteToggleEl(node) {
   var cur = node;
   while (cur) {
@@ -192,6 +260,7 @@ NTApp.applyLiteMode = applyLiteMode;
 NTApp.liteEffectiveType = liteEffectiveType;
 NTApp.liteIsSlow = liteIsSlow;
 NTApp.maybeOfferLite = maybeOfferLite;
+NTApp.maybeOfferLiteBattery = maybeOfferLiteBattery;
 NTApp.wireLiteMode = function () {
   var on = applyLiteMode();
   liteWireDelegation();
@@ -199,6 +268,7 @@ NTApp.wireLiteMode = function () {
     new MutationObserver(function () { liteSyncControls(liteOn()); }).observe(document.getElementById("view-missing"), { childList: true, subtree: true });
   }
   maybeOfferLite();
+  maybeOfferLiteBattery();
   return on;
 };
 if (typeof document !== "undefined") {

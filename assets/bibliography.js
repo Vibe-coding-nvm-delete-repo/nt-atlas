@@ -294,7 +294,9 @@ NTApp.bibliographyHtml = function () {
   var heads = { translation: "Translations", commentary: "Commentaries", reference: "Reference & pattern credits" };
   var out = "<div class='row' style='align-items:center;justify-content:space-between'>" +
     "<h2 id='biblioSheetTitle' style='margin:0'>Sources &amp; bibliography</h2>" +
-    "<button type='button' class='btn tonal' data-biblio-act='close'>Close</button></div>" +
+    "<button type='button' class='btn tonal' data-biblio-act='close'>Close</button>" +
+    "<span><button type='button' class='btn tonal' data-biblio-act='bibtex'>BibTeX</button> " +
+    "<button type='button' class='btn tonal' data-biblio-act='csl'>CSL JSON</button></span></div>" +
     "<p class='muted'>Stable source ids for citations. Notes and summaries in this app are original short wording; the per-book lists name the real works behind them - check originals before you publish.</p>";
   ["translation", "commentary", "reference"].forEach(function (k) {
     var items = NTApp.BIBLIOGRAPHY.filter(function (e) { return e.kind === k; }).map(biblioEntryLine).join("");
@@ -303,6 +305,84 @@ NTApp.bibliographyHtml = function () {
   return out + "<p class='muted'>Data pack: " + biblioEsc(NTApp.DATA_PACK.name) + " v" +
     biblioEsc(NTApp.DATA_PACK.version) + " - manifest groups and licences are in NTApp.DATA_PACK (assets/bibliography.js).</p>";
 };
+/* US-245 remainder: BibTeX / CSL-JSON export of NTApp.BIBLIOGRAPHY above.
+   Nothing is fabricated: author/org, year and url are emitted only when present
+   in a record (a/author/org, numeric y/year, url/u); current records carry no
+   author or url, so both are omitted. Year is a pure numeric y/year, else a
+   trailing year in the id (BSB-2020); eras such as "early 2000s" give no year.
+   Kind guess (documented): translation/commentary are book-like -> BibTeX @book
+   and CSL type "book"; reference records (numbering basis, lectionary pattern,
+   dataset) are not books -> @misc / CSL "report". Citekey is the lowercase id
+   with non-alphanumerics removed (BSB-2020 -> bsb2020). */
+function biblioBibEscape(s) {
+  return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\{/g, "\\{").replace(/\}/g, "\\}");
+}
+function biblioCitekey(id) {
+  return String(id || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function biblioYearOf(e) {
+  var y = e.year != null ? e.year : e.y;
+  if (typeof y === "number" && isFinite(y)) return String(Math.trunc(y));
+  if (y != null && /^\d{4}$/.test(String(y).trim())) return String(y).trim();
+  var m = String(e.id || "").match(/(\d{4})\s*$/);
+  return m ? m[1] : "";
+}
+function biblioNoteOf(e) {
+  var parts = [];
+  if (e.kind) parts.push(String(e.kind));
+  if (e.detail) parts.push(String(e.detail));
+  return parts.join(" - ");
+}
+function biblioIsBookLike(e) { return e.kind === "translation" || e.kind === "commentary"; }
+NTApp.bibliographyBibtex = function () {
+  return NTApp.BIBLIOGRAPHY.map(function (e) {
+    var lines = ["@" + (biblioIsBookLike(e) ? "book" : "misc") + "{" + biblioCitekey(e.id) + ","];
+    if (e.title || e.w) lines.push("  title = {" + biblioBibEscape(e.title || e.w) + "},");
+    var author = e.a || e.author || e.org;
+    if (author) lines.push("  author = {" + biblioBibEscape(author) + "},");
+    var year = biblioYearOf(e);
+    if (year) lines.push("  year = {" + year + "},");
+    var note = biblioNoteOf(e);
+    if (note) lines.push("  note = {" + biblioBibEscape(note) + "},");
+    var url = e.url || e.u;
+    if (url) lines.push("  url = {" + biblioBibEscape(url) + "},");
+    lines.push("}");
+    return lines.join("\n");
+  }).join("\n\n") + "\n";
+};
+NTApp.bibliographyCslJson = function () {
+  var items = NTApp.BIBLIOGRAPHY.map(function (e) {
+    var item = { id: e.id, type: biblioIsBookLike(e) ? "book" : "report", title: e.title || e.w || "" };
+    var year = biblioYearOf(e);
+    if (year) item.issued = { "date-parts": [[Number(year)]] };
+    var note = biblioNoteOf(e);
+    if (note) item.note = note;
+    return item;
+  });
+  return JSON.stringify(items, null, 2) + "\n";
+};
+/* Same Blob + a.click() download shape as the verse-card helper (verse-card.js vcSavePng). */
+function biblioDownload(text, filename, mime) {
+  if (typeof document === "undefined" || typeof Blob === "undefined" ||
+    typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return false;
+  var url = null;
+  try {
+    url = URL.createObjectURL(new Blob([text], { type: mime }));
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch (err) {
+    if (url) { try { URL.revokeObjectURL(url); } catch (e2) { /* already gone */ } }
+    return false;
+  }
+  if (typeof setTimeout === "function") {
+    setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) { /* already gone */ } }, 4000);
+  } else { try { URL.revokeObjectURL(url); } catch (e) { /* already gone */ } }
+  return true;
+}
 var BIBLIO_CSS = "#biblioBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9100}"
   + "#biblioSheet{position:fixed;left:0;right:0;bottom:0;z-index:9101;max-height:82vh;overflow:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card,#fff);color:var(--ink,#161617);border-top:1px solid var(--line,#e6e6ea);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25)}"
   + "#biblioSheet li{margin:0 0 10px}"
@@ -353,16 +433,19 @@ function biblioInside(target) {
 }
 function biblioDocClick(e) {
   if (!e || !e.target) return;
+  if (e.target.tagName === "A" && e.target.getAttribute && e.target.getAttribute("download")) return;
   if (biblioOpenerOf(e.target)) { if (e.preventDefault) e.preventDefault(); biblioOpen(); return; }
   if (biblioIsOpen() && !biblioInside(e.target)) biblioClose(false);
+}
+function biblioExport(e, act) {
+  if (e.stopPropagation) e.stopPropagation();
+  var b = act === "bibtex";
+  if (!biblioDownload(b ? NTApp.bibliographyBibtex() : NTApp.bibliographyCslJson(), b ? "nt-atlas-bibliography.bib" : "nt-atlas-bibliography.json", b ? "text/x-bibtex;charset=utf-8" : "application/json;charset=utf-8")) NTApp.toast("Download failed - your browser blocked it.");
 }
 function biblioOnSheetClick(e) {
   if (!e || !e.target) return;
   var el = e.target;
-  while (el && el !== biblioSheetEl) {
-    if (el.dataset && el.dataset.biblioAct === "close") { biblioClose(true); return; }
-    el = el.parentNode;
-  }
+  while (el && el !== biblioSheetEl) { if (el.dataset && el.dataset.biblioAct === "close") { biblioClose(true); return; } if (el.dataset && (el.dataset.biblioAct === "bibtex" || el.dataset.biblioAct === "csl")) { biblioExport(e, el.dataset.biblioAct); return; } el = el.parentNode; }
 }
 function biblioEnsureStyle() {
   if (document.getElementById("biblioStyle")) return true;

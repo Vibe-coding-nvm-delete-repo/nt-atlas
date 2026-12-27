@@ -39,6 +39,15 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-20", version: "Scanning everywhere & exports", date: "Wave 20",
+    bullets: [
+      "Switch scanning now travels with you: start it on any screen and it highlights that screen's buttons, re-collecting automatically when you move.",
+      "Backup reminders grow up: wording escalates after 90 days, a snooze of 30 days follows an ignored reminder, and your first starred verse earns its own gentle prompt.",
+      "Low battery (at or under 20%, unplugged) now offers Lite mode once, and the bibliography can be downloaded as BibTeX or CSL JSON for your own notes.",
+      "Zooming to 200% now keeps sheet headers, the progress percentage and the scan bar usable instead of squeezing them off screen."
+    ]
+  },
+  {
     id: "wave-19", version: "Imports, notices & polish", date: "Wave 19",
     bullets: [
       "Paste a list of references from notes or another app and import the valid ones straight into your starred verses, with a preview of what was skipped.",
