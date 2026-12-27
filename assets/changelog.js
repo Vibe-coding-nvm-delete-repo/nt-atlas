@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-21", version: "Word highlight, certificates & floating reader", date: "Wave 21",
+    bullets: [
+      "While listening, the current word lights up in many browsers so your eyes can follow along word by word (verse highlighting everywhere else, unchanged).",
+      "Settings gains Certificates (earned milestones you can print with your name), Reset one book (clear a single book after seeing exact counts), and a Floating reader that pops the chapter into picture-in-picture where supported.",
+      "All settings and tab labels now translate with the language toggle, the audio popover surfaces pause/resume and voice choices, and parallel passages gained synoptic cross-references."
+    ]
+  },
+  {
     id: "wave-20", version: "Scanning everywhere & exports", date: "Wave 20",
     bullets: [
       "Switch scanning now travels with you: start it on any screen and it highlights that screen's buttons, re-collecting automatically when you move.",

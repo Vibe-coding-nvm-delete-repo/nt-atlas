@@ -258,7 +258,7 @@ function openTermPopover(trigger, host) {
 function speakTerm(word) {
   try {
     if (!window.speechSynthesis || !word) return;
-    window.speechSynthesis.cancel();
+    if (typeof NTApp.stopSpeech === "function") NTApp.stopSpeech(); else window.speechSynthesis.cancel();
     var u = new window.SpeechSynthesisUtterance(word);
     window.speechSynthesis.speak(u);
   } catch (e) { /* device voice unavailable: popover stays readable */ }

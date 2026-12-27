@@ -1,5 +1,5 @@
 "use strict";
-/* Read view: book/chapter pickers, chapter text (keyboard-operable verses), read-aloud, mark-read, outline, about + scholars, starred verses. US-072 easy-read PILOT (honest scope): toggle persists ui.easyRead; only John (JHN) gets sentence spans + hard-word symbols + roomier spacing; other books toast and stay plain. Listen/print unchanged (spans print as text). US-076 braille: ui.braille toggle (state pickUi whitelists it); injected #brailleStyle (verse-per-line, decorative chips hidden) wins over easy-read when both on; ASCII punctuation only, Grade-1-friendly — real Grade-2 contraction is device-side. US-024 compare pilot: session-only Compare KJV toggle (no pref key; NTApp.PARALLEL_PILOT in translations-compare.js) puts a labelled KJV (public domain) line under pilot verses only. */
+/* Read view: book/chapter pickers, chapter text (keyboard-operable verses), read-aloud, mark-read, outline, about + scholars, starred verses. US-072 easy-read PILOT (honest scope): toggle persists ui.easyRead; only John (JHN) gets sentence spans + hard-word symbols + roomier spacing; other books toast and stay plain. Listen/print unchanged (spans print as text). US-076 braille: ui.braille toggle (state pickUi whitelists it); injected #brailleStyle (verse-per-line, decorative chips hidden) wins over easy-read when both on; ASCII punctuation only, Grade-1-friendly — real Grade-2 contraction is device-side. US-024 compare pilot: session-only Compare KJV toggle (no pref key; NTApp.PARALLEL_PILOT in translations-compare.js) puts a labelled KJV (public domain) line under pilot verses only. US-082 listen word highlight: lazy .vword spans wrapped on the speaking verse only, synced via utterance.onboundary where supported (guarded best-effort; unsupported browsers keep verse-level highlight), unwrapped on pause/stop/advance so re-renders never fight it. */
 window.NTApp = window.NTApp || {};
 var speakSeq = 0;
 var LS = { playing: false, paused: false, list: [], idx: 0, timer: null, endAtChapter: false };
@@ -251,48 +251,47 @@ function copyRef(bookId, ch, v) {
     NTApp.toast(ok ? "Verse copied" : "Copy failed in this browser - long-press to select the text instead");
   });
 }
-function clearSpeakHighlight() { document.querySelectorAll("#chapterText .v.vspeaking").forEach(function (s) { s.classList.remove("vspeaking"); }); }
-function haltListen(clearPos) {
-  speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel();
-  if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; }
-  if (clearPos) { LS.playing = false; LS.paused = false; LS.list = []; LS.idx = 0; LS.endAtChapter = false; clearSpeakHighlight(); } wlRelease();
+function clearSpeakHighlight() { document.querySelectorAll("#chapterText .v.vspeaking").forEach(function (s) { s.classList.remove("vspeaking"); }); document.querySelectorAll("#chapterText .vword-on").forEach(function (s) { s.classList.remove("vword-on"); }); }
+var W = { els: [], lens: [], starts: [], spoken: "", v: 0, on: -1 };
+function ensureWordStyle() { if (document.getElementById("wordStyle")) return; var s = document.createElement("style"); s.id = "wordStyle"; s.textContent = "#chapterText .vword-on{background:var(--accent);color:var(--accent-ink,#fff);border-radius:3px}"; (document.head || document.documentElement).appendChild(s); }
+function boundarySupported() { try { var P = window.SpeechSynthesisUtterance; return !!(P && P.prototype && "onboundary" in P.prototype); } catch (e) { return false; } }
+function wordSkipEl(n) { var c = typeof n.className === "string" ? n.className : ""; return /(^| )(vnum|xrefs|vcompare|single-note-btn|vnote-single|easy-sym)( |$)/.test(c) || n.hidden || (n.hasAttribute && n.hasAttribute("data-otquote")); }
+function collectWordText(node, out) { for (var i = 0; i < node.childNodes.length; i++) { var n = node.childNodes[i]; if (n.nodeType === 3) out.push(n); else if (n.nodeType === 1 && !wordSkipEl(n)) collectWordText(n, out); } }
+function unwrapWords() { if (!W.els.length) return; var els = W.els; W.els = []; W.lens = []; W.starts = []; W.spoken = ""; W.v = 0; W.on = -1; try { els.forEach(function (s) { if (s.parentNode) s.parentNode.replaceChild(document.createTextNode(s.textContent), s); }); } catch (e) { /* element replaced by re-render: no-op */ } }
+function wrapVerseWords(v) {
+  unwrapWords(); if (!boundarySupported()) return ""; var el = document.querySelector("#chapterText .v[data-v='" + v + "']"); if (!el) return ""; var nodes = []; collectWordText(el, nodes); if (!nodes.length) return "";
+  ensureWordStyle(); var words = [], lens = [], starts = [], pos = 0;
+  nodes.forEach(function (node) { if (!node.parentNode || !/\S/.test(node.textContent)) return; var frag = document.createDocumentFragment(), parts = node.textContent.split(/(\s+)/); parts.forEach(function (p) { if (!p || /^\s+$/.test(p)) { if (p) frag.appendChild(document.createTextNode(p)); return; } var sp = document.createElement("span"); sp.className = "vword"; sp.textContent = p; sp.setAttribute("data-w", String(words.length)); words.push(p); lens.push(p.length); starts.push(pos); pos += p.length + 1; W.els.push(sp); frag.appendChild(sp); }); node.parentNode.replaceChild(frag, node); });
+  if (!W.els.length) return ""; W.lens = lens; W.starts = starts; W.spoken = words.join(" "); W.v = v; W.on = -1; return W.spoken;
 }
+function highlightWordAt(ci) {
+  if (typeof ci !== "number" || !W.els.length) return; var idx = W.starts.length - 1;
+  for (var i = 0; i < W.starts.length; i++) { if (ci < W.starts[i] + W.lens[i]) { idx = i; break; } }
+  if (idx === W.on) return; if (W.on >= 0 && W.els[W.on]) W.els[W.on].classList.remove("vword-on"); W.on = idx; if (W.els[idx]) W.els[idx].classList.add("vword-on");
+}
+function haltListen(clearPos) { speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel(); if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; }
+  if (clearPos) { LS.playing = false; LS.paused = false; LS.list = []; LS.idx = 0; LS.endAtChapter = false; clearSpeakHighlight(); } unwrapWords(); wlRelease(); }
 function syncMediaState() { try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = LS.paused ? "paused" : (LS.playing ? "playing" : "none"); } catch (e) { /* unsupported */ } }
-function pickSpeakVoice() {
-  var uri = (NTApp.S.ui || {}).voiceURI;
+function pickSpeakVoice() { var uri = (NTApp.S.ui || {}).voiceURI;
   if (!window.speechSynthesis) return null; var voices = window.speechSynthesis.getVoices() || [];
-  for (var i = 0; i < voices.length; i++) if (voices[i].voiceURI === uri) return voices[i];
-  var local = voices.filter(function (v) { return v.localService; }); return local.filter(function (v) { return /^en/i.test(v.lang); })[0] || local[0] || null;
-}
-function markSpeakVerse(v) {
-  clearSpeakHighlight(); var el = document.querySelector("#chapterText .v[data-v='" + v + "']");
+  for (var i = 0; i < voices.length; i++) if (voices[i].voiceURI === uri) return voices[i]; var local = voices.filter(function (v) { return v.localService; }); return local.filter(function (v) { return /^en/i.test(v.lang); })[0] || local[0] || null; }
+function markSpeakVerse(v) { clearSpeakHighlight(); var el = document.querySelector("#chapterText .v[data-v='" + v + "']");
   if (!el) return; el.classList.add("vspeaking"); var r = el.getBoundingClientRect();
-  if (r.bottom < 90 || r.top > window.innerHeight - 90) el.scrollIntoView({ block: "center" });
-}
-function chapterVerseList(startV) {
-  var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch);
-  var list = Object.keys(vs).sort(function (a, b) { return +a - +b; }).map(function (v) { return { v: +v, text: vs[v] }; }); var i = 0; while (i < list.length && list[i].v < (startV || 1)) i++; return list.slice(i);
-}
-function speakAdvance(list, i, btn, seq) {
-  if (seq !== speakSeq) return;
-  if (i + 1 < list.length) speakVerseList(list, i + 1, btn, seq); else handleChapterEnd();
-}
-function handleChapterEnd() {
-  if (LS.endAtChapter || ((NTApp.S.ui || {}).autoNext && nextPos())) {
-    if (LS.endAtChapter) { stopSpeech(); return; }
-    var n = nextPos(); NTApp.state.book = n.book; NTApp.state.ch = n.ch;
-    NTApp.S.last = { book: n.book, ch: n.ch }; NTApp.persist(); NTApp.state._wantResume = true; NTApp.renderRead(); var btn = document.getElementById("speakBtn"); if (btn) startListen(btn, 1);
-  } else stopSpeech();
-}
+  if (r.bottom < 90 || r.top > window.innerHeight - 90) el.scrollIntoView({ block: "center" }); }
+function chapterVerseList(startV) { var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch);
+  var list = Object.keys(vs).sort(function (a, b) { return +a - +b; }).map(function (v) { return { v: +v, text: vs[v] }; }); var i = 0; while (i < list.length && list[i].v < (startV || 1)) i++; return list.slice(i); }
+function speakAdvance(list, i, btn, seq) { if (seq !== speakSeq) return; if (i + 1 < list.length) speakVerseList(list, i + 1, btn, seq); else handleChapterEnd(); }
+function handleChapterEnd() { if (LS.endAtChapter || ((NTApp.S.ui || {}).autoNext && nextPos())) {
+    if (LS.endAtChapter) { stopSpeech(); return; } var n = nextPos(); NTApp.state.book = n.book; NTApp.state.ch = n.ch;
+    NTApp.S.last = { book: n.book, ch: n.ch }; NTApp.persist(); NTApp.state._wantResume = true; NTApp.renderRead(); var btn = document.getElementById("speakBtn"); if (btn) startListen(btn, 1); } else stopSpeech(); }
 function speakVerseList(list, i, btn, seq) {
   if (seq !== speakSeq) return;
   if (i >= list.length) { handleChapterEnd(); return; }
-  LS.idx = i; LS.playing = true; LS.paused = false; var item = list[i]; var u = new SpeechSynthesisUtterance(item.text);
+  LS.idx = i; LS.playing = true; LS.paused = false; var item = list[i]; var spoken = wrapVerseWords(item.v); var u = new SpeechSynthesisUtterance(spoken || item.text);
   var voice = pickSpeakVoice(); if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onstart = function () { if (seq === speakSeq) { markSpeakVerse(item.v); syncTransportUI(btn); } };
+  u.onboundary = function (e) { if (seq === speakSeq) highlightWordAt(e && e.charIndex); };
   u.onend = function () { speakAdvance(list, i, btn, seq); }; u.onerror = function () { speakAdvance(list, i, btn, seq); }; window.speechSynthesis.speak(u);
-  /* Fallback highlight if onstart never fires (known Chrome stall): mark after 1.5s if this verse is still the one playing. */
-  window.setTimeout(function () { if (seq === speakSeq && document.querySelector(".vspeaking") === null) markSpeakVerse(item.v); }, 1500); syncTransportUI(btn);
-}
+  /* Fallback highlight if onstart never fires (known Chrome stall): mark after 1.5s if this verse is still the one playing. */ window.setTimeout(function () { if (seq === speakSeq && document.querySelector(".vspeaking") === null) markSpeakVerse(item.v); }, 1500); syncTransportUI(btn); }
 function startListen(btn, startV) {
   if (!window.speechSynthesis) { NTApp.toast("Read-aloud is not available in this browser"); return; }
   LS.list = chapterVerseList(startV); LS.idx = 0;
@@ -300,7 +299,7 @@ function startListen(btn, startV) {
   window.speechSynthesis.cancel(); speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); updateMediaMeta(); syncTransportUI(btn); speakVerseList(LS.list, 0, btn, speakSeq); wlRequest();
 }
 function pauseListen() {
-  if (!LS.playing || LS.paused) return; speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel(); if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; } LS.playing = false; LS.paused = true; wlRelease(); var cur = LS.list[LS.idx]; if (cur) markSpeakVerse(cur.v); syncTransportUI();
+  if (!LS.playing || LS.paused) return; speakSeq++; if (window.speechSynthesis) window.speechSynthesis.cancel(); if (LS.timer) { clearTimeout(LS.timer); LS.timer = null; } LS.playing = false; LS.paused = true; wlRelease(); unwrapWords(); var cur = LS.list[LS.idx]; if (cur) markSpeakVerse(cur.v); syncTransportUI();
 }
 function resumeListen(btn) {
   if (!LS.paused || !LS.list.length) return; speakSeq++; LS.playing = true; LS.paused = false; armSleepTimer(); syncTransportUI(btn); speakVerseList(LS.list, LS.idx, btn, speakSeq); wlRequest();

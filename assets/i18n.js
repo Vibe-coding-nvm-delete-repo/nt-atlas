@@ -10,9 +10,9 @@
    translations are link-out/user-supplied per US-022, and no hreflang is
    emitted anywhere because no translated URLs ship.
    Load after state.js (reads NTApp.S.ui.lang / ui.rtl, both already
-   whitelisted by pickUiProgress). Self-wires applyDir+applyChromeStrings on
-   DOMContentLoaded. applyChromeStrings touches only [data-i18n] elements and
-   #tabs [data-view] buttons (keys view.<id>); never tag #speakBtn or
+   whitelisted by pickUiProgress). Self-wires applyDir+applyChromeI18n on
+   DOMContentLoaded. applyChromeI18n stamps [data-i18n] text, [data-i18n-aria]
+   aria-labels, and #tabs [data-view] buttons (keys view.<id>); never tag #speakBtn or
    #listenBarBtn, whose labels views-read.js owns (Listen/Pause/Resume). */
 var NTApp = (typeof window !== "undefined" ? window : globalThis).NTApp || {};
 if (typeof window !== "undefined") window.NTApp = NTApp; else globalThis.NTApp = NTApp;
@@ -63,7 +63,70 @@ NTApp.STRINGS = {
     "action.highlightVerse": "Highlight verse",
     "action.bookmarkVerse": "Bookmark verse",
     "action.search": "Search",
-    "settings.language": "Language"
+    "settings.language": "Language",
+    "skip.chapterText": "Skip to chapter text",
+    "skip.notes": "Skip to notes",
+    "skip.controls": "Skip to controls",
+    "aria.theme": "Switch theme",
+    "aria.focus": "Toggle focus mode (text only)",
+    "missing.title": "What else am I missing?",
+    "missing.translationTitle": "1. The translation choice (and its honest trade-off)",
+    "missing.verseCountTitle": "2. Why verse counts differ (16 verses)",
+    "missing.lettersTitle": "3. Reading the letters back-to-front is normal",
+    "missing.placesTitle": "4. Places and journeys worth picturing",
+    "missing.resourcesTitle": "5. Free next-step resources (real, no paywall for basics)",
+    "missing.habitsTitle": "6. Habits that make it stick (the part most people skip)",
+    "missing.dataTitle": "7. Your data (backup and restore)",
+    "missing.display": "Display",
+    "missing.hideArt": "Hide decorative art",
+    "missing.exportBackup": "Export backup (JSON)",
+    "missing.exportJournal": "Export study journal",
+    "missing.tomorrowIcs": "Tomorrow verse (.ics)",
+    "missing.progressCsv": "Progress CSV",
+    "missing.ankiDeck": "Anki deck",
+    "missing.exportDeck": "Export deck file",
+    "missing.verseCard": "Verse card image (uses citation below)",
+    "missing.progressCard": "Progress card image",
+    "missing.tourAgain": "Take the tour again",
+    "missing.kidsChecklist": "Kids checklist (printable)",
+    "missing.languageToggle": "Language: English / Español",
+    "missing.rtlLayout": "Right-to-left layout",
+    "missing.visiting": "Visiting someone",
+    "missing.sources": "Sources & citations",
+    "missing.whatsNew": "What's new",
+    "missing.liteMode": "Lite mode (less data)",
+    "missing.switchScanning": "Switch scanning",
+    "missing.studyPacket": "Study packet (printable)",
+    "missing.readerAgeGroup": "Reader age profile",
+    "missing.readerAge": "Reader age (comfort preset, not parental controls):",
+    "missing.age69": "Ages 6-9",
+    "missing.age1012": "Ages 10-12",
+    "missing.age1317": "Ages 13-17",
+    "missing.ageOff": "Age: off",
+    "missing.importReferences": "Import references",
+    "missing.privacyNotices": "Privacy & notices",
+    "missing.certificates": "Certificates",
+    "missing.resetBook": "Reset one book",
+    "missing.pipReader": "Floating reader (picture-in-picture)",
+    "missing.importDeck": "Import deck file",
+    "missing.importBackup": "Import backup",
+    "missing.mergeProgress": "Merge with current progress (keep both)",
+    "missing.confirmImport": "Confirm import",
+    "missing.undoImport": "Undo last import",
+    "missing.copyCitationTitle": "Copy citation for a passage",
+    "missing.book": "Book",
+    "missing.chapter": "Chapter",
+    "missing.verses": "Verses",
+    "missing.citationBook": "Citation book",
+    "missing.citationChapter": "Citation chapter",
+    "missing.citationFirstVerse": "Citation first verse",
+    "missing.citationLastVerse": "Citation last verse",
+    "missing.includeNotes": "Include notes",
+    "missing.includeContext": "Include context",
+    "missing.includeSources": "Include sources",
+    "missing.copyCitation": "Copy citation",
+    "missing.downloadCitation": "Download citation (.txt)",
+    "missing.citationPreview": "Citation preview"
   },
   es: {
     "brand.title": "Atlas del Nuevo Testamento",
@@ -106,7 +169,70 @@ NTApp.STRINGS = {
     "action.highlightVerse": "Destacar versículo",
     "action.bookmarkVerse": "Marcar versículo",
     "action.search": "Buscar",
-    "settings.language": "Idioma"
+    "settings.language": "Idioma",
+    "skip.chapterText": "Saltar al texto del capítulo",
+    "skip.notes": "Saltar a las notas",
+    "skip.controls": "Saltar a los controles",
+    "aria.theme": "Cambiar tema",
+    "aria.focus": "Activar o desactivar el modo de enfoque (solo texto)",
+    "missing.title": "¿Qué más me falta?",
+    "missing.translationTitle": "1. La elección de traducción (y su compromiso honesto)",
+    "missing.verseCountTitle": "2. Por qué difieren los conteos de versículos (16 versículos)",
+    "missing.lettersTitle": "3. Leer las cartas de atrás hacia adelante es normal",
+    "missing.placesTitle": "4. Lugares y viajes que vale la pena imaginar",
+    "missing.resourcesTitle": "5. Recursos gratuitos para seguir (reales, sin muro de pago para lo básico)",
+    "missing.habitsTitle": "6. Hábitos que ayudan a recordar (la parte que la mayoría salta)",
+    "missing.dataTitle": "7. Tus datos (copia de seguridad y restauración)",
+    "missing.display": "Pantalla",
+    "missing.hideArt": "Ocultar ilustraciones decorativas",
+    "missing.exportBackup": "Exportar copia de seguridad (JSON)",
+    "missing.exportJournal": "Exportar diario de estudio",
+    "missing.tomorrowIcs": "Versículo de mañana (.ics)",
+    "missing.progressCsv": "Progreso en CSV",
+    "missing.ankiDeck": "Mazo Anki",
+    "missing.exportDeck": "Exportar archivo de mazo",
+    "missing.verseCard": "Imagen de tarjeta de versículo (usa la cita siguiente)",
+    "missing.progressCard": "Imagen de tarjeta de progreso",
+    "missing.tourAgain": "Repetir el recorrido",
+    "missing.kidsChecklist": "Lista para niños (imprimible)",
+    "missing.languageToggle": "Idioma: English / Español",
+    "missing.rtlLayout": "Diseño de derecha a izquierda",
+    "missing.visiting": "Visitar a alguien",
+    "missing.sources": "Fuentes y citas",
+    "missing.whatsNew": "Novedades",
+    "missing.liteMode": "Modo lite (menos datos)",
+    "missing.switchScanning": "Escaneo por interruptor",
+    "missing.studyPacket": "Paquete de estudio (imprimible)",
+    "missing.readerAgeGroup": "Perfil de edad del lector",
+    "missing.readerAge": "Edad del lector (ajuste de comodidad, no control parental):",
+    "missing.age69": "Edades 6-9",
+    "missing.age1012": "Edades 10-12",
+    "missing.age1317": "Edades 13-17",
+    "missing.ageOff": "Edad: desactivada",
+    "missing.importReferences": "Importar referencias",
+    "missing.privacyNotices": "Privacidad y avisos",
+    "missing.certificates": "Certificados",
+    "missing.resetBook": "Restablecer un libro",
+    "missing.pipReader": "Lector flotante (imagen en imagen)",
+    "missing.importDeck": "Importar archivo de mazo",
+    "missing.importBackup": "Importar copia de seguridad",
+    "missing.mergeProgress": "Combinar con el progreso actual (conservar ambos)",
+    "missing.confirmImport": "Confirmar importación",
+    "missing.undoImport": "Deshacer última importación",
+    "missing.copyCitationTitle": "Copiar cita de un pasaje",
+    "missing.book": "Libro",
+    "missing.chapter": "Capítulo",
+    "missing.verses": "Versículos",
+    "missing.citationBook": "Libro de la cita",
+    "missing.citationChapter": "Capítulo de la cita",
+    "missing.citationFirstVerse": "Primer versículo de la cita",
+    "missing.citationLastVerse": "Último versículo de la cita",
+    "missing.includeNotes": "Incluir notas",
+    "missing.includeContext": "Incluir contexto",
+    "missing.includeSources": "Incluir fuentes",
+    "missing.copyCitation": "Copiar cita",
+    "missing.downloadCitation": "Descargar cita (.txt)",
+    "missing.citationPreview": "Vista previa de la cita"
   }
 };
 
@@ -172,7 +298,8 @@ function elId(el) {
 }
 function elAttr(el, name) {
   if (el.getAttribute) return el.getAttribute(name);
-  return el.dataset ? el.dataset[name === "data-view" ? "view" : "i18n"] : null;
+  var ds = name === "data-view" ? "view" : name === "data-i18n-aria" ? "i18nAria" : "i18n";
+  return el.dataset ? el.dataset[ds] : null;
 }
 function labelTarget(el) {
   /* Post-decorateTabs tabs are icon + <span>label</span> + badge: write
@@ -185,34 +312,46 @@ function labelTarget(el) {
 }
 function applyKnownKey(el, key) {
   if (!el || typeof key !== "string" || !hasEn(key)) return false;
-  if (elId(el) === "speakBtn" || elId(el) === "listenBarBtn") return false;
+  if (elId(el) === "speakBtn" || elId(el) === "listenBarBtn" || elId(el) === "themeBtn") return false;
   labelTarget(el).textContent = t(key);
   return true;
 }
-function applyChromeStrings() {
+function applyAriaKey(el, key) {
+  if (!el || typeof key !== "string" || !hasEn(key)) return false;
+  if (elId(el) === "speakBtn" || elId(el) === "listenBarBtn" || elId(el) === "themeBtn") return false;
+  try {
+    if (el.setAttribute) el.setAttribute("aria-label", t(key));
+    else el["aria-label"] = t(key);
+  } catch (e) { return false; }
+  return true;
+}
+function applyChromeI18n() {
   if (typeof document === "undefined" || !document.querySelectorAll) return 0;
   var n = 0;
-  var tabs = document.querySelectorAll("#tabs [data-view]");
-  Array.prototype.forEach.call(tabs, function (b) {
+  Array.prototype.forEach.call(document.querySelectorAll("#tabs [data-view]"), function (b) {
     if (applyKnownKey(b, "view." + (elAttr(b, "data-view") || ""))) n++;
   });
-  var tagged = document.querySelectorAll("[data-i18n]");
-  Array.prototype.forEach.call(tagged, function (el) {
+  Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (el) {
+    if (elAttr(el, "data-view")) return;
     if (applyKnownKey(el, elAttr(el, "data-i18n"))) n++;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-i18n-aria]"), function (el) {
+    if (applyAriaKey(el, elAttr(el, "data-i18n-aria"))) n++;
   });
   return n;
 }
+function applyChromeStrings() { return applyChromeI18n(); }
 function setLang(code) {
   if (!validLang(code)) return false;
   i18nUi().lang = code;
   if (NTApp.persist) NTApp.persist();
   applyDir();
-  applyChromeStrings();
+  applyChromeI18n();
   return true;
 }
 function initI18n() {
   applyDir();
-  applyChromeStrings();
+  applyChromeI18n();
 }
 function i18nToggleTarget(target) {
   return target && target.closest ? target.closest("[data-lang-toggle], [data-rtl-toggle]") : null;
@@ -251,6 +390,7 @@ NTApp.setLang = setLang;
 NTApp.isRtlLang = isRtlLang;
 NTApp.applyDir = applyDir;
 NTApp.applyChromeStrings = applyChromeStrings;
+NTApp.applyChromeI18n = applyChromeI18n;
 
 wireI18nBoot();
 /* Missing-view toggles (parent wiring): language cycles en/es; RTL flips dir. */

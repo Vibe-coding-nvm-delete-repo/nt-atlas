@@ -5,26 +5,26 @@ function section(title, bodyHtml) {
   return "<div class='card'><h3>" + title + "</h3>" + bodyHtml + "</div>";
 }
 function translationCard() {
-  return section("1. The translation choice (and its honest trade-off)",
+  return section("<span data-i18n='missing.translationTitle'>1. The translation choice (and its honest trade-off)</span>",
     "<p>This app uses the <b>Berean Standard Bible (BSB)</b>: modern English, easy to read, translated from the best Greek manuscripts (the NA28 critical text family, the same base used by modern scholarly translations). It is also <b>free to copy and share</b>, which is why every verse can live in this one offline folder.</p>" +
     "<p>If you want the most trusted print translation, scholars and churches most often name the <b>ESV</b> (essentially literal, very readable) and the <b>NRSVue</b> (the scholarly standard, slightly more formal). The <b>CSB</b> sits between them. Those are copyrighted, so their full text cannot be bundled here; read them free in portions at BibleGateway or in the YouVersion app, and use this file for the offline atlas, search and memory work. For most verses BSB and ESV say nearly the same thing.</p>");
 }
 function verseCountCard() {
-  return section("2. Why verse counts differ (16 verses)",
+  return section("<span data-i18n='missing.verseCountTitle'>2. Why verse counts differ (16 verses)</span>",
     "<p>You may own a Bible with 7,957 New Testament verses; this translation has <b>7,941</b>. The difference is not missing pages. Older printed Greek texts (Textus Receptus, behind the King James) include about 16 longer readings that the oldest manuscripts do not have: for example an angel stirring the water in John 5:4, a short prayer added in Matthew 18:11, and the famous 'three that bear record in heaven' at 1 John 5:7 (inside verse 7, so it changes wording, not the count). Modern translations follow the older manuscripts and drop or bracket those spots. Mark's longer ending (16:9-20) and John 7:53-8:11 are included here, as in most modern Bibles. Nothing doctrinal hinges on any of these 16.</p>");
 }
 function lettersCard() {
-  return section("3. Reading the letters back-to-front is normal",
+  return section("<span data-i18n='missing.lettersTitle'>3. Reading the letters back-to-front is normal</span>",
     "<p>The epistles were letters first: greetings, thanks, main teaching, personal requests at the end. When a letter confuses you, ask: <b>Who wrote it, to whom, in what trouble, and what is the one main point?</b> Dates and authorship for a few books (Hebrews' author is unnamed; 2 Peter is debated even among faithful scholars) are honestly ranges here, not fake certainty. Disagreement among good scholars is a feature of the data, not a bug.</p>" +
     "<p>Per-chapter commentary does not exist in this app beyond each book's outline headings and scholar summary. For verse-by-verse depth, follow the named commentaries (Keener on background customs, Carson/Fee/Moo/France on the text) in a library or app.</p>");
 }
 function placesCard() {
-  return section("4. Places and journeys worth picturing",
+  return section("<span data-i18n='missing.placesTitle'>4. Places and journeys worth picturing</span>",
     "<p><b>Jesus:</b> Bethlehem (birth), Nazareth (hometown that rejected him, Luke 4), Capernaum (his Galilee base), Jerusalem (temple, cross). Galilee in the north, Judea in the south, Samaria in between: the shortcut Jews avoided, which is why the Samaritan stories land.</p>" +
     "<p><b>Paul:</b> Damascus (conversion), Antioch (first church that sent missionaries), then three loops around the Aegean (Galatia, Macedonia, Achaia), shipwreck (Acts 27), Rome. Read Acts 13-28 as a travel diary and the letters slot into its stops.</p>");
 }
 function resourcesCard() {
-  return section("5. Free next-step resources (real, no paywall for basics)",
+  return section("<span data-i18n='missing.resourcesTitle'>5. Free next-step resources (real, no paywall for basics)</span>",
     "<ul>" +
     "<li><b>Berean.Bible / BibleHub</b>: this same BSB text with interlinear Greek word-by-word and Strong's numbers.</li>" +
     "<li><b>STEP Bible (stepbible.org)</b>: free scholarly tool with Greek/Hebrew and commentaries.</li>" +
@@ -34,7 +34,7 @@ function resourcesCard() {
     "<p class='muted'>Commentary summaries in the Read tab point to real scholars (Carson, Keener, Fee, France, Moo, Bock, Beale and others) but are this app's own short summaries. Always check the originals for study you will teach or publish.</p>");
 }
 function habitsCard() {
-  return section("6. Habits that make it stick (the part most people skip)",
+  return section("<span data-i18n='missing.habitsTitle'>6. Habits that make it stick (the part most people skip)</span>",
     "<ul>" +
     "<li><b>Read the letter's ending first</b> (greetings and requests reveal the situation), then chapter 1.</li>" +
     "<li><b>One chapter, one sentence:</b> after reading, say its main point in 10 words. The outline headings in Read help.</li>" +
@@ -44,43 +44,43 @@ function habitsCard() {
     "<li><b>Print:</b> this page prints cleanly (Ctrl+P): navigation and buttons are hidden, chapter text is not.</li></ul>");
 }
 function dataCard() {
-  return section("7. Your data (backup and restore)",
+  return section("<span data-i18n='missing.dataTitle'>7. Your data (backup and restore)</span>",
     "<p class='muted'>Cards, stars, read marks, plans, chapter notes and journal live only in this browser. Export a backup file, keep it somewhere safe, and import it on a new device or browser to restore. New exports are checksummed (format 2); older raw backups still import. Tick Merge to combine two backups instead of replacing: progress from both devices is kept, and the stronger flashcard schedule wins per verse. Every import shows a preview first, and undo snapshot keeps the exact pre-import progress until the next import.</p>" +
-    "<h4>Display</h4>" +
+    "<h4><span data-i18n='missing.display'>Display</span></h4>" +
     "<p class='muted'>Hide the decorative illustrations, spots and covers to save attention (and, with Save-Data on, data): the space they occupy is kept, so nothing jumps, and print is unchanged. Decorative art also starts hidden when your device asks for reduced motion or Save-Data, until you choose here.</p>" +
-    "<div class='row'><label><input type='checkbox' id='artOffCheckbox' data-art-toggle> Hide decorative art</label></div>" +
-    "<div class='row'><button type='button' class='btn' id='exportBtn'>Export backup (JSON)</button>" +
-    "<button type='button' class='btn' id='journalBtn'>Export study journal</button>" +
-    "<button type='button' class='btn' id='icsBtn'>Tomorrow verse (.ics)</button>" +
-    "<button type='button' class='btn' id='csvBtn'>Progress CSV</button>" +
-    "<button type='button' class='btn' id='ankiBtn'>Anki deck</button><button type='button' class='btn' id='deckBtn'>Export deck file</button><button type='button' class='btn' id='verseCardBtn'>Verse card image (uses citation below)</button><button type='button' class='btn' id='progressCardBtn'>Progress card image</button><button type='button' class='btn' data-welcome-replay>Take the tour again</button><button type='button' class='btn' data-kids-print>Kids checklist (printable)</button><button type='button' class='btn' data-lang-toggle>Language: English / Español</button><button type='button' class='btn' data-rtl-toggle>Right-to-left layout</button><button type='button' class='btn' data-care-open>Visiting someone</button><button type='button' class='btn' data-biblio>Sources &amp; citations</button><button type='button' class='btn' data-changelog>What's new</button><button type='button' class='btn' data-lite-toggle aria-pressed='false'>Lite mode (less data)</button><button type='button' class='btn' data-switch-toggle aria-pressed='false'>Switch scanning</button><button type='button' class='btn' data-packet-open>Study packet (printable)</button><span role='group' aria-label='Reader age profile'><span class='muted'>Reader age (comfort preset, not parental controls):</span><button type='button' class='btn' data-minor-band='6-9'>Ages 6-9</button><button type='button' class='btn' data-minor-band='10-12'>Ages 10-12</button><button type='button' class='btn' data-minor-band='13-17'>Ages 13-17</button><button type='button' class='btn' data-minor-band='none'>Age: off</button></span><button type='button' class='btn' data-migration-import aria-haspopup='dialog' aria-expanded='false'>Import references</button><button type='button' class='btn' data-notices-open aria-haspopup='dialog' aria-expanded='false'>Privacy &amp; notices</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
-    "<label class='btn' for='importFile' style='display:inline-flex;align-items:center'>Import backup</label>" +
+    "<div class='row'><label><input type='checkbox' id='artOffCheckbox' data-art-toggle> <span data-i18n='missing.hideArt'>Hide decorative art</span></label></div>" +
+    "<div class='row'><button type='button' class='btn' id='exportBtn' data-i18n='missing.exportBackup'>Export backup (JSON)</button>" +
+    "<button type='button' class='btn' id='journalBtn' data-i18n='missing.exportJournal'>Export study journal</button>" +
+    "<button type='button' class='btn' id='icsBtn' data-i18n='missing.tomorrowIcs'>Tomorrow verse (.ics)</button>" +
+    "<button type='button' class='btn' id='csvBtn' data-i18n='missing.progressCsv'>Progress CSV</button>" +
+    "<button type='button' class='btn' id='ankiBtn' data-i18n='missing.ankiDeck'>Anki deck</button><button type='button' class='btn' id='deckBtn' data-i18n='missing.exportDeck'>Export deck file</button><button type='button' class='btn' id='verseCardBtn' data-i18n='missing.verseCard'>Verse card image (uses citation below)</button><button type='button' class='btn' id='progressCardBtn' data-i18n='missing.progressCard'>Progress card image</button><button type='button' class='btn' data-welcome-replay data-i18n='missing.tourAgain'>Take the tour again</button><button type='button' class='btn' data-kids-print data-i18n='missing.kidsChecklist'>Kids checklist (printable)</button><button type='button' class='btn' data-lang-toggle data-i18n='missing.languageToggle'>Language: English / Español</button><button type='button' class='btn' data-rtl-toggle data-i18n='missing.rtlLayout'>Right-to-left layout</button><button type='button' class='btn' data-care-open data-i18n='missing.visiting'>Visiting someone</button><button type='button' class='btn' data-biblio data-i18n='missing.sources'>Sources &amp; citations</button><button type='button' class='btn' data-changelog data-i18n='missing.whatsNew'>What's new</button><button type='button' class='btn' data-lite-toggle aria-pressed='false' data-i18n='missing.liteMode'>Lite mode (less data)</button><button type='button' class='btn' data-switch-toggle aria-pressed='false' data-i18n='missing.switchScanning'>Switch scanning</button><button type='button' class='btn' data-packet-open data-i18n='missing.studyPacket'>Study packet (printable)</button><span role='group' aria-label='Reader age profile' data-i18n-aria='missing.readerAgeGroup'><span class='muted' data-i18n='missing.readerAge'>Reader age (comfort preset, not parental controls):</span><button type='button' class='btn' data-minor-band='6-9' data-i18n='missing.age69'>Ages 6-9</button><button type='button' class='btn' data-minor-band='10-12' data-i18n='missing.age1012'>Ages 10-12</button><button type='button' class='btn' data-minor-band='13-17' data-i18n='missing.age1317'>Ages 13-17</button><button type='button' class='btn' data-minor-band='none' data-i18n='missing.ageOff'>Age: off</button></span><button type='button' class='btn' data-migration-import aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.importReferences'>Import references</button><button type='button' class='btn' data-notices-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.privacyNotices'>Privacy &amp; notices</button><button type='button' class='btn' data-us101-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.certificates'>Certificates</button><button type='button' class='btn' data-us102-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.resetBook'>Reset one book</button><button type='button' class='btn' data-pip-open data-i18n='missing.pipReader'>Floating reader (picture-in-picture)</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center' data-i18n='missing.importDeck'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
+    "<label class='btn' for='importFile' style='display:inline-flex;align-items:center' data-i18n='missing.importBackup'>Import backup</label>" +
     "<input type='file' id='importFile' accept='application/json,.json' hidden>" +
-    "<label class='muted'><input type='checkbox' id='mergeImport'> Merge with current progress (keep both)</label></div>" +
+    "<label class='muted'><input type='checkbox' id='mergeImport'> <span data-i18n='missing.mergeProgress'>Merge with current progress (keep both)</span></label></div>" +
     "<div id='importPreview' hidden><p id='importPreviewText' style='white-space:pre-line'></p>" +
-    "<div class='row'><button type='button' class='btn' id='importConfirm'>Confirm import</button>" +
-    "<button type='button' class='btn' id='importCancel'>Cancel</button></div></div>" +
+    "<div class='row'><button type='button' class='btn' id='importConfirm' data-i18n='missing.confirmImport'>Confirm import</button>" +
+    "<button type='button' class='btn' id='importCancel' data-i18n='action.cancel'>Cancel</button></div></div>" +
     "<p class='muted' id='dataMsg' aria-live='polite'></p>" +
     "<div id='privacyMount'>" + (NTApp.privacyPanelHtml ? NTApp.privacyPanelHtml() : "") + "</div>" +
-    "<p><button type='button' class='btn' id='importUndo' hidden>Undo last import</button></p>" +
-    "<h4>Copy citation for a passage</h4>" +
+    "<p><button type='button' class='btn' id='importUndo' hidden data-i18n='missing.undoImport'>Undo last import</button></p>" +
+    "<h4><span data-i18n='missing.copyCitationTitle'>Copy citation for a passage</span></h4>" +
     "<p class='muted'>Clean plain text for handouts: the passage with verse numbers, its section notes, chapter context and named sources — no app navigation markup.</p>" +
-    "<div class='row'><label>Book <select id='citBook' aria-label='Citation book'>" + citBookOptions() + "</select></label> " +
-    "<label>Chapter <input type='number' id='citCh' min='1' value='3' style='width:4.5em' aria-label='Citation chapter'></label> " +
-    "<label>Verses <input type='number' id='citStart' min='1' value='16' style='width:4.5em' aria-label='Citation first verse'>–" +
-    "<input type='number' id='citEnd' min='1' value='18' style='width:4.5em' aria-label='Citation last verse'></label> " +
-    "<label class='muted'><input type='checkbox' id='citNotes' checked> Include notes</label> " +
-    "<label class='muted'><input type='checkbox' id='citContext' checked> Include context</label> " +
-    "<label class='muted'><input type='checkbox' id='citSources' checked> Include sources</label></div>" +
-    "<div class='row'><button type='button' class='btn' id='citCopy'>Copy citation</button>" +
-    "<button type='button' class='btn' id='citDownload'>Download citation (.txt)</button></div>" +
-    "<p><textarea id='citPreview' readonly rows='10' style='width:100%' aria-label='Citation preview' placeholder='Choose a passage above to preview the citation.'></textarea></p>");
+    "<div class='row'><label><span data-i18n='missing.book'>Book</span> <select id='citBook' aria-label='Citation book' data-i18n-aria='missing.citationBook'>" + citBookOptions() + "</select></label> " +
+    "<label><span data-i18n='missing.chapter'>Chapter</span> <input type='number' id='citCh' min='1' value='3' style='width:4.5em' aria-label='Citation chapter' data-i18n-aria='missing.citationChapter'></label> " +
+    "<label><span data-i18n='missing.verses'>Verses</span> <input type='number' id='citStart' min='1' value='16' style='width:4.5em' aria-label='Citation first verse' data-i18n-aria='missing.citationFirstVerse'>–" +
+    "<input type='number' id='citEnd' min='1' value='18' style='width:4.5em' aria-label='Citation last verse' data-i18n-aria='missing.citationLastVerse'></label> " +
+    "<label class='muted'><input type='checkbox' id='citNotes' checked> <span data-i18n='missing.includeNotes'>Include notes</span></label> " +
+    "<label class='muted'><input type='checkbox' id='citContext' checked> <span data-i18n='missing.includeContext'>Include context</span></label> " +
+    "<label class='muted'><input type='checkbox' id='citSources' checked> <span data-i18n='missing.includeSources'>Include sources</span></label></div>" +
+    "<div class='row'><button type='button' class='btn' id='citCopy' data-i18n='missing.copyCitation'>Copy citation</button>" +
+    "<button type='button' class='btn' id='citDownload' data-i18n='missing.downloadCitation'>Download citation (.txt)</button></div>" +
+    "<p><textarea id='citPreview' readonly rows='10' style='width:100%' aria-label='Citation preview' data-i18n-aria='missing.citationPreview' placeholder='Choose a passage above to preview the citation.'></textarea></p>");
 }
 NTApp.renderMissing = function () {
   var el = document.getElementById("view-missing");
-  el.innerHTML = "<h2 tabindex='-1'>What else am I missing?</h2>" +
+  el.innerHTML = "<h2 tabindex='-1'><span data-i18n='missing.title'>What else am I missing?</span></h2>" +
     translationCard() + verseCountCard() + lettersCard() + placesCard() + resourcesCard() + habitsCard() + "<div id='prMount'></div>" + dataCard();
-  wireData(el);
+  wireData(el); if (NTApp.applyChromeI18n) NTApp.applyChromeI18n();
 };
 var PREIMPORT_KEY = "nt-atlas-preimport";
 /* FNV-1a 32-bit over the string, 8 hex chars. Integrity check only, not security. */

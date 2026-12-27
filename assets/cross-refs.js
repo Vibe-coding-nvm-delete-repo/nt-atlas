@@ -472,11 +472,18 @@ NTApp.XREFS_V2 = {
 "HEB|7|17":[{r:"Hebrews 5:6",n:"priest forever Melchizedek"}],
 "HEB|5|6":[{r:"Hebrews 7:17",n:"priest forever Melchizedek"}]
 };
+function xrefsMergeExtra(list, ex) {
+  var seenR = {};
+  list.forEach(function (x) { seenR[typeof x === "string" ? x : x.r] = 1; });
+  ex.forEach(function (x) { if (!seenR[x.r]) { seenR[x.r] = 1; list = list.concat([{ r: x.r, n: x.n }]); } });
+  return list;
+}
 /* Renders the cross-refs for one verse as escaped chips plus tiny notes,
    or "" when the verse has none. Falls back to plain escaped text when
    NTApp.refChip is unavailable. */
 NTApp.xrefsHtml = function (book, ch, v) {
-  var list = (NTApp.XREFS_V2 || {})[book + "|" + ch + "|" + v];
+  var list = (NTApp.XREFS_V2 || {})[book + "|" + ch + "|" + v] || [];
+  if (typeof NTApp.parallelsExtraFor === "function") list = xrefsMergeExtra(list, NTApp.parallelsExtraFor(book, ch, v));
   if (!list || !list.length) return "";
   var parts = [];
   for (var i = 0; i < list.length; i++) {

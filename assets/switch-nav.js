@@ -220,7 +220,7 @@ function switchFindByKey(items, el) {
 }
 function switchDialogOpen() {
   if (typeof document === "undefined" || !document.querySelector) return false;
-  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])", "#migrationSheet:not([hidden])", "#noticesSheet:not([hidden])"];
+  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])", "#migrationSheet:not([hidden])", "#noticesSheet:not([hidden])", "#us101Sheet:not([hidden])", "#us102Sheet:not([hidden])"];
   for (var i = 0; i < sels.length; i++) {
     var el = null;
     try { el = document.querySelector(sels[i]); } catch (e) { el = null; }

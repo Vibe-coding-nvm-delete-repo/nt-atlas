@@ -116,8 +116,11 @@ function parallelColHtml(col) {
     return "<span class='v' data-v='" + x.v + "'><sup class='vnum'>" + (rv || x.v) + "</sup> " + NTApp.esc(x.txt) + "</span>";
   }).join(" ");
   if (!verses) verses = "<span class='muted'>No text for this range in the bundled edition.</span>";
+  var extras = [];
+  if (typeof NTApp.parallelsExtraFor === "function" && r) { var seenX = {}; parallelColVerses(col).forEach(function (x) { NTApp.parallelsExtraFor(col.book, x.ch, x.v).forEach(function (e2) { var k2 = e2.book + "|" + e2.ch + "|" + e2.v; if (!seenX[k2]) { seenX[k2] = 1; extras.push(e2); } }); }); }
+  var exHtml = extras.length ? "<p class='muted'>Also parallel: " + extras.map(function (x) { return "<button type='button' class='chip' data-open='" + x.book + "|" + x.ch + "|" + x.v + "'>" + NTApp.esc(x.r) + "</button>"; }).join(" ") + "</p>" : "";
   return "<section class='parallels-col card'><h3>" + NTApp.esc(col.label || parallelBookName(col)) + "</h3>" +
-    "<p>" + chip + "</p><p class='parallels-text'>" + verses + "</p></section>";
+    "<p>" + chip + "</p><p class='parallels-text'>" + verses + "</p>" + exHtml + "</section>";
 }
 function parallelEpisodeHtml(ep) {
   var cols = ep.cols.map(parallelColHtml).join("");

@@ -1,28 +1,42 @@
 "use strict";
 /* Audio extras popover for the reader's Listen controls (US-078..US-082, US-084).
    EPIC texts read in full; Listen internals in views-read.js read READ-ONLY.
-   This file is the ONLY new file; it edits no existing file and no Listen
-   internal. It self-wires an "Audio" button after #speakBtn (MutationObserver
-   on #view-read, guarded like thumb-sheet.js) opening a small popover that
-   controls the SAME prefs the core controls use, then dispatches `change`
-   on the core controls so the core re-arms/uses them.
+   This file edits no existing file and no Listen internal. It self-wires
+   an "Audio" button after #speakBtn (MutationObserver on #view-read,
+   guarded like thumb-sheet.js) opening a small popover that controls the
+   SAME prefs the core controls use, then dispatches `change` on the core
+   controls so the core re-arms/uses them. Transport and Media Session
+   handlers in the popover delegate by CLICKING the core buttons
+   (#speakBtn/#stopSpeakBtn/#prevVerseBtn/#nextVerseBtn) - the public DOM
+   seam - never by calling a Listen internal.
 
-   DONE in core before this file (verified in views-read.js, not re-done here):
-   - US-078 Pause/Resume remembering the verse: pauseListen/resumeListen/
-     toggleSpeak keep LS.idx; Stop is separate (#stopSpeakBtn -> stopSpeech).
-   - US-079 sleep timer: armSleepTimer + #sleepSelR wired in wireTransport;
-     ui.sleep whitelist off/10/20/30/chapter persisted in state.js pickUiProgress.
-   - US-079 skip-a-verse: skipVerse + #prevVerseBtn/#nextVerseBtn.
-   - US-079/US-084-adjacent auto-continue: handleChapterEnd + #autoNextChk +
-     ui.autoNext. This popover mirrors that checkbox.
-   - US-080 Media Session lock-screen/headset: wireMediaSession sets play/
-     pause/stop/previoustrack/nexttrack handlers; metadata + position synced.
-   - Speed: utterance rate IS settable: speakVerseList sets
-     u.rate = ui.rate || 0.95; .rateSelR selects persist ui.rate (wirePrefSelect).
-     state.js pickUi SNAPS ui.rate to nearest of [0.8, 0.95, 1.1, 1.25, 1.4]
-     on load, so presets here use exactly that canonical set. The brief's
-     0.85/1/1.15/1.3 would snap away on reload; nearestRate() maps them to
-     0.8/0.95/1.1/1.25 instead of pretending otherwise.
+   PER-STORY VERDICTS (US-078/079/080):
+   - US-078 DONE in core, surfaced here: pauseListen/resumeListen/toggleSpeak
+     keep LS.idx so Resume continues at the paused verse; Stop stays a
+     separate explicit action (#stopSpeakBtn -> stopSpeech). This popover now
+     surfaces Listen/Pause/Resume + Stop + the current/last verse (the
+     .vspeaking verse while paused, else ui.resume.v for this chapter) with
+     a resume/go-to-verse button. Deferred: starting speech at an arbitrary
+     verse while fully stopped - core only exposes section starts
+     ([data-listen-from]); the popover button then focuses that verse and
+     says so, rather than pretending it starts there.
+   - US-079 DONE in core, surfaced here: armSleepTimer + #sleepSelR
+     (off/10/20/30 min + end-of-chapter, ui.sleep persisted), skipVerse +
+     #prevVerseBtn/#nextVerseBtn, handleChapterEnd + #autoNextChk +
+     ui.autoNext auto-continue. This popover mirrors sleep/auto-next and now
+     also surfaces prev/next-verse transport. Deferred: nothing in the
+     acceptance text beyond browser timer throttling while hidden.
+   - US-080 DONE in core, surfaced here: wireMediaSession sets play/pause/
+     stop/previoustrack/nexttrack handlers; metadata + position synced, and
+     syncTransportUI flips #speakBtn to Resume. This popover now shows a
+     media-session status line, syncs playbackState, asserts equivalent
+     handlers once via core-button clicks (core re-asserts its own on each
+     render, incl. chapter-step when idle), and adds seekbackward/forward
+     -> prev/next verse, which core did not set. Deferred: real lock-screen/
+     headset verification needs a physical device.
+   Speed (core, verified): speakVerseList sets u.rate = ui.rate || 0.95;
+   .rateSelR persists ui.rate; state.js pickUi snaps ui.rate to nearest of
+   [0.8, 0.95, 1.1, 1.25, 1.4], so presets here use exactly that canonical set.
 
    DONE by this file:
    - Compact Audio popover next to #speakBtn: sleep timer (off/10/20/30 min +
@@ -31,6 +45,19 @@
      syncs the core #sleepSelR/#autoNextChk/.rateSelR controls, and dispatches
      `change` on #sleepSelR so wireTransport re-arms the sleep timer while
      playing/paused (its handler is the public seam; no internal is called).
+   - Voice pick (core .voiceSelR/ui.voiceURI existed but was not in the
+     popover): a voice <select> built from speechSynthesis.getVoices()
+     (local voices first, mirroring core fillVoiceSelect), refreshed on
+     voiceschanged via addEventListener (never clobbering core's
+     onvoiceschanged). Writes ui.voiceURI and syncs core .voiceSelR.
+   - Transport row (US-078/US-079): Listen/Pause/Resume toggle, Prev verse,
+     Next verse and Stop buttons that click the matching core buttons, with
+     disabled state mirrored from them; a position line naming the paused/
+     playing verse or the saved resume verse for this chapter; and a
+     Resume (while paused) / Go-to-verse (while stopped) button.
+   - Media-session surface (US-080): status line, playbackState sync, and
+     play/pause/stop/previoustrack/nexttrack/seekbackward/seekforward
+     handlers delegating to core-button clicks (see verdict above).
    - [data-audio-settings] delegation: any such element opens the popover.
    - NTApp.audioExtras pure helpers: nearestRate, sleepMs, sleepLabel,
      currentPrefs, applyPrefs (node-probeable without a DOM).
@@ -60,7 +87,7 @@ var AUDIO_RATIOS = [0.8, 0.95, 1.1, 1.25, 1.4];
 var AUDIO_SLEEP_MODES = ["off", "10", "20", "30", "chapter"];
 var AUDIO_SLEEP_LABELS = { off: "Off", "10": "10 min", "20": "20 min", "30": "30 min", chapter: "End of chapter" };
 var audioPanelEl = null, audioBtnEl = null, audioReturnEl = null;
-var audioWired = false, audioObserver = null;
+var audioWired = false, audioObserver = null, audioSpeakObs = null;
 
 function audioNearestRate(x) {
   var n = typeof x === "number" && isFinite(x) ? x : 0.95, best = AUDIO_RATIOS[1];
@@ -78,7 +105,8 @@ function audioCurrentPrefs() {
   return {
     sleep: AUDIO_SLEEP_MODES.indexOf(ui.sleep) >= 0 ? ui.sleep : "off",
     rate: audioNearestRate(typeof ui.rate === "number" ? ui.rate : 0.95),
-    autoNext: !!ui.autoNext
+    autoNext: !!ui.autoNext,
+    voiceURI: typeof ui.voiceURI === "string" ? ui.voiceURI : ""
   };
 }
 function audioFireChange(el) {
@@ -101,6 +129,11 @@ function audioSyncCore(patch) {
     var an = document.getElementById("autoNextChk");
     if (an) { an.checked = p.autoNext; audioFireChange(an); }
   }
+  if ("voiceURI" in patch) {
+    document.querySelectorAll(".voiceSelR").forEach(function (s) {
+      s.value = p.voiceURI; audioFireChange(s);
+    });
+  }
 }
 function audioApplyPrefs(patch) {
   if (!patch || typeof patch !== "object") return audioCurrentPrefs();
@@ -108,10 +141,126 @@ function audioApplyPrefs(patch) {
   if ("sleep" in patch && AUDIO_SLEEP_MODES.indexOf(String(patch.sleep)) >= 0) { ui.sleep = String(patch.sleep); clean.sleep = ui.sleep; }
   if ("rate" in patch) { ui.rate = audioNearestRate(+patch.rate); clean.rate = ui.rate; }
   if ("autoNext" in patch) { ui.autoNext = !!patch.autoNext; clean.autoNext = ui.autoNext; }
+  if ("voiceURI" in patch) { var v = String(patch.voiceURI || ""); if (v.length <= 200) { ui.voiceURI = v; clean.voiceURI = v; } }
   if (typeof NTApp.persist === "function") NTApp.persist();
   audioSyncCore(clean);
   audioRefreshPanel();
   return audioCurrentPrefs();
+}
+function audioEsc(s) {
+  if (typeof NTApp.esc === "function") return NTApp.esc(s);
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function audioVoices() {
+  var sy = typeof window !== "undefined" ? window.speechSynthesis : null;
+  if (!sy || typeof sy.getVoices !== "function") return [];
+  try { return (sy.getVoices() || []).slice(); } catch (e) { return []; }
+}
+function audioVoiceOptionsHtml() {
+  var cur = audioCurrentPrefs().voiceURI;
+  var voices = audioVoices().sort(function (a, b) { return (b.localService ? 1 : 0) - (a.localService ? 1 : 0); });
+  var h = "<option value=''" + (cur ? "" : " selected") + ">Default voice</option>";
+  voices.forEach(function (v) {
+    var uri = String(v.voiceURI || ""), sel = uri === cur ? " selected" : "";
+    h += "<option value='" + audioEsc(uri) + "'" + sel + ">" + audioEsc(String(v.name || uri) + " (" + String(v.lang || "") + ")") + "</option>";
+  });
+  return h;
+}
+function audioCoreBtn(id) {
+  if (typeof document === "undefined" || !document.getElementById) return null;
+  return document.getElementById(id);
+} var audioCoreClickAt = 0;
+function audioClickCore(id) {
+  var el = audioCoreBtn(id);
+  if (!el || el.disabled || typeof el.click !== "function") return false;
+  audioCoreClickAt = Date.now(); el.click(); return true;
+}
+function audioTransportState() {
+  var btn = audioCoreBtn("speakBtn");
+  var t = btn ? String(btn.textContent || "").replace(/\s+/g, " ").trim() : "";
+  var label = /Resume$/.test(t) ? "Resume" : (/Pause$/.test(t) ? "Pause" : "Listen");
+  var verse = null, el = (typeof document !== "undefined" && document.querySelector) ? document.querySelector("#chapterText .v.vspeaking") : null;
+  if (el && el.dataset && el.dataset.v) verse = +el.dataset.v;
+  return { label: label, playing: label === "Pause", paused: label === "Resume", verse: verse };
+}
+function audioResumeVerse() {
+  var r = (NTApp.S && NTApp.S.ui || {}).resume, st = NTApp.state || {};
+  if (!r || !Number.isInteger(r.v) || r.v < 1) return null;
+  return (r.book === st.book && r.ch === st.ch) ? r.v : null;
+}
+function audioPosText() {
+  var s = audioTransportState(), rv = audioResumeVerse();
+  if (s.paused && s.verse) return "Paused at verse " + s.verse + " - Resume continues there.";
+  if (s.playing && s.verse) return "Playing verse " + s.verse + ".";
+  if (s.paused) return "Paused - Resume continues at the paused verse.";
+  if (rv) return "Last position in this chapter: verse " + rv + ".";
+  return "No saved listening position in this chapter yet.";
+}
+function audioResumePos() {
+  var s = audioTransportState();
+  if (s.paused) { audioClickCore("speakBtn"); audioAfterTransport(); return; }
+  var v = s.verse || audioResumeVerse();
+  if (!v || typeof document === "undefined" || !document.querySelector) return;
+  var el = document.querySelector("#chapterText .v[data-v='" + v + "']");
+  if (!el) return;
+  if (el.scrollIntoView) el.scrollIntoView({ block: "center" });
+  if (el.focus) { try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); } }
+}
+function audioMediaLine() {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return "Lock-screen/headset controls are not supported in this browser.";
+  return "Lock-screen/headset controls: ready - pause and skip from the system controls while listening.";
+}
+function audioSyncPlaybackState(s) {
+  try {
+    if (typeof navigator !== "undefined" && "mediaSession" in navigator) {
+      navigator.mediaSession.playbackState = s.paused ? "paused" : (s.playing ? "playing" : "none");
+    }
+  } catch (e) { /* unsupported surface */ }
+}
+function audioWireMedia() {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return false;
+  try {
+    navigator.mediaSession.setActionHandler("play", function () { if (!audioTransportState().playing) audioClickCore("speakBtn"); });
+    navigator.mediaSession.setActionHandler("pause", function () { if (audioTransportState().playing) audioClickCore("speakBtn"); });
+    navigator.mediaSession.setActionHandler("stop", function () { audioClickCore("stopSpeakBtn"); });
+    navigator.mediaSession.setActionHandler("previoustrack", function () { audioClickCore("prevVerseBtn"); });
+    navigator.mediaSession.setActionHandler("nexttrack", function () { audioClickCore("nextVerseBtn"); });
+    navigator.mediaSession.setActionHandler("seekbackward", function () { audioClickCore("prevVerseBtn"); });
+    navigator.mediaSession.setActionHandler("seekforward", function () { audioClickCore("nextVerseBtn"); });
+  } catch (e) { return false; }
+  return true;
+}
+function audioAfterTransport() {
+  var run = function () { if (audioIsOpen()) audioRefreshPanel(); };
+  if (typeof setTimeout === "function") setTimeout(run, 30); else run(); }
+function audioTransportCoreId(act) {
+  return act === "toggle" ? "speakBtn" : act === "stop" ? "stopSpeakBtn" : act === "prev" ? "prevVerseBtn" : "nextVerseBtn";
+}
+function audioRefreshTransportBtns(s) {
+  audioPanelEl.querySelectorAll("[data-audio-transport]").forEach(function (b) {
+    var act = b.dataset.audioTransport;
+    if (act === "toggle") { b.textContent = s.label; return; }
+    var core = audioCoreBtn(audioTransportCoreId(act));
+    b.disabled = !core || !!core.disabled;
+  });
+}
+function audioRefreshPosLine(s) {
+  var pos = audioPanelEl.querySelector("[data-audio-pos]");
+  if (pos) pos.textContent = audioPosText();
+  var rb = audioPanelEl.querySelector("[data-audio-act='resume-pos']");
+  if (!rb) return;
+  var v = s.verse || audioResumeVerse();
+  rb.textContent = s.paused ? "Resume" : (v ? "Go to verse " + v : "Go to last verse");
+  rb.disabled = !(s.paused || v);
+}
+function audioRefreshTransport() {
+  if (!audioPanelEl || !audioPanelEl.querySelectorAll) return;
+  var s = audioTransportState();
+  audioRefreshTransportBtns(s);
+  audioRefreshPosLine(s);
+  var md = audioPanelEl.querySelector("[data-audio-media]");
+  if (md) md.textContent = audioMediaLine();
+  audioSyncPlaybackState(s);
 }
 function audioIcon(label) {
   if (typeof NTApp.icon === "function") { try { return NTApp.icon("volume") + " " + label; } catch (e) { /* fall through */ } }
@@ -129,6 +278,15 @@ function audioPanelHtml() {
     "<h3 id='audioExtrasTitle' style='margin:0'>Audio</h3>" +
     "<button type='button' class='btn tonal' data-audio-act='close'>Close</button></div>" +
     "<p class='muted'>Listen settings. Changes save on this device and apply to the reader's Listen controls.</p>" +
+    "<p class='row' style='flex-wrap:wrap'><button type='button' class='btn primary' data-audio-transport='toggle'>Listen</button>" +
+    "<button type='button' class='btn' data-audio-transport='prev' disabled>Prev verse</button>" +
+    "<button type='button' class='btn' data-audio-transport='next' disabled>Next verse</button>" +
+    "<button type='button' class='btn' data-audio-transport='stop' disabled>Stop</button>" +
+    "<button type='button' class='btn tonal' data-audio-act='resume-pos' disabled>Go to last verse</button></p>" +
+    "<p class='muted' data-audio-pos role='status'>" + audioPosText() + "</p>" +
+    "<p class='muted' data-audio-media>" + audioMediaLine() + "</p>" +
+    "<p><label class='muted' for='audioVoiceSel'>Voice</label> " +
+    "<select id='audioVoiceSel' data-audio-voice aria-label='Read-aloud voice'>" + audioVoiceOptionsHtml() + "</select></p>" +
     "<p><label class='muted' for='audioSleepSel'>Sleep timer</label> " +
     "<select id='audioSleepSel' data-audio-sleep aria-label='Sleep timer'>" + sleepOpts + "</select></p>" +
     "<p><span class='muted' id='audioRateLbl'>Speed</span> " +
@@ -146,6 +304,9 @@ function audioRefreshPanel() {
   audioPanelEl.querySelectorAll("[data-audio-rate]").forEach(function (b) {
     b.setAttribute("aria-pressed", String(+b.dataset.audioRate === p.rate));
   });
+  var vsel = audioPanelEl.querySelector("[data-audio-voice]");
+  if (vsel) { var found = false; for (var i = 0; i < vsel.options.length; i++) if (vsel.options[i].value === p.voiceURI) found = true; if (!found) vsel.innerHTML = audioVoiceOptionsHtml(); vsel.value = p.voiceURI; }
+  audioRefreshTransport();
 }
 var AUDIO_CSS = "#audioExtrasPanel{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:9100;max-height:70vh;overflow:auto;padding:14px;background:var(--card,#fff);color:var(--ink,#161617);border-top:1px solid var(--line,#e6e6ea);border-radius:16px;box-shadow:0 -8px 30px rgba(0,0,0,.25)}"
   + "#audioExtrasPanel[hidden]{display:none!important}"
@@ -200,15 +361,26 @@ function audioOnPanelClick(e) {
   if (!e || !e.target) return;
   var el = e.target;
   while (el && el !== audioPanelEl) {
-    if (el.dataset && el.dataset.audioRate) { audioApplyPrefs({ rate: +el.dataset.audioRate }); return; }
-    if (el.dataset && el.dataset.audioAct === "close") { audioClose(true); return; }
+    if (audioPanelRateOrAct(el)) return;
     el = el.parentNode;
   }
+}
+function audioPanelRateOrAct(el) {
+  if (!el.dataset) return false;
+  if (el.dataset.audioRate) { audioApplyPrefs({ rate: +el.dataset.audioRate }); return true; }
+  if (el.dataset.audioAct === "close") { audioClose(true); return true; }
+  if (el.dataset.audioAct === "resume-pos") { audioResumePos(); return true; }
+  if (el.dataset.audioTransport) { audioTransportClick(el.dataset.audioTransport); return true; }
+  return false;
+}
+function audioTransportClick(act) {
+  if (audioClickCore(audioTransportCoreId(act))) audioAfterTransport();
 }
 function audioOnPanelChange(e) {
   if (!e || !e.target || !e.target.dataset) return;
   if ("audioSleep" in e.target.dataset) audioApplyPrefs({ sleep: e.target.value });
   else if ("audioAutoNext" in e.target.dataset) audioApplyPrefs({ autoNext: e.target.checked });
+  else if ("audioVoice" in e.target.dataset) audioApplyPrefs({ voiceURI: e.target.value });
 }
 function audioInside(target) {
   var el = target;
@@ -221,13 +393,14 @@ function audioInside(target) {
 }
 function audioOnDocClick(e) {
   if (!audioIsOpen() || !e || !e.target) return;
+  if (Date.now() - audioCoreClickAt < 400) return;
   if (!audioInside(e.target)) audioClose(false);
 }
 function audioOnDocChange(e) {
   /* Core inline controls changed elsewhere: refresh an open popover to match. */
   if (!audioIsOpen() || !e || !e.target || !e.target.id) return;
   if (e.target.id === "sleepSelR" || e.target.id === "autoNextChk" ||
-    (e.target.className && String(e.target.className).indexOf("rateSelR") >= 0)) audioRefreshPanel();
+    (e.target.className && (String(e.target.className).indexOf("rateSelR") >= 0 || String(e.target.className).indexOf("voiceSelR") >= 0))) audioRefreshPanel();
 }
 function audioOnKeydown(e) {
   if (!audioIsOpen() || !e || e.key !== "Escape") return;
@@ -248,7 +421,7 @@ function audioSyncBtn() {
   var speak = document.getElementById("speakBtn");
   if (!speak || !speak.parentNode || !speak.parentNode.insertBefore) return false;
   var existing = document.getElementById("audioExtrasBtn");
-  if (existing) { audioBtnEl = existing; return true; }
+  if (existing) { audioBtnEl = existing; audioObserveSpeak(speak); return true; }
   if (!audioEnsureStyle()) return false;
   var btn = document.createElement("button");
   btn.type = "button";
@@ -257,12 +430,20 @@ function audioSyncBtn() {
   btn.setAttribute("aria-haspopup", "dialog");
   btn.setAttribute("aria-expanded", "false");
   btn.setAttribute("aria-controls", "audioExtrasPanel");
-  btn.setAttribute("aria-label", "Audio settings: sleep timer, speed, next chapter");
+  btn.setAttribute("aria-label", "Audio settings: voice, sleep timer, speed, next chapter, transport");
   btn.innerHTML = audioIcon("Audio");
   btn.addEventListener("click", function () { if (audioIsOpen()) audioClose(true); else audioOpen(); });
   speak.parentNode.insertBefore(btn, speak.nextSibling);
   audioBtnEl = btn;
+  audioObserveSpeak(speak);
   return true;
+}
+function audioObserveSpeak(speak) {
+  if (audioSpeakObs || typeof MutationObserver === "undefined" || !speak) return;
+  try {
+    audioSpeakObs = new MutationObserver(function () { if (audioIsOpen()) audioRefreshTransport(); });
+    audioSpeakObs.observe(speak, { attributes: true, attributeFilter: ["aria-pressed"], childList: true });
+  } catch (e) { audioSpeakObs = null; }
 }
 function audioObserve() {
   if (audioObserver || typeof MutationObserver === "undefined") return;
@@ -284,8 +465,15 @@ function audioWire() {
   document.addEventListener("change", audioOnDocChange, false);
   document.addEventListener("keydown", audioOnKeydown, false);
   audioObserve();
+  audioWireMedia();
+  audioWireVoices();
   return true;
 }
+function audioWireVoices() {
+  var sy = typeof window !== "undefined" ? window.speechSynthesis : null;
+  if (!sy || typeof sy.addEventListener !== "function") return;
+  try { sy.addEventListener("voiceschanged", function () { if (audioIsOpen()) audioRefreshPanel(); }); } catch (e) { /* core handler still fills its selects */ }
+} /* voiceschanged via addEventListener: never clobbers core onvoiceschanged */
 NTApp.audioExtras = {
   RATIOS: AUDIO_RATIOS.slice(),
   SLEEP_MODES: AUDIO_SLEEP_MODES.slice(),
@@ -293,7 +481,12 @@ NTApp.audioExtras = {
   sleepMs: audioSleepMs,
   sleepLabel: audioSleepLabel,
   currentPrefs: audioCurrentPrefs,
-  applyPrefs: audioApplyPrefs
+  applyPrefs: audioApplyPrefs,
+  transportState: audioTransportState,
+  resumeVerse: audioResumeVerse,
+  posText: audioPosText,
+  mediaSupported: function () { return typeof navigator !== "undefined" && "mediaSession" in navigator; },
+  wireMedia: audioWireMedia
 };
 NTApp.openAudioExtras = audioOpen;
 NTApp.closeAudioExtras = function () { audioClose(true); };
