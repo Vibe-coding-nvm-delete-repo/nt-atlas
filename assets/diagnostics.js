@@ -27,7 +27,14 @@ var DG_KNOWN_KEYS = [
   { key: "nt-atlas-leech", purpose: "Hard-card flags per verse" },
   { key: "nt-atlas-cloze", purpose: "Your chosen cloze phrases per verse" },
   { key: "nt-atlas-mem-prefs", purpose: "Memorize mode preference" },
-  { key: "nt-atlas-preimport", purpose: "Temporary pre-import snapshot kept while an import is applied" }
+  { key: "nt-atlas-preimport", purpose: "Temporary pre-import snapshot kept while an import is applied" },
+  { key: "nt-atlas-care-checks", purpose: "Care & visiting checklist ticks" },
+  { key: "nt-atlas-changelog-seen", purpose: "Which What's new entry you last saw" },
+  { key: "nt-atlas-kids-checks", purpose: "Kids printable checklist ticks" },
+  { key: "nt-atlas-lastbackup", purpose: "Day you last exported a backup" },
+  { key: "nt-atlas-lastvisit", purpose: "Day you last opened the reader" },
+  { key: "nt-atlas-lite-hinted", purpose: "Whether the lite-mode suggestion was shown" },
+  { key: "nt-atlas-welcomed", purpose: "Whether the welcome-back note was shown" }
 ];
 
 function dgStorage() {

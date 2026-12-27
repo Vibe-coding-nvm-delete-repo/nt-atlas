@@ -95,7 +95,7 @@ function isTypingTarget(target) {
   return !!(target.closest && target.closest("[contenteditable]"));
 }
 function focusDialogOpen() {
-  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])"];
+  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])", "#migrationSheet:not([hidden])", "#noticesSheet:not([hidden])"];
   for (var i = 0; i < sels.length; i++) {
     var el = document.querySelector && document.querySelector(sels[i]);
     if (el && !el.hidden) return true;

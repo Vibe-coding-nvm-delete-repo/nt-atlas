@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-19", version: "Imports, notices & polish", date: "Wave 19",
+    bullets: [
+      "Paste a list of references from notes or another app and import the valid ones straight into your starred verses, with a preview of what was skipped.",
+      "A Privacy & notices sheet now explains exactly what is stored on your device, the text licences, and accessibility features - no tracking, ever.",
+      "Memorize cards can now be heard aloud, keyboard focus is clearer everywhere, and small tap targets were brought up to size."
+    ]
+  },
+  {
     id: "wave-18", version: "Age profiles, packets & icons", date: "Wave 18",
     bullets: [
       "Reader age presets (6-9, 10-12, 13-17) simplify the home screen and hide adult surfaces for younger readers - a comfort preset, not parental controls, and always reversible.",

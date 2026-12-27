@@ -1,9 +1,13 @@
 "use strict";
-/* Memorize view: spaced-repetition flashcards (due cards first), type-the-verse test, book quizzes, Greek glossary, hooks, journal. */
+/* Memorize view: spaced-repetition flashcards (due cards first), type-the-verse test, book quizzes, Greek glossary, hooks, journal.
+   US-081: Listen on the revealed card speaks that card's verse directly (see mzListenToggle) because Read's startListen(btn,startV) builds its playlist from the current Read chapter, not from a card ref. US-082 audit: no utterance onboundary handler exists anywhere in assets and Read verses render as one .v span with no word spans, so word highlighting needs a views-read edit — deferred; verse-level .vspeaking highlight is untouched. */
 window.NTApp = window.NTApp || {};
 /* Sidecar stores (state.js cards only hold due/ef/rep/gap, so these live in dedicated keys): nt-atlas-mnemonics {ref: "hook text"}; nt-atlas-leech {ref: {fails, suspended, hintFirst, split}};
    nt-atlas-cloze {ref: "blanked phrase"}; nt-atlas-mem-prefs {mode}. Parsed safely; corrupt data falls back to {}. Card tags differ: S.cards[ref].tags (comma-separated string) survives normalizeStore because pickCards copies card objects whole and validCard only checks due/ef/rep/gap. */
 var MZ_MNEM_KEY = "nt-atlas-mnemonics", MZ_LEECH_KEY = "nt-atlas-leech", MZ_CLOZE_KEY = "nt-atlas-cloze", MZ_PREF_KEY = "nt-atlas-mem-prefs", mzCache = {};
+var mzListenSeq = 0, mzListenRef = "";
+function mzListenVoice() { var ui = NTApp.S.ui || {}, vs = (window.speechSynthesis && window.speechSynthesis.getVoices()) || []; for (var i = 0; i < vs.length; i++) if (vs[i].voiceURI === ui.voiceURI) return vs[i]; var loc = vs.filter(function (v) { return v.localService; }); return loc.filter(function (v) { return /^en/i.test(v.lang); })[0] || loc[0] || null; }
+function mzListenToggle(btn, ref) { var sb = document.getElementById("speakBtn"); if (mzListenRef === ref) { mzListenSeq++; mzListenRef = ""; if (window.speechSynthesis) window.speechSynthesis.cancel(); btn.setAttribute("aria-pressed", "false"); btn.textContent = "Listen"; return; } if (sb && sb.getAttribute("aria-pressed") === "true") { NTApp.toast("Already listening"); return; } var text = mzVerseText(ref); if (!window.speechSynthesis || !text) { NTApp.toast("Listen is not available for this card"); return; } window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text), seq = ++mzListenSeq, voice = mzListenVoice(); mzListenRef = ref; if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onend = u.onerror = function () { if (seq === mzListenSeq) { mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = "Listen"; } }; btn.setAttribute("aria-pressed", "true"); btn.textContent = "Stop"; window.speechSynthesis.speak(u); }
 function mzSideGet(k) {
   if (mzCache[k]) return mzCache[k];
   var o = {}, p = null;
@@ -315,45 +319,35 @@ function wireFlashcards(el, refs) {
   function show() {
     var ref = currentRef();
     var hb = el.querySelector("#fcHintBtn"); if (hb) { hb.disabled = NTApp.state.cardMode !== "cloze"; hb.setAttribute("aria-pressed", String(!!NTApp.state.clozeHint)); }
-    if (!refs.length) { txtEl.textContent = "No cards yet. Star a verse while reading."; btnsEl.innerHTML = ""; return; }
-    if (!ref) {
-      var doneTxt = doneTodayText(refs);
-      if (doneTxt) { refEl.textContent = "Done for today"; txtEl.textContent = doneTxt; metaEl.textContent = ""; btnsEl.innerHTML = ""; return; }
-      refEl.textContent = "All caught up";
-      txtEl.innerHTML = '<div style="max-width:130px;margin:0 auto">' + NTApp.illo("dove") + "</div>" +
-        "<div style='margin-top:8px'>Nothing is due right now. " + NTApp.esc(nextDueText(refs)) + "</div>";
-      metaEl.textContent = "Come back when the next card is due, or review the weakest cards anyway.";
-      btnsEl.innerHTML = "<button type='button' class='btn' id='fcAnyway'>Review weakest anyway</button>";
-      btnsEl.querySelector("#fcAnyway").addEventListener("click", function () {
-        NTApp.state.reviewAnyway = true;
-        NTApp.state.cardShown = false;
-        show();
-      });
-      return;
+    if (mzShowEmpty(ref)) return;
+    mzShowCard(ref);
+    function mzShowEmpty(ref) {
+      if (!refs.length) { txtEl.textContent = "No cards yet. Star a verse while reading."; btnsEl.innerHTML = ""; return true; }
+      if (!ref) {
+        var doneTxt = doneTodayText(refs);
+        if (doneTxt) { refEl.textContent = "Done for today"; txtEl.textContent = doneTxt; metaEl.textContent = ""; btnsEl.innerHTML = ""; return true; }
+        refEl.textContent = "All caught up"; txtEl.innerHTML = '<div style="max-width:130px;margin:0 auto">' + NTApp.illo("dove") + "</div><div style='margin-top:8px'>Nothing is due right now. " + NTApp.esc(nextDueText(refs)) + "</div>";
+        metaEl.textContent = "Come back when the next card is due, or review the weakest cards anyway."; btnsEl.innerHTML = "<button type='button' class='btn' id='fcAnyway'>Review weakest anyway</button>";
+        btnsEl.querySelector("#fcAnyway").addEventListener("click", function () { NTApp.state.reviewAnyway = true; NTApp.state.cardShown = false; show(); });
+        return true;
+      }
+      return false;
     }
-    refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : "";
-    txtEl.textContent = mzPromptText(ref);
-    metaEl.textContent = mzMetaFor(ref);
-    if (NTApp.state.cardShown) {
-      btnsEl.innerHTML = mzGradeButtonsHtml(ref);
-      btnsEl.querySelectorAll("[data-g]").forEach(function (b) {
-        b.addEventListener("click", function () {
+    function mzShowCard(ref) {
+      refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : "";
+      txtEl.textContent = mzPromptText(ref); metaEl.textContent = mzMetaFor(ref);
+      if (NTApp.state.cardShown) {
+        btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcListen' aria-pressed='false'>Listen</button> " + mzGradeButtonsHtml(ref);
+        btnsEl.querySelectorAll("[data-g]").forEach(function (b) { b.addEventListener("click", function () {
+          if (mzListenRef) { mzListenSeq++; mzListenRef = null; if (window.speechSynthesis) window.speechSynthesis.cancel(); }
           if (!NTApp.gradeCard(ref, +b.dataset.g)) { NTApp.toast("Daily limit reached — today's session is done. Raise it in Daily limits below."); return; }
-          NTApp.state.cardShown = false;
-          NTApp.state._restoreScroll = true;
-          NTApp.renderMemorize();
-          var nb = el.querySelector("#fcBtns [data-g], #fcBtns button");
-          if (nb) nb.focus();
-        });
-      });
-    } else {
-      btnsEl.innerHTML = "<button type='button' class='btn primary' id='fcReveal'>Reveal verse</button>";
-      btnsEl.querySelector("#fcReveal").addEventListener("click", function () {
-        NTApp.state.cardShown = true;
-        show();
-        var gb = btnsEl.querySelector("[data-g]");
-        if (gb) gb.focus();
-      });
+          NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); var nb = el.querySelector("#fcBtns [data-g], #fcBtns button"); if (nb) nb.focus();
+        }); });
+        var lb = btnsEl.querySelector("#fcListen"); if (lb) { if (mzListenRef === ref) { lb.setAttribute("aria-pressed", "true"); lb.textContent = "Stop"; } lb.addEventListener("click", function () { mzListenToggle(lb, ref); }); }
+      } else {
+        btnsEl.innerHTML = "<button type='button' class='btn primary' id='fcReveal'>Reveal verse</button>";
+        btnsEl.querySelector("#fcReveal").addEventListener("click", function () { NTApp.state.cardShown = true; show(); var gb = btnsEl.querySelector("[data-g]"); if (gb) gb.focus(); });
+      }
     }
   }
   show();

@@ -1,5 +1,6 @@
-// US-164: generate installable PNG icons (192, 512, maskable-512) from the
-// brand mark in assets/icon.svg. Pure Node, no dependencies: RGBA raster +
+// US-164: generate installable PNG icons (16/32 favicons, 180
+// apple-touch-icon, 192, 512, maskable-512) from the brand mark in
+// assets/icon.svg. Pure Node, no dependencies: RGBA raster +
 // hand-rolled PNG chunks (zlib deflate + manual CRC32).
 //
 // Honest simplification: icon.svg strokes the open-book paths (3-unit stroke
@@ -178,6 +179,14 @@ function render(size, { maskable }) {
 // --- Emit -----------------------------------------------------------------
 mkdirSync(OUT, { recursive: true });
 const jobs = [
+  // Favicon PNGs: same rounded-square renderer as 192/512 (at 16/32 the
+  // glyph strokes are sub-pixel and will look muddy; the SVG icon remains
+  // the crisp path for browsers that support it).
+  [16, false, "icon-16.png"],
+  [32, false, "icon-32.png"],
+  // Apple touch icon: iOS applies its own corner mask, so render full-bleed
+  // opaque paper (the maskable path) instead of transparent rounded corners.
+  [180, true, "apple-touch-icon.png"],
   [192, false, "icon-192.png"],
   [512, false, "icon-512.png"],
   // Full-bleed background (no rounding/transparency to crop); glyph corners
