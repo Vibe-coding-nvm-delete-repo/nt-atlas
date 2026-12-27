@@ -91,15 +91,14 @@ function verseMatches(text, q, stems) {
   var set = stemSetFor(low);
   return stems.every(function (s) { return stemHit(set, s); });
 }
-function searchPhraseOf(q) {
-  var m = String(q).match(/^"(.*)"$/) || String(q).match(/^“(.*)”$/);
-  if (!m) return null;
-  var inner = m[1].trim();
-  if (!NTApp.normWords(inner).length) return null;
-  return inner;
+function normSearchWords(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
 }
-function searchPhraseHit(text, words) {
-  var hay = NTApp.normWords(text);
+function escapeRegExpLit(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+function contiguousHit(hay, words) {
+  if (!words.length) return true;
   for (var i = 0; i + words.length <= hay.length; i++) {
     var ok = true;
     for (var j = 0; j < words.length; j++) {
@@ -109,25 +108,89 @@ function searchPhraseHit(text, words) {
   }
   return false;
 }
-function highlightPhrase(text, words) {
-  var safe = NTApp.esc(text);
-  if (!words.length) return safe;
-  var pat = words.join("[^a-zA-Z0-9]+");
+function splitQueryPhrases(q) {
+  var src = String(q || "").replace(/[“”]/g, '"');
+  var phrases = [];
+  var phraseBuf = "";
+  var restBuf = "";
+  var inQuote = false;
+  for (var i = 0; i < src.length; i++) {
+    var ch = src[i];
+    if (ch === '"') {
+      if (inQuote) phrases.push(phraseBuf);
+      phraseBuf = "";
+      inQuote = !inQuote;
+    } else if (inQuote) {
+      phraseBuf += ch;
+    } else {
+      restBuf += ch;
+    }
+  }
+  if (inQuote) phrases.push(phraseBuf);
+  var clean = phrases.map(function (p) { return p.trim(); }).filter(function (p) { return normSearchWords(p).length > 0; });
+  var rest = restBuf.replace(/\s+/g, " ").trim();
+  return { phrases: clean, phraseWords: clean.map(normSearchWords), rest: rest, restStems: queryStems(rest), hasPhrase: clean.length > 0 };
+}
+function searchPhraseOf(q) {
+  var parsed = splitQueryPhrases(q);
+  return parsed.phrases.length ? parsed.phrases[0] : null;
+}
+function searchPhraseHit(text, words) {
+  var list = Array.isArray(words) ? words : [words];
+  return contiguousHit(normSearchWords(text), normSearchWords(list.join(" ")));
+}
+function phraseHit(text, phrases, phraseWords) {
+  if (!phrases.length) return true;
+  var hay = normSearchWords(text);
+  for (var i = 0; i < phrases.length; i++) {
+    var words = (phraseWords && phraseWords[i]) || normSearchWords(phrases[i]);
+    if (!contiguousHit(hay, words)) return false;
+  }
+  return true;
+}
+function wordHit(text, rest, restStems) {
+  if (!rest) return true;
+  return verseMatches(text, String(rest).toLowerCase(), restStems || queryStems(rest));
+}
+function verseMatchesQuery(text, parsed) {
+  if (!parsed || (!parsed.phrases.length && !parsed.rest)) return false;
+  if (!phraseHit(text, parsed.phrases, parsed.phraseWords)) return false;
+  return wordHit(text, parsed.rest, parsed.restStems);
+}
+function highlightPhraseOnSafe(safe, words) {
+  var list = Array.isArray(words) ? words : [words];
+  var w = normSearchWords(list.join(" "));
+  if (!w.length) return safe;
+  var pat = w.map(escapeRegExpLit).join("[^a-zA-Z0-9]+");
   return safe.replace(new RegExp("(" + pat + ")", "ig"), "<mark>$1</mark>");
 }
+function highlightPhrase(text, words) {
+  return highlightPhraseOnSafe(NTApp.esc(text), words);
+}
+function bookInFilter(id) {
+  return NTApp.state.searchFilter === "All" || NTApp.bookById(id).group === NTApp.state.searchFilter;
+}
+function collectParsed(q, phraseWords) {
+  if (q && typeof q === "object") return q;
+  if (phraseWords) {
+    var pw = normSearchWords(Array.isArray(phraseWords) ? phraseWords.join(" ") : phraseWords);
+    return { phrases: [pw.join(" ")], phraseWords: pw.length ? [pw] : [], rest: "", restStems: [] };
+  }
+  return splitQueryPhrases(q);
+}
 function collectResults(q, phraseWords) {
+  var parsed = collectParsed(q, phraseWords);
   var res = [];
-  var stems = queryStems(q);
   for (var bi = 0; bi < NTApp.NT_ORDER.length; bi++) {
     var id = NTApp.NT_ORDER[bi];
-    if (NTApp.state.searchFilter !== "All" && NTApp.bookById(id).group !== NTApp.state.searchFilter) continue;
+    if (!bookInFilter(id)) continue;
     var chs = NTApp.NT[id].chapters;
     var chKeys = Object.keys(chs);
     for (var ci = 0; ci < chKeys.length; ci++) {
       var vs = chs[chKeys[ci]];
       var vKeys = Object.keys(vs);
       for (var vi = 0; vi < vKeys.length; vi++) {
-        if (phraseWords ? searchPhraseHit(vs[vKeys[vi]], phraseWords) : verseMatches(vs[vKeys[vi]], q, stems)) {
+        if (verseMatchesQuery(vs[vKeys[vi]], parsed)) {
           res.push({ id: id, ch: chKeys[ci], v: vKeys[vi], t: vs[vKeys[vi]] });
           if (res.length >= 200) return res;
         }
@@ -136,17 +199,32 @@ function collectResults(q, phraseWords) {
   }
   return res;
 }
-function highlightStems(text, stems) {
-  var safe = NTApp.esc(text);
+function highlightStemsOnSafe(safe, stems) {
   var pats = [];
-  stems.forEach(function (s) {
+  (stems || []).forEach(function (s) {
     if (pats.indexOf(s) < 0) pats.push(s);
     (SEARCH_SYNONYMS[s] || []).forEach(function (x) { if (pats.indexOf(x) < 0) pats.push(x); });
   });
   if (!pats.length) return safe;
   pats.sort(function (a, b) { return b.length - a.length; });
-  var rx = new RegExp("\\b(?:" + pats.map(function (p) { return p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|") + ")\\w*", "ig");
-  return safe.replace(rx, "<mark>$&</mark>");
+  var rx = new RegExp("\\b(?:" + pats.map(escapeRegExpLit).join("|") + ")\\w*", "ig");
+  return safe.replace(rx, function (m, off, full) {
+    return full.lastIndexOf("<", off) > full.lastIndexOf(">", off) ? m : "<mark>" + m + "</mark>";
+  });
+}
+function highlightStems(text, stems) {
+  return highlightStemsOnSafe(NTApp.esc(text), stems);
+}
+function highlightQuery(text, parsed) {
+  if (!parsed || !parsed.phrases.length) {
+    return highlightStems(text, parsed && parsed.rest ? (parsed.restStems || queryStems(parsed.rest)) : []);
+  }
+  var out = NTApp.esc(text);
+  parsed.phrases.forEach(function (p, i) {
+    out = highlightPhraseOnSafe(out, (parsed.phraseWords && parsed.phraseWords[i]) || p);
+  });
+  if (parsed.rest) out = highlightStemsOnSafe(out, parsed.restStems || queryStems(parsed.rest));
+  return out;
 }
 function highlight(text, q) {
   var safe = NTApp.esc(text);
@@ -156,13 +234,14 @@ function highlight(text, q) {
 }
 function summaryResultsHtml(q) {
   if (!NTApp.CH_SUM) return "";
+  var parsed = q && typeof q === "object" ? q : splitQueryPhrases(q);
   var hits = [];
   NTApp.BOOKS.forEach(function (b) {
     if (hits.length >= 10) return;
     if (NTApp.state.searchFilter !== "All" && b.group !== NTApp.state.searchFilter) return;
     for (var ch = 1; ch <= NTApp.chapterCount(b.id); ch++) {
       var sum = NTApp.CH_SUM[b.id + "|" + ch] || "";
-      if (sum.toLowerCase().indexOf(q) >= 0) hits.push({ book: b, ch: ch, sum: sum });
+      if (verseMatchesQuery(sum, parsed)) hits.push({ book: b, ch: ch, sum: sum });
       if (hits.length >= 10) return;
     }
   });
@@ -170,7 +249,7 @@ function summaryResultsHtml(q) {
   var h = "<h3 style='margin-top:16px'>Chapter summaries matching</h3>";
   hits.forEach(function (x) {
     h += "<div class='result'><button type='button' data-schap='" + x.book.id + "|" + x.ch + "'>" +
-      NTApp.esc(x.book.name + " " + x.ch) + "</button> <span class='muted'>" + highlight(x.sum, q) + "</span></div>";
+      NTApp.esc(x.book.name + " " + x.ch) + "</button> <span class='muted'>" + highlightQuery(x.sum, parsed) + "</span></div>";
   });
   return h;
 }
@@ -194,28 +273,36 @@ function tryReference(q) {
   NTApp.openBook(r.book, r.ch, r.v);
   return true;
 }
+function searchRefOutcome(code, out) {
+  if (code === true) return true;
+  if (code === "ot") { out.innerHTML = searchOtNoteHtml(); return true; }
+  if (code && code.ambiguous) { out.innerHTML = searchAmbiguousHtml(code); NTApp.wireOpenChips(out); return true; }
+  return false;
+}
+function searchRun(el, out) {
+  var q = el.querySelector("#sq").value.trim().toLowerCase();
+  NTApp.state.searchQ = q;
+  if (q.length < 2) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; }
+  var parsed = splitQueryPhrases(q);
+  if (parsed.phrases.length) { showTextResults(out, parsed); return; }
+  if (!parsed.rest) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; }
+  var code = tryReference(parsed.rest);
+  if (searchRefOutcome(code, out)) return;
+  if (NTApp.resolveGoto) { var gr = NTApp.resolveGoto(parsed.rest); if (gr && (/\d/.test(parsed.rest) || gr.verse) && NTApp.openBook) { NTApp.openBook(gr.book, gr.ch, gr.verse); return; } }
+  if (parsed.rest.length < 3) { out.innerHTML = "<p class='muted'>Type at least 3 letters, or a reference like John 3.</p>"; return; }
+  showTextResults(out, parsed);
+}
 NTApp.renderSearch = function () {
   var el = document.getElementById("view-search");
   el.innerHTML = "<h2 tabindex='-1'>Search every verse</h2>" +
     "<p class='muted'>Try a word (love, faith, kingdom, grace, shepherd) or a reference (John 3, Romans 8:28 opens that chapter). Wrap words in &quot;double quotes&quot; for the exact phrase (&quot;born again&quot;). References can be abbreviated (Phil 4:13), slightly misspelled (Mathew 5), spoken (john three sixteen), or in Spanish or Arabic (Juan 3:16). Word forms count too: loved finds love, and faith also finds believe. Results cap at 200 - narrow your words or pick a group if you hit the cap.</p>" +
     "<p class='row'><input type='text' id='sq' style='width:min(480px,100%)' placeholder='Word, phrase, or reference...' value='" +
-    NTApp.esc(NTApp.state.searchQ) + "' aria-label='Search text'> " +
+    NTApp.esc(NTApp.state.searchQ) + "' aria-label='Search text' aria-describedby='searchQuoteHint'> " +
     "<button type='button' class='btn primary' id='sbtn'>Search</button></p>" +
+    "<p class='muted' id='searchQuoteHint'>Tip: put words in &quot;double quotes&quot; for an exact phrase — &quot;born again&quot; finds only those words together, in order. Add words outside the quotes, like &quot;born again&quot; Jesus, to require them too.</p>" +
     filterChipsHtml() + "<div id='sout' aria-live='polite'><p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here.</p></div>";
   var out = el.querySelector("#sout");
-  function run() {
-    var q = el.querySelector("#sq").value.trim().toLowerCase();
-    NTApp.state.searchQ = q;
-    if (q.length < 2) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; }
-    var phrase = searchPhraseOf(q);
-    if (phrase !== null) { showTextResults(out, q, phrase); return; }
-    var code = tryReference(q);
-    if (code === true) return;
-    if (code === "ot") { out.innerHTML = searchOtNoteHtml(); return; }
-    if (code && code.ambiguous) { out.innerHTML = searchAmbiguousHtml(code); NTApp.wireOpenChips(out); return; }
-    if (q.length < 3) { out.innerHTML = "<p class='muted'>Type at least 3 letters, or a reference like John 3.</p>"; return; }
-    showTextResults(out, q, null);
-  }
+  function run() { searchRun(el, out); }
   el.querySelector("#sbtn").addEventListener("click", run);
   el.querySelector("#sq").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
   el.querySelectorAll("[data-filter]").forEach(function (c) {
@@ -246,22 +333,41 @@ function searchOtNoteHtml() {
   return "<p class='muted'>Psalms is in the Old Testament. NT Atlas covers the New Testament only, so that reference cannot be opened here. Try a New Testament reference like John 3:16.</p>";
 }
 function searchPhraseHeadHtml(count, capNote, phrase) {
+  if (!count) return "";
   return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phrase) + "' — exact contiguous phrase</p>";
 }
+function searchHeadHtml(count, capNote, parsed, q) {
+  if (!parsed.phrases.length) {
+    return "<p class='muted'>" + count + capNote + " result(s) for '" + NTApp.esc(q) + "'</p>";
+  }
+  if (!parsed.rest && parsed.phrases.length === 1) return searchPhraseHeadHtml(count, capNote, parsed.phrases[0]);
+  var phraseText = parsed.phrases.map(function (p) { return '"' + p + '"'; }).join(" ");
+  if (!parsed.rest) {
+    return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phraseText) + "' — exact contiguous phrase</p>";
+  }
+  return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phraseText) + "' + '" + NTApp.esc(parsed.rest) + "' — exact contiguous phrase plus every other word</p>";
+}
+function searchNoResultsHtml(parsed, q) {
+  if (parsed.phrases.length) {
+    return "<p class='muted'>No results for that exact phrase. Try removing the quotes to search the words separately" +
+      (parsed.rest ? ", or drop some words" : "") + ".</p>";
+  }
+  return "<p class='muted'>No results for '" + NTApp.esc(q) + "'. Try fewer or different words, or a reference like John 3.</p>";
+}
 function showTextResults(out, q, phrase) {
-  var words = phrase ? NTApp.normWords(phrase) : null;
-  var qq = phrase || q;
-  var res = collectResults(qq, words);
+  var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q);
+  var qText = parsed.phrases.length && !parsed.rest ? parsed.phrases.join(" ") : (parsed.rest || parsed.phrases.join(" "));
+  var res = collectResults(parsed);
   var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : "";
-  var html = phrase ? searchPhraseHeadHtml(res.length, capNote, phrase)
-    : "<p class='muted'>" + res.length + capNote + " result(s) for '" + NTApp.esc(q) + "'</p>";
+  var html = searchHeadHtml(res.length, capNote, parsed, qText);
   res.forEach(function (r) {
     var short = r.t.length > 180 ? r.t.slice(0, 180) + "..." : r.t;
-    var marked = phrase ? highlightPhrase(short, words) : highlightStems(short, queryStems(q));
     html += "<div class='result'><button type='button' data-r='" + r.id + "|" + r.ch + "|" + r.v + "'>" +
-      NTApp.esc(NTApp.refText(r.id, +r.ch, +r.v)) + "</button><span>" + marked + "</span></div>";
+      NTApp.esc(NTApp.refText(r.id, +r.ch, +r.v)) + "</button><span>" + highlightQuery(short, parsed) + "</span></div>";
   });
-  html += summaryResultsHtml(qq);
+  var summaryHtml = summaryResultsHtml(parsed);
+  if (!res.length && !summaryHtml) html += searchNoResultsHtml(parsed, qText);
+  html += summaryHtml;
   out.innerHTML = html;
   out.querySelectorAll("[data-r]").forEach(function (btn) {
     btn.addEventListener("click", function () {

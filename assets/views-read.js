@@ -6,18 +6,9 @@ var LS = { playing: false, paused: false, list: [], idx: 0, timer: null, endAtCh
 function stopSpeech() { haltListen(true); syncTransportUI(); }
 function chapterControls(book, chs) {
   var h = "<p><label class='muted' for='bookSel'>Book</label> <select id='bookSel'>";
-  NTApp.BOOKS.forEach(function (b) {
-    h += "<option value='" + b.id + "'" + (b.id === NTApp.state.book ? " selected" : "") + ">" +
-      NTApp.esc(b.name) + " (" + NTApp.chapterCount(b.id) + " ch)</option>";
-  });
-  h += "</select> <span class='muted bookmeta'>" + NTApp.esc(book.group) + " - " + NTApp.esc(book.author) + " - " + NTApp.esc(book.date) + "</span></p>";
-  h += "<div class='pills' id='chPills'>";
-  for (var i = 1; i <= chs; i++) {
-    var isRead = NTApp.isRead(NTApp.state.book, i);
-    var lbl = "Chapter " + i + (isRead ? ", read" : ", not marked read") + (i === NTApp.state.ch ? ", current chapter" : "");
-    h += "<button type='button' class='pill" + (isRead ? " read" : "") + "' data-ch='" + i + "' aria-pressed='" +
-      (i === NTApp.state.ch) + "' aria-label='" + NTApp.esc(lbl) + "' title='" + (isRead ? "Read" : "Not marked read") + "'>" + i + "</button>";
-  }
+  NTApp.BOOKS.forEach(function (b) { h += "<option value='" + b.id + "'" + (b.id === NTApp.state.book ? " selected" : "") + ">" + NTApp.esc(b.name) + " (" + NTApp.chapterCount(b.id) + " ch)</option>"; });
+  h += "</select> <span class='muted bookmeta'>" + NTApp.esc(book.group) + " - " + NTApp.esc(book.author) + " - " + NTApp.esc(book.date) + "</span></p><div class='pills' id='chPills'>";
+  for (var i = 1; i <= chs; i++) { var isRead = NTApp.isRead(NTApp.state.book, i); var lbl = "Chapter " + i + (isRead ? ", read" : ", not marked read") + (i === NTApp.state.ch ? ", current chapter" : ""); h += "<button type='button' class='pill" + (isRead ? " read" : "") + "' data-ch='" + i + "' aria-pressed='" + (i === NTApp.state.ch) + "' aria-label='" + NTApp.esc(lbl) + "' title='" + (isRead ? "Read" : "Not marked read") + "'>" + i + "</button>"; }
   return h + "</div>";
 }
 function navRow() {
@@ -39,8 +30,7 @@ function navRow() {
     "<label class='muted' for='sizeSelR1'>Size</label><select id='sizeSelR1' class='sizeSelR' aria-label='Text size'>" +
     "<option value='s'>Small</option><option value='m'>Medium</option><option value='l'>Large</option></select></span></div>" +
     "<p class='row no-print'><button type='button' class='btn' id='prevVerseBtn' disabled>Prev verse</button><button type='button' class='btn' id='nextVerseBtn' disabled>Next verse</button><button type='button' class='btn' id='stopSpeakBtn' disabled>Stop</button><label class='muted' for='sleepSelR'>Sleep timer</label><select id='sleepSelR' aria-label='Sleep timer'>" + sleepOptionsHtml() + "</select><label class='muted'><input type='checkbox' id='autoNextChk'" + ((NTApp.S.ui || {}).autoNext ? " checked" : "") + "> Next chapter automatically</label></p>" +
-    "<p class='muted'>About " + NTApp.readingMinutes(NTApp.state.book, NTApp.state.ch) +
-    " min to read. Tap a verse to star it (adds it to flashcards); arrow keys move between verses. Green dots mean chapters you marked read. Use Listen from here on a section heading to start listening mid-chapter; the sleep timer and auto-next options sit with the Listen controls.</p>";
+    "<p class='muted'>About " + NTApp.readingMinutes(NTApp.state.book, NTApp.state.ch) + " min to read. Tap a verse to star it (adds it to flashcards); arrow keys move between verses. Green dots mean chapters you marked read. Use Listen from here on a section heading to start listening mid-chapter; the sleep timer and auto-next options sit with the Listen controls.</p>";
 }
 function bottomBarHtml() {
   return "<div class='reader-bottombar no-print'>" +
@@ -50,77 +40,40 @@ function bottomBarHtml() {
     "<button type='button' class='btn" + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? " primary" : "") + "' data-act='mark' aria-pressed='" + NTApp.isRead(NTApp.state.book, NTApp.state.ch) + "' aria-label='" + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? "Remove read mark" : "Mark chapter as read") + "'>" + NTApp.icon("check") + (NTApp.isRead(NTApp.state.book, NTApp.state.ch) ? "Read" : "Mark") + "</button></div>";
 }
 function verseSpan(v, text, isFirst) {
-  var ref = NTApp.refText(NTApp.state.book, NTApp.state.ch, v);
-  var starred = NTApp.isFav(NTApp.state.book, NTApp.state.ch, v);
-  return "<span class='v" + (starred ? " starred" : "") + "' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' " +
-    "aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "")) + "' title='" + NTApp.esc(ref) + "'>" +
-    "<span class='vnum'>" + v + "</span>" + (NTApp.termWrapHtml ? NTApp.termWrapHtml(text) : NTApp.esc(text)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + " </span>";
+  var ref = NTApp.refText(NTApp.state.book, NTApp.state.ch, v), starred = NTApp.isFav(NTApp.state.book, NTApp.state.ch, v);
+  return "<span class='v" + (starred ? " starred" : "") + "' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "")) + "' title='" + NTApp.esc(ref) + "'>" + "<span class='vnum'>" + v + "</span>" + (NTApp.termWrapHtml ? NTApp.termWrapHtml(text) : NTApp.esc(text)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + " </span>";
 }
 function sectionHeadHtml(sec) {
-  var id = "sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + sec.start;
   var range = sec.start === sec.end ? "v. " + sec.start : "vv. " + sec.start + "-" + sec.end;
-  return "</p><h4 class='sec-head' id='" + id + "'>" + NTApp.esc(sec.title) +
-    " <span class='sec-meta'>" + range + " - about " + sec.minutes + " min</span> <button type='button' class='chip no-print' data-listen-from='" + sec.start + "' aria-label='Listen from verse " + sec.start + "'>Listen from here</button></h4><p class='para'>";
+  return "</p><h4 class='sec-head' id='sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + sec.start + "'>" + NTApp.esc(sec.title) + " <span class='sec-meta'>" + range + " - about " + sec.minutes + " min</span> <button type='button' class='chip no-print' data-listen-from='" + sec.start + "' aria-label='Listen from verse " + sec.start + "'>Listen from here</button></h4><p class='para'>";
 }
 function chapterTextCard() {
   var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch); if (NTApp.resetTermSeen) NTApp.resetTermSeen();
-  var vnums = Object.keys(vs).map(Number).sort(function (a, b) { return a - b; });
-  var secByStart = {};
+  var vnums = Object.keys(vs).map(Number).sort(function (a, b) { return a - b; }), secByStart = {};
   NTApp.sections(NTApp.state.book, NTApp.state.ch).forEach(function (s) { secByStart[s.start] = s; });
-  var paraStarts = new Set(NTApp.paras(NTApp.state.book, NTApp.state.ch));
-  var h = "<div class='bare-text'><div class='chapter-text' id='chapterText'><p class='para'>";
-  vnums.forEach(function (v, i) {
-    if (i > 0 && secByStart[v]) h += sectionHeadHtml(secByStart[v]);
-    else if (i > 0 && paraStarts.has(v)) h += "</p><p class='para'>";
-    h += verseSpan(v, vs[String(v)], i === 0);
-  });
+  var paraStarts = new Set(NTApp.paras(NTApp.state.book, NTApp.state.ch)), h = "<div class='bare-text'><div class='chapter-text' id='chapterText'><p class='para'>";
+  vnums.forEach(function (v, i) { if (i > 0 && secByStart[v]) h += sectionHeadHtml(secByStart[v]); else if (i > 0 && paraStarts.has(v)) h += "</p><p class='para'>"; h += verseSpan(v, vs[String(v)], i === 0); });
   return h + "</p></div></div>";
 }
 function chapterIntroCard(book) {
-  var secs = NTApp.sections(NTApp.state.book, NTApp.state.ch);
-  var summary = NTApp.chapSummary(NTApp.state.book, NTApp.state.ch);
-  var h = "<div class='card' id='chapIntro'><h3>" + NTApp.esc(book.name) + " " + NTApp.state.ch + " in one breath</h3>";
-  h += summary ? "<p style='font-size:17px'>" + NTApp.esc(summary) + "</p>"
-    : "<p class='muted'>No summary yet for this chapter.</p>";
-  var chips = secs.filter(function (s, idx) { return s.title && idx > 0; }).map(function (s) {
-    return "<button type='button' class='chip' data-sec='sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + s.start + "'>" +
-      NTApp.esc(s.title) + "</button>";
-  }).join(" ");
-  h += "<p class='muted' style='margin-bottom:2px'>Jump to a section (" + secs.length + " in this chapter, headings from this translation):</p><p>" + chips + "</p></div>";
-  return h;
+  var secs = NTApp.sections(NTApp.state.book, NTApp.state.ch), summary = NTApp.chapSummary(NTApp.state.book, NTApp.state.ch);
+  var h = "<div class='card' id='chapIntro'><h3>" + NTApp.esc(book.name) + " " + NTApp.state.ch + " in one breath</h3>" + (summary ? "<p style='font-size:17px'>" + NTApp.esc(summary) + "</p>" : "<p class='muted'>No summary yet for this chapter.</p>");
+  var chips = secs.filter(function (s, idx) { return s.title && idx > 0; }).map(function (s) { return "<button type='button' class='chip' data-sec='sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + s.start + "'>" + NTApp.esc(s.title) + "</button>"; }).join(" ");
+  return h + "<p class='muted' style='margin-bottom:2px'>Jump to a section (" + secs.length + " in this chapter, headings from this translation):</p><p>" + chips + "</p></div>";
 }
-function nextPos() {
-  var idx = NTApp.NT_ORDER.indexOf(NTApp.state.book);
-  if (NTApp.state.ch < NTApp.chapterCount(NTApp.state.book)) return { book: NTApp.state.book, ch: NTApp.state.ch + 1 };
-  if (idx < NTApp.NT_ORDER.length - 1) return { book: NTApp.NT_ORDER[idx + 1], ch: 1 };
-  return null;
-}
+function nextPos() { var idx = NTApp.NT_ORDER.indexOf(NTApp.state.book); if (NTApp.state.ch < NTApp.chapterCount(NTApp.state.book)) return { book: NTApp.state.book, ch: NTApp.state.ch + 1 }; if (idx < NTApp.NT_ORDER.length - 1) return { book: NTApp.NT_ORDER[idx + 1], ch: 1 }; return null; }
 function nextTeaserCard() {
   var n = nextPos();
   if (!n) return "<div class='card'><h3>End of the New Testament</h3><p class='muted'>That was Revelation 22, the last chapter. Well read.</p></div>";
-  var nb = NTApp.bookById(n.book);
-  var sum = NTApp.chapSummary(n.book, n.ch);
-  return "<div class='card no-print'><h3>Next: " + NTApp.esc(nb.name) + " " + n.ch + "</h3>" +
-    (sum ? "<p>" + NTApp.esc(sum) + "</p>" : "") +
-    "<button type='button' class='btn primary' id='nextTeaserBtn'>Open " + NTApp.esc(nb.name) + " " + n.ch + "</button></div>";
+  var nb = NTApp.bookById(n.book), sum = NTApp.chapSummary(n.book, n.ch);
+  return "<div class='card no-print'><h3>Next: " + NTApp.esc(nb.name) + " " + n.ch + "</h3>" + (sum ? "<p>" + NTApp.esc(sum) + "</p>" : "") + "<button type='button' class='btn primary' id='nextTeaserBtn'>Open " + NTApp.esc(nb.name) + " " + n.ch + "</button></div>";
 }
-function aboutCard(book) {
-  var h = "<div class='card'><h3>About this book</h3>" +
-    "<p><b>Theme:</b> " + NTApp.esc(book.theme) + "</p>" +
-    "<p><b>For:</b> " + NTApp.esc(book.audience) + "</p>" +
-    "<p><b>Memory hook:</b> " + NTApp.esc(book.hook) + "</p>" +
-    "<p><b>Key verse:</b> <button type='button' class='btn' id='keyBtn'>" + NTApp.esc(book.key) + "</button></p>" +
-    "<p><b>Reflect:</b> " + NTApp.esc(book.question) + "</p></div>";
-  return h;
-}
+function aboutCard(book) { return "<div class='card'><h3>About this book</h3><p><b>Theme:</b> " + NTApp.esc(book.theme) + "</p><p><b>For:</b> " + NTApp.esc(book.audience) + "</p><p><b>Memory hook:</b> " + NTApp.esc(book.hook) + "</p><p><b>Key verse:</b> <button type='button' class='btn' id='keyBtn'>" + NTApp.esc(book.key) + "</button></p><p><b>Reflect:</b> " + NTApp.esc(book.question) + "</p></div>"; }
 function keyVerseCard(book) {
   var p = NTApp.parseRef(book.key);
   if (!p) return "";
   var txt = NTApp.verseText(p.book, p.ch, p.v);
-  var h = "<div class='card no-print' id='keyCard' hidden><h3>" + NTApp.esc(book.key) + "</h3>" +
-    "<p style='font-family:var(--font-read);font-size:19px'>" + NTApp.esc(txt) + "</p>" +
-    "<div class='row'><button type='button' class='btn' id='keyCopy'>Copy verse</button>" +
-    "<button type='button' class='btn' id='keyGo'>Open chapter</button></div>";
+  var h = "<div class='card no-print' id='keyCard' hidden><h3>" + NTApp.esc(book.key) + "</h3><p style='font-family:var(--font-read);font-size:19px'>" + NTApp.esc(txt) + "</p><div class='row'><button type='button' class='btn' id='keyCopy'>Copy verse</button><button type='button' class='btn' id='keyGo'>Open chapter</button></div>";
   var xrefs = NTApp.XREFS[book.key] || [];
   if (xrefs.length) {
     h += "<p class='muted'>See also: " + xrefs.map(function (r) {
@@ -130,34 +83,15 @@ function keyVerseCard(book) {
   }
   return h + "</div>";
 }
-function scholarsCard(book) {
-  return "<div class='card'><h3>From the scholars (summarized here in short own words)</h3>" +
-    "<p class='muted'>" + NTApp.esc(book.scholar) + "</p><p>" + NTApp.esc(book.summary) + "</p>" +
-    "<p class='muted'>This app summarizes; it does not copy those commentaries. Open one for the full verse-by-verse work.</p></div>";
-}
+function scholarsCard(book) { return "<div class='card'><h3>From the scholars (summarized here in short own words)</h3><p class='muted'>" + NTApp.esc(book.scholar) + "</p><p>" + NTApp.esc(book.summary) + "</p><p class='muted'>This app summarizes; it does not copy those commentaries. Open one for the full verse-by-verse work.</p></div>"; }
 function starredCard() {
   var favs = NTApp.S.favs.filter(function (f) { return f.book === NTApp.state.book && f.ch === NTApp.state.ch; });
   var h = "<div class='card no-print'><h3>Your starred verses in this chapter</h3>";
   if (!favs.length) return h + "<p class='muted'>None yet. Tap a verse above to star it.</p></div>";
-  favs.forEach(function (f) {
-    h += "<div class='kv'><span><b>" + NTApp.esc(NTApp.refText(f.book, f.ch, f.v)) + "</b> " +
-      NTApp.esc(NTApp.verseText(f.book, f.ch, f.v)) + "</span>" +
-      "<span class='row'><button type='button' class='btn' data-copyfav='" + NTApp.esc(String(f.v)) + "'>Copy</button>" +
-      "<button type='button' class='btn' data-unfav='" + NTApp.esc(String(f.v)) + "'>Remove</button></span></div>";
-  });
+  favs.forEach(function (f) { h += "<div class='kv'><span><b>" + NTApp.esc(NTApp.refText(f.book, f.ch, f.v)) + "</b> " + NTApp.esc(NTApp.verseText(f.book, f.ch, f.v)) + "</span><span class='row'><button type='button' class='btn' data-copyfav='" + NTApp.esc(String(f.v)) + "'>Copy</button><button type='button' class='btn' data-unfav='" + NTApp.esc(String(f.v)) + "'>Remove</button></span></div>"; });
   return h + "</div>";
 }
-function stepChapter(delta) {
-  var idx = NTApp.NT_ORDER.indexOf(NTApp.state.book);
-  if (delta < 0 && NTApp.state.ch > 1) { NTApp.state.ch--; }
-  else if (delta > 0 && NTApp.state.ch < NTApp.chapterCount(NTApp.state.book)) { NTApp.state.ch++; }
-  else if (delta < 0 && idx > 0) { NTApp.state.book = NTApp.NT_ORDER[idx - 1]; NTApp.state.ch = NTApp.chapterCount(NTApp.state.book); }
-  else if (delta > 0 && idx < NTApp.NT_ORDER.length - 1) { NTApp.state.book = NTApp.NT_ORDER[idx + 1]; NTApp.state.ch = 1; }
-  NTApp.S.last = { book: NTApp.state.book, ch: NTApp.state.ch };
-  NTApp.persist(); NTApp.state._wantResume = true;
-  stopSpeech();
-  NTApp.renderRead();
-}
+function stepChapter(delta) { var idx = NTApp.NT_ORDER.indexOf(NTApp.state.book); if (delta < 0 && NTApp.state.ch > 1) NTApp.state.ch--; else if (delta > 0 && NTApp.state.ch < NTApp.chapterCount(NTApp.state.book)) NTApp.state.ch++; else if (delta < 0 && idx > 0) { NTApp.state.book = NTApp.NT_ORDER[idx - 1]; NTApp.state.ch = NTApp.chapterCount(NTApp.state.book); } else if (delta > 0 && idx < NTApp.NT_ORDER.length - 1) { NTApp.state.book = NTApp.NT_ORDER[idx + 1]; NTApp.state.ch = 1; } NTApp.S.last = { book: NTApp.state.book, ch: NTApp.state.ch }; NTApp.persist(); NTApp.state._wantResume = true; stopSpeech(); NTApp.renderRead(); }
 function wireRead(el, book) {
   el.querySelector("#bookSel").addEventListener("change", function (e) {
     stopSpeech();
@@ -488,13 +422,35 @@ function wireChNotes(el) {
     });
   });
 }
+/* US-042 exact resume + US-045 within-chapter progress. Storage: NTApp.S.ui.resume {book,ch,v,y} (state.js pickResume validates it; v=first visible verse, y=scrollY) — older shapes read defensively. Pace: VERSES_PER_MIN verses/min (fixed estimate for minutes left). */
+var VERSES_PER_MIN = 12, progTimer = null, progWired = false;
+function verseEls() { return Array.prototype.slice.call(document.querySelectorAll("#chapterText .v")); }
+function scanVerses(list) { var vh = window.innerHeight || 0, centre = vh / 2, first = null, read = 0; list.forEach(function (el) { var r = el.getBoundingClientRect(); if (first === null && r.bottom > 0 && r.top < vh) first = +el.dataset.v; if (r.bottom <= centre) read++; }); return { first: first, read: read, total: list.length }; }
+function resumeSaveBlocked() { return (NTApp.state || {}).view !== "read" || NTApp._restoring; }
+function resumeSameAs(old, s, y) { return old.book === NTApp.state.book && old.ch === NTApp.state.ch && old.v === s.first && Math.abs((old.y || 0) - y) < 5; }
+function saveExactResume() { if (resumeSaveBlocked()) return; var list = verseEls(); if (!list.length) return; var s = scanVerses(list), y = window.scrollY || 0; NTApp.S.ui = NTApp.S.ui || {}; var old = NTApp.S.ui.resume || {}; if (resumeSameAs(old, s, y)) return; NTApp.S.ui.resume = { book: NTApp.state.book, ch: NTApp.state.ch, v: s.first, y: y }; NTApp.persist(); }
+function progPct(read, total) { if (!total) return 0; if (read >= total) return 100; return Math.min(99, Math.round(100 * read / total)); }
+function progLabel(pct, rem) { var mins = rem <= 0 ? 0 : Math.max(1, Math.ceil(rem / VERSES_PER_MIN)); return pct + "% read \u00b7 " + rem + " verses left \u00b7 " + (rem <= 0 ? "done" : mins + " min left"); }
+function updateChapProgress() { var el = document.getElementById("chapProg"); if (!el) return; var list = verseEls(), text = document.getElementById("chapterText"); if (!list.length || !text || text.getBoundingClientRect().height <= (window.innerHeight || 0)) { el.hidden = true; return; } el.hidden = false; var s = scanVerses(list), pct = progPct(s.read, s.total), label = progLabel(pct, s.total - s.read); el.querySelector(".cp-txt").textContent = label; el.querySelector(".cp-fill").style.width = pct + "%"; }
+function onProgScroll() { window.clearTimeout(progTimer); progTimer = window.setTimeout(function () { saveExactResume(); updateChapProgress(); }, 250); }
+NTApp.wireResumeScroll = function () { if (progWired || typeof window.addEventListener !== "function") return; progWired = true; window.addEventListener("scroll", onProgScroll, { passive: true }); };
+function hashExplicitVerse() { try { var h = window.location.hash || "", m = h.match(/^#read\/[^/]+\/\d+\/(\d+)/i) || h.match(/^#[A-Z0-9]+\.\d+\.(\d+)/); return m ? +m[1] : null; } catch (e) { return null; } }
+function resumeEligible(r) { if (!r || r.book !== NTApp.state.book || r.ch !== NTApp.state.ch) return false; if (hashExplicitVerse() || NTApp._explicitV) return false; return true; }
+function resumeParts(r) { var y = typeof r.y === "number" && isFinite(r.y) && r.y > 0 ? r.y : 0; var v = Number.isInteger(r.v) && r.v >= 1 ? r.v : null; return { y: y, v: v }; }
+function doResumeScroll(y, v) { try { window.scrollTo(0, y); if (v) { var el = document.querySelector("#chapterText .v[data-v='" + v + "']"); if (el) el.focus({ preventScroll: true }); } } finally { NTApp._restoring = false; } updateChapProgress(); }
+function applyResumeScroll(y, v) { NTApp._restoring = true; doResumeScroll(y, v); }
+NTApp.restoreResume = function () { var key = NTApp.state.book + "|" + NTApp.state.ch, want = NTApp.state._wantResume; NTApp.state._wantResume = false; if (!want && NTApp._resumeDoneKey === key) return; NTApp._resumeDoneKey = key; var r = (NTApp.S.ui || {}).resume; if (!resumeEligible(r)) return; var p = resumeParts(r); if (!p.y && !p.v) return; applyResumeScroll(p.y, p.v); };
+var _origHighlightVerse = NTApp.highlightVerse;
+NTApp.highlightVerse = function (v) { NTApp._explicitV = v; if (_origHighlightVerse) _origHighlightVerse(v); window.setTimeout(function () { if (NTApp._explicitV === v) NTApp._explicitV = null; }, 3000); };
+function chapProgHtml() { return "<div class='chap-prog no-print' id='chapProg' role='status' aria-live='off'><span class='cp-bar' aria-hidden='true'><span class='cp-fill'></span></span><span class='cp-txt'></span></div>"; }
+NTApp._progHelpers = { scanVerses: scanVerses, progPct: progPct, progLabel: progLabel, saveExactResume: saveExactResume, hashExplicitVerse: hashExplicitVerse, updateChapProgress: updateChapProgress, resumeEligible: resumeEligible, resumeParts: resumeParts, resumeSameAs: resumeSameAs, resumeSaveBlocked: resumeSaveBlocked, applyResumeScroll: applyResumeScroll, doResumeScroll: doResumeScroll };
 NTApp.renderRead = function () {
   NTApp.markVisited(NTApp.state.book, NTApp.state.ch); NTApp.recordActivity(); NTApp.pushRecent(NTApp.state.book, NTApp.state.ch);
   if (NTApp.updateOverallProgress) NTApp.updateOverallProgress(); var el = document.getElementById("view-read");
   var book = NTApp.bookById(NTApp.state.book); var chs = NTApp.chapterCount(NTApp.state.book); el.innerHTML = "<h2 tabindex='-1'>Read: " + NTApp.esc(book.name) + " " + NTApp.state.ch + "</h2>" +
-    chapterControls(book, chs) + navRow() + chapterIntroCard(book) + (NTApp.verseNotesCard ? NTApp.verseNotesCard() : "") + chapterTextCard() +
+    chapterControls(book, chs) + navRow() + chapProgHtml() + chapterIntroCard(book) + (NTApp.verseNotesCard ? NTApp.verseNotesCard() : "") + chapterTextCard() +
     (NTApp.contextCardHtml ? NTApp.contextCardHtml(book) : "") + chNotesCard() +
     "<div class='two'>" + aboutCard(book) + scholarsCard(book) + "</div>" +
     keyVerseCard(book) + starredCard() + nextTeaserCard() + bottomBarHtml();
-  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); NTApp.restoreResume();
+  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); NTApp.restoreResume(); updateChapProgress();
 }; 

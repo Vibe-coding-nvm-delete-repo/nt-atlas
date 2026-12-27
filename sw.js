@@ -3,7 +3,7 @@
    new BUILD_ID activates a fresh cache and the old ones are deleted on activate.
    Updates never take over silently: a new worker waits until the reader accepts
    the in-app update prompt, which posts SKIP_WAITING and only then activates it. */
-var BUILD_ID = "v12";
+var BUILD_ID = "v14";
 var CACHE = "nt-atlas-" + BUILD_ID;
 var CORE = ["./", "index.html", "assets/style.css", "assets/icon.svg", "manifest.webmanifest"];
 self.addEventListener("install", function (e) {

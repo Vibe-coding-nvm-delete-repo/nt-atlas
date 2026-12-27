@@ -145,6 +145,7 @@ NTApp.termPopoverHtml = function (termKey) {
     "<p>" + termEsc(c.def) + "</p>";
   if (c.note) h += "<p class='muted'><b>" + termEsc(c.noteLabel) + "</b> " + termEsc(c.note) + "</p>";
   h += termRefLine(c.refs || []);
+  if (NTApp.lexiconForTerm && NTApp.lexiconHtml) { var lk = NTApp.lexiconForTerm(c.label); if (lk) h += NTApp.lexiconHtml(lk); }
   h += "<p class='term-pop-actions'><button type='button' class='btn' data-term-speak='" +
     termEsc(c.label) + "'>Hear pronunciation</button>";
   if (c.linkKey) {
