@@ -27,13 +27,13 @@
 </script>
 </head>
 <body>
+<div id="srAnnouncer" class="sr-gen" role="status" aria-live="polite"></div>
+<noscript><div class="card" style="margin:12px"><h2>This reader needs JavaScript</h2><p>NT Atlas runs entirely in your browser, so it cannot show the text without JavaScript. Please enable JavaScript and reload — or open a plain-text Bible at a local library or bookshop. The app sends no data anywhere and works fully offline once loaded.</p></div></noscript>
+<header>
 <a class="skip" href="#main" data-i18n="skip.content">Skip to content</a>
 <a class="skip skip-nav" href="#chapterText" data-i18n="skip.chapterText">Skip to chapter text</a>
 <a class="skip skip-nav" href="#verseNotesCard" data-i18n="skip.notes">Skip to notes</a>
 <a class="skip skip-nav" href="#bookSel" data-i18n="skip.controls">Skip to controls</a>
-<div id="srAnnouncer" class="sr-gen" role="status" aria-live="polite"></div>
-<noscript><div class="card" style="margin:12px"><h2>This reader needs JavaScript</h2><p>NT Atlas runs entirely in your browser, so it cannot show the text without JavaScript. Please enable JavaScript and reload — or open a plain-text Bible at a local library or bookshop. The app sends no data anywhere and works fully offline once loaded.</p></div></noscript>
-<header>
   <div class="hrow">
     <h1><span class="brandmark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5C4.5 3 7 3 9.5 4.5v15c-2.5-1.5-5-1.5-7.5 0z"/><path d="M22 4.5C19.5 3 17 3 14.5 4.5v15c2.5-1.5 5-1.5 7.5 0z"/><path d="M9.5 4.5v15"/><path d="M14.5 4.5v15"/></svg></span><span data-i18n="brand.title">New Testament Atlas</span></h1>
     <span class="sub" data-i18n="brand.tagline">All 27 books, visualized</span>
@@ -88,17 +88,9 @@
 <div id="toast" role="status" aria-live="polite"></div>
 <script defer src="assets/util.js"></script>
 <script defer src="assets/meta.js"></script>
-<script defer src="assets/chapter-summaries.js"></script>
-<script defer src="assets/characters.js"></script>
-<script defer src="assets/teachings.js"></script>
-<script defer src="assets/places.js"></script>
-<script defer src="assets/doctrines.js"></script>
-<script defer src="assets/glossary-terms.js"></script>
-<script defer src="assets/ot-quotes.js"></script>
-<script defer src="assets/quote-tiers.js"></script>
 <script defer src="assets/icons.js"></script>
 <script defer src="assets/illustrations.js"></script>
-<script defer src="assets/nt-data.js"></script>
+<script defer src="assets/nt-data-index.js"></script>
 <script defer src="assets/state.js"></script>
 <script defer src="assets/art-toggle.js"></script>
 <script defer src="assets/diagnostics.js"></script>
@@ -110,76 +102,17 @@
 <script defer src="assets/care.js"></script>
 <script defer src="assets/minors.js"></script>
 <script defer src="assets/packet.js"></script>
-<script defer src="assets/parallel-context.js"></script>
 <script defer src="assets/remainder-101-102.js"></script>
-<script defer src="assets/hymns.js"></script>
 <script defer src="assets/presenter.js"></script>
-<script defer src="assets/views-overview.js"></script>
-<script defer src="assets/views-timeline.js"></script>
-<script defer src="assets/views-read.js"></script>
-<script defer src="assets/translations-compare.js"></script>
-<script defer src="assets/chapter-quiz.js"></script>
 <script defer src="assets/discussion.js"></script>
-<script defer src="assets/verse-notes-gospels.js"></script>
-<script defer src="assets/verse-notes-paul.js"></script>
-<script defer src="assets/contested-passages.js"></script>
-<script defer src="assets/genre-guides.js"></script>
-<script defer src="assets/epistle-occasions.js"></script>
-<script defer src="assets/argument-outlines.js"></script>
-<script defer src="assets/background-cards.js"></script>
-<script defer src="assets/bibliography.js"></script>
-<script defer src="assets/greek-occurrences.js"></script>
-<script defer src="assets/ancient-excerpts.js"></script>
-<script defer src="assets/difficult-passages.js"></script>
-<script defer src="assets/textual-variants.js"></script>
-<script defer src="assets/theme-trails.js"></script>
-<script defer src="assets/evangelist-uniques.js"></script>
-<script defer src="assets/paul-chronology.js"></script>
-<script defer src="assets/acts-speeches.js"></script>
-<script defer src="assets/allusions.js"></script>
-<script defer src="assets/cross-refs.js"></script>
-<script defer src="assets/ot-quote.js"></script>
-<script defer src="assets/places-map.js"></script>
-<script defer src="assets/evangelist-itineraries.js"></script>
-<script defer src="assets/character-arcs.js"></script>
-<script defer src="assets/genealogies.js"></script>
-<script defer src="assets/goto-resolve.js"></script>
-<script defer src="assets/lexicon.js"></script>
 <script defer src="assets/highlights.js"></script>
 <script defer src="assets/bookmarks.js"></script>
 <script defer src="assets/focus-mode.js"></script>
 <script defer src="assets/reading-ruler.js"></script>
 <script defer src="assets/verse-range.js"></script>
 <script defer src="assets/verse-actions.js"></script>
-<script defer src="assets/citation.js"></script>
-<script defer src="assets/single-verse-notes.js"></script>
 <script defer src="assets/thumb-sheet.js"></script>
 <script defer src="assets/prayer-tracker.js"></script>
-<script defer src="assets/reading-scaffold.js"></script>
-<script defer src="assets/views-notes.js"></script>
-<script defer src="assets/views-context.js"></script>
-<script defer src="assets/views-quotes.js"></script>
-<script defer src="assets/journal-templates.js"></script>
-<script defer src="assets/views-memorize.js"></script>
-<script defer src="assets/lectionary.js"></script>
-<script defer src="assets/foundations.js"></script>
-<script defer src="assets/views-plans.js"></script>
-<script defer src="assets/views-parallels.js"></script>
-<script defer src="assets/views-characters.js"></script>
-<script defer src="assets/views-teachings.js"></script>
-<script defer src="assets/views-places.js"></script>
-<script defer src="assets/views-doctrines.js"></script>
-<script defer src="assets/question-paths.js"></script>
-<script defer src="assets/views-search.js"></script>
-<script defer src="assets/views-missing.js"></script>
-<script defer src="assets/rev-symbols.js"></script>
-<script defer src="assets/views-symbols.js"></script>
-<script defer src="assets/views-difficult.js"></script>
-<script defer src="assets/views-speeches.js"></script>
-<script defer src="assets/views-map.js"></script>
-<script defer src="assets/views-bookmarks.js"></script>
-<script defer src="assets/views-trails.js"></script>
-<script defer src="assets/views-terms.js"></script>
 <script defer src="assets/shortcuts.js"></script>
 <script defer src="assets/app.js"></script>
 </body>

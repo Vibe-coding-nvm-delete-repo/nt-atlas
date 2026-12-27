@@ -174,6 +174,8 @@ function dailyVerse() {
   var doy = Math.floor((now - start) / 86400000);
   return NTApp.KEY_VERSES[doy % NTApp.KEY_VERSES.length];
 }
+var ovDailyTried = {};
+function ovEnsureDailyBook(cb) { var p = null; try { p = NTApp.parseRef(dailyVerse()); } catch (e) { p = null; } if (!p || !NTApp.loadBookData || !NTApp.bookDataLoaded || NTApp.bookDataLoaded(p.book) || ovDailyTried[p.book]) { cb(); return; } ovDailyTried[p.book] = true; NTApp.loadBookData(p.book).then(cb, function () { delete ovDailyTried[p.book]; cb(); }); }
 function heroHtml() {
   var ref = dailyVerse();
   var p = NTApp.parseRef(ref);
@@ -337,13 +339,13 @@ function wireOverviewButtons(el) {
     var resume = el.querySelector("#resumeBtn");
     if (resume) resume.addEventListener("click", function () { NTApp.openBook(NTApp.S.last.book, NTApp.S.last.ch); });
     var daily = el.querySelector("#dailyCopy");
-    if (daily) daily.addEventListener("click", function () {
+    if (daily) daily.addEventListener("click", function () { ovEnsureDailyBook(function () {
       var ref = dailyVerse();
       var p = NTApp.parseRef(ref);
       if (!p) return;
       var text = ref + " - " + NTApp.verseText(p.book, p.ch, p.v) + " (Berean Standard Bible)";
       NTApp.copyText(text).then(function (ok) { NTApp.toast(ok ? "Verse copied" : "Copy failed in this browser"); });
-    });
+    }); });
   }
   function wireTodayButtons(el) {
     var memo = el.querySelector("#todayMemoBtn");
@@ -372,7 +374,7 @@ function dueCheckinsHtml() {
   var items = due.map(function (c) { return "<li>" + NTApp.esc(c.text) + " <span class='muted'>(" + NTApp.esc(c.due || "") + ")</span> <button type='button' class='btn sm' data-checkin-done='" + NTApp.esc(c.id) + "' style='min-height:44px'>Complete</button> <button type='button' class='btn sm' data-checkin-snooze='" + NTApp.esc(c.id) + "' style='min-height:44px'>Snooze</button></li>"; }).join("");
   return "<div class='card' id='dueCheckinsCard'><h3>Check-ins due</h3><ul>" + items + "</ul></div>";
 }
-NTApp.renderOverview = function () {
+function ovRenderOverviewBody() {
   var el = document.getElementById("view-overview");
   var wbHtml = "", dueHtml = "";
   try { dueHtml = dueBannerHtml(); wbHtml = welcomeBackHtml(); } catch (e) { dueHtml = ""; wbHtml = ""; }
@@ -386,7 +388,8 @@ NTApp.renderOverview = function () {
   wireOverviewButtons(el); if (NTApp.wireHymns) NTApp.wireHymns(el);
   el.querySelectorAll("[data-checkin-done]").forEach(function (b) { b.addEventListener("click", function () { if (NTApp.completeCareIntention && NTApp.completeCareIntention(b.getAttribute("data-checkin-done"))) NTApp.renderOverview(); }); });
   el.querySelectorAll("[data-checkin-snooze]").forEach(function (b) { b.addEventListener("click", function () { if (NTApp.snoozeCareIntention && NTApp.snoozeCareIntention(b.getAttribute("data-checkin-snooze"))) NTApp.renderOverview(); }); });
-};
+}
+NTApp.renderOverview = function () { ovEnsureDailyBook(ovRenderOverviewBody); };
 /* Progress helpers that live here (state.js is at its LOC cap): backup merge for the new fields, per-book reset, comeback rescheduling, and exact reader resume. All run only after every script has loaded. */
 function mergeDayLists(a, b) {
   var seen = {}, out = [];

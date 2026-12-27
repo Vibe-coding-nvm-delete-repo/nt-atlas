@@ -29,7 +29,7 @@
    NTApp.isOrientationBarOpen(), NTApp.orientationPanelHtml(verse?),
    NTApp.storageBlocked(), NTApp.storageBlockedBannerHtml(),
    NTApp.isStorageBlockedBannerOpen(), NTApp.closeStorageBlockedBanner(). */
-window.NTApp = window.NTApp || {};
+window.NTApp = window.NTApp || {}; function wT(key, fallback) { if (typeof NTApp.t !== "function") return fallback; var v = NTApp.t(key); return v && v !== key ? v : fallback; }
 
 var WELCOME_KEY = "nt-atlas-welcomed";
 var ORIENT_KEY = "nt-atlas-oriented";
@@ -97,18 +97,18 @@ function welcomeExplicitVerse() {
 function welcomeOrientationPanelHtml(verse, forceMid) {
   var v = verse === undefined ? welcomeExplicitVerse() : verse;
   orientationVerse = v && +v > 1 ? +v : null;
-  var heading = (orientationVerse || forceMid) ? "You landed mid-chapter." : "Orientation";
+  var heading = (orientationVerse || forceMid) ? wT("welcome.orientationMid","You landed mid-chapter.") : wT("welcome.orientationTitle","Orientation");
   var jump = orientationVerse ?
-    "<button type='button' class='btn tonal welcome-bar-act' data-orientation-act='jump'>Jump to verse " + orientationVerse + "</button>" : "";
+    wT("welcome.jumpBtnPre","<button type='button' class='btn tonal welcome-bar-act' data-orientation-act='jump'>Jump to verse ") + orientationVerse + "</button>" : "";
   return "<span>" + heading + "</span> " +
-    "<button type='button' class='btn primary welcome-bar-act' data-orientation-act='start'>Start at verse 1</button>" +
+    wT("welcome.startAtVerse1Btn","<button type='button' class='btn primary welcome-bar-act' data-orientation-act='start'>Start at verse 1</button>") +
     jump +
-    "<button type='button' class='btn tonal welcome-bar-act' data-orientation-act='keep'>Keep reading</button>" +
-    "<button type='button' class='btn tonal welcome-bar-act' data-orientation-act='dismiss' aria-label='Dismiss orientation'>Dismiss</button>";
+    wT("welcome.keepReadingBtn","<button type='button' class='btn tonal welcome-bar-act' data-orientation-act='keep'>Keep reading</button>") +
+    wT("welcome.dismissOrientationBtn","<button type='button' class='btn tonal welcome-bar-act' data-orientation-act='dismiss' aria-label='Dismiss orientation'>Dismiss</button>");
 }
 function welcomeStorageBannerHtml() {
-  return "<span>Saving is off in this browser view: reading works normally, but notes, bookmarks and progress cannot be saved on this device here. Open NT Atlas in your regular browser to save.</span> " +
-    "<button type='button' class='btn tonal welcome-bar-act' data-storage-act='dismiss' aria-label='Dismiss storage notice'>Dismiss</button>";
+  return wT("welcome.storageBlockedMsg","<span>Saving is off in this browser view: reading works normally, but notes, bookmarks and progress cannot be saved on this device here. Open NT Atlas in your regular browser to save.</span> ") +
+    wT("welcome.dismissStorageBtn","<button type='button' class='btn tonal welcome-bar-act' data-storage-act='dismiss' aria-label='Dismiss storage notice'>Dismiss</button>");
 }
 function welcomeScrollToVerse(v) {
   try {
@@ -162,7 +162,7 @@ function welcomeEnsureBars() {
   orientationBarEl.id = "orientationBar";
   orientationBarEl.className = "orientation-bar";
   orientationBarEl.setAttribute("role", "region");
-  orientationBarEl.setAttribute("aria-label", "Orientation");
+  orientationBarEl.setAttribute("aria-label", wT("welcome.orientationTitle","Orientation"));
   orientationBarEl.hidden = true;
   orientationBarEl.addEventListener("click", function (e) {
     if (!e || !e.target) return;
@@ -225,31 +225,31 @@ function welcomeInsideBar(target) {
   return false;
 }
 function welcomeStepHtml(n, icon, title, body, go) {
-  return "<section class='welcome-step' data-welcome-step='" + n + "' aria-label='Step " + (n + 1) + " of 3: " + title + "'>" +
+  return "<section class='welcome-step' data-welcome-step='" + n + wT("welcome.stepAriaPre","' aria-label='Step ") + (n + 1) + wT("welcome.stepOfMid"," of 3: ") + title + "'>" +
     "<h3>" + welcomeIcon(icon, (n + 1) + ". " + title) + "</h3>" +
     "<p>" + body + "</p>" +
-    "<button type='button' class='btn primary welcome-act' data-welcome-go='" + go + "'>Go to " + title + "</button>" +
+    "<button type='button' class='btn primary welcome-act' data-welcome-go='" + go + wT("welcome.goToPre","'>Go to ") + title + "</button>" +
     "</section>";
 }
 function welcomePanelHtml() {
-  return "<h2 id='welcomeSheetTitle' style='margin:0'>Welcome to NT Atlas</h2>" +
-    "<p class='muted' style='font-size:1.05rem'>Three small steps to make this atlas yours. Skip anytime - you can replay this guide from Help.</p>" +
-    "<p class='muted' id='welcomeStepLabel'>Step 1 of 3</p>" +
-    welcomeStepHtml(0, "read", "Read",
-      "Open a chapter and tap a verse to star it into flashcards. Starred verses gather into your own deck to review whenever you like.",
+  return wT("welcome.title","<h2 id='welcomeSheetTitle' style='margin:0'>Welcome to NT Atlas</h2>") +
+    wT("welcome.intro","<p class='muted' style='font-size:1.05rem'>Three small steps to make this atlas yours. Skip anytime - you can replay this guide from Help.</p>") +
+    "<p class='muted' id='welcomeStepLabel'>"+wT("welcome.stepPre","Step ")+"1"+wT("welcome.stepOfSuffix"," of 3")+"</p>" +
+    welcomeStepHtml(0, "read", wT("welcome.stepRead","Read"),
+      wT("welcome.readBody","Open a chapter and tap a verse to star it into flashcards. Starred verses gather into your own deck to review whenever you like."),
       "read") +
-    welcomeStepHtml(1, "volume", "Listen",
-      "Your device voice can read a chapter aloud. It is opt-in: nothing plays until you tap Listen, and you can stop it any time.",
+    welcomeStepHtml(1, "volume", wT("welcome.stepListen","Listen"),
+      wT("welcome.listenBody","Your device voice can read a chapter aloud. It is opt-in: nothing plays until you tap Listen, and you can stop it any time."),
       "listen") +
-    welcomeStepHtml(2, "refresh", "Memorize",
-      "Starred verses come back a few at a time as due cards each day - small steps, a handful at a time, so review never becomes a pile-up.",
+    welcomeStepHtml(2, "refresh", wT("welcome.stepMemorize","Memorize"),
+      wT("welcome.memorizeBody","Starred verses come back a few at a time as due cards each day - small steps, a handful at a time, so review never becomes a pile-up."),
       "memorize") +
-    "<p class='muted'>Everything is stored on this device and works offline. Your progress, notes and bookmarks stay private; export a backup from time to time to keep them safe.</p>" +
+    wT("welcome.footer","<p class='muted'>Everything is stored on this device and works offline. Your progress, notes and bookmarks stay private; export a backup from time to time to keep them safe.</p>") +
     "<div class='row welcome-foot'>" +
-    "<button type='button' class='btn tonal welcome-act' data-welcome-act='skip'>Skip</button>" +
-    "<button type='button' class='btn tonal welcome-act' data-welcome-act='back' hidden>Back</button>" +
-    "<button type='button' class='btn primary welcome-act' data-welcome-act='next'>Next</button>" +
-    "<button type='button' class='btn primary welcome-act' data-welcome-act='start' hidden>Start</button>" +
+    wT("welcome.skipBtn","<button type='button' class='btn tonal welcome-act' data-welcome-act='skip'>Skip</button>") +
+    wT("welcome.backBtn","<button type='button' class='btn tonal welcome-act' data-welcome-act='back' hidden>Back</button>") +
+    wT("welcome.nextBtn","<button type='button' class='btn primary welcome-act' data-welcome-act='next'>Next</button>") +
+    wT("welcome.startBtn","<button type='button' class='btn primary welcome-act' data-welcome-act='start' hidden>Start</button>") +
     "</div>";
 }
 function welcomeSyncStep() {
@@ -266,7 +266,7 @@ function welcomeSyncStep() {
     else if (act === "start") foot[j].hidden = welcomeStep < 2;
   }
   var label = document.getElementById("welcomeStepLabel");
-  if (label) label.textContent = "Step " + (welcomeStep + 1) + " of 3";
+  if (label) label.textContent = wT("welcome.stepPre","Step ") + (welcomeStep + 1) + wT("welcome.stepOfSuffix"," of 3");
 }
 function welcomeSetStep(n) { welcomeStep = Math.max(0, Math.min(2, n)); welcomeSyncStep(); }
 function welcomeIsOpen() { return !!(welcomeSheetEl && !welcomeSheetEl.hidden); }
@@ -297,7 +297,7 @@ function welcomeStartListen(left) {
     return true;
   }
   if (typeof NTApp.toast === "function") {
-    NTApp.toast("Tap Listen in the reader to hear this chapter read aloud.");
+    NTApp.toast(wT("welcome.listenToast","Tap Listen in the reader to hear this chapter read aloud."));
   }
   return false;
 }

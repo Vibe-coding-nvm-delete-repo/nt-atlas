@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-42", version: "Lazy activation & full Spanish reader", date: "Wave 42",
+    bullets: [
+      "First load is dramatically lighter: only 29 core scripts load upfront and each tab's tools load when you open it; book text loads per-book on demand (first-paint payload cut by roughly three quarters).",
+      "The Reader surfaces — help, chapter cards, flagged-passage prompts, co-reading bar and toasts — are now fully in Spanish too, completing the interface translation.",
+      "Accessibility auditing now covers all 18 views live (landmark violations fixed), and the checker gained a verbatim-substring gate tying commentary claims to the underlying verse text."
+    ]
+  },
+  {
     id: "wave-41", version: "Entity pages & lazy loading", date: "Wave 41",
     bullets: [
       "113 entity pages (people and places) join the published site: every person and place named in at least two verses gets a page listing each mention, all derived only from the shipped text.",

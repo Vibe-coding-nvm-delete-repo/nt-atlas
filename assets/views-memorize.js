@@ -8,8 +8,10 @@ window.NTApp = window.NTApp || {};
 var MZ_MNEM_KEY = "nt-atlas-mnemonics", MZ_LEECH_KEY = "nt-atlas-leech", MZ_CLOZE_KEY = "nt-atlas-cloze", MZ_PREF_KEY = "nt-atlas-mem-prefs", MZ_IMG_KEY = "nt-atlas-image-cues", mzCache = {};
 var mzListenSeq = 0, mzListenRef = "", mzAutoTimer = null, mzAutoSeq = 0; function mT(key, fallback) { if (typeof NTApp.t !== "function") return fallback; var v = NTApp.t(key); return v && v !== key ? v : fallback; }
 function mzListenVoice() { var ui = NTApp.S.ui || {}, vs = (window.speechSynthesis && window.speechSynthesis.getVoices()) || []; for (var i = 0; i < vs.length; i++) if (vs[i].voiceURI === ui.voiceURI) return vs[i]; var loc = vs.filter(function (v) { return v.localService; }); return loc.filter(function (v) { return /^en/i.test(v.lang); })[0] || loc[0] || null; }
-function mzListenToggle(btn, ref, cue) { var sb = document.getElementById("speakBtn"), idle = cue ? mT("memorize.hearFirstWords", "Hear first words") : mT("action.listen", "Listen"); if (mzListenRef === ref) { mzListenStop(btn, idle); return; } if (sb && sb.getAttribute("aria-pressed") === "true") { NTApp.toast(mT("memorize.alreadyListening", "Already listening")); return; } var text = mzListenText(ref, cue); if (!window.speechSynthesis || !text) { NTApp.toast("Listen is not available for this card"); return; } mzAutoCancel(); window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text), seq = ++mzListenSeq, voice = mzListenVoice(); mzListenRef = ref; if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onend = function () { if (seq === mzListenSeq) { mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; mzAutoArm(ref, cue); } }; u.onerror = function () { if (seq === mzListenSeq) { mzAutoCancel(); mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }; btn.setAttribute("aria-pressed", "true"); btn.textContent = mT("action.stop", "Stop"); window.speechSynthesis.speak(u);
+function mzListenToggle(btn, ref, cue) { var sb = document.getElementById("speakBtn"), idle = cue ? mT("memorize.hearFirstWords", "Hear first words") : mT("action.listen", "Listen"); if (mzListenRef === ref) { mzListenStop(btn, idle); return; } if (sb && sb.getAttribute("aria-pressed") === "true") { NTApp.toast(mT("memorize.alreadyListening", "Already listening")); return; } var text = mzListenText(ref, cue); if (mzListenGate(btn, ref, cue, text)) return; if (!mzListenReady(text)) { NTApp.toast("Listen is not available for this card"); return; } mzAutoCancel(); window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text), seq = ++mzListenSeq, voice = mzListenVoice(); mzListenRef = ref; if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onend = function () { if (seq === mzListenSeq) { mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; mzAutoArm(ref, cue); } }; u.onerror = function () { if (seq === mzListenSeq) { mzAutoCancel(); mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }; btn.setAttribute("aria-pressed", "true"); btn.textContent = mT("action.stop", "Stop"); window.speechSynthesis.speak(u);
 function mzListenText(ref, cue) { var text = mzVerseText(ref); if (cue) text = text.trim().split(/\s+/).slice(0, 3).join(" "); return text; }
+function mzListenReady(text) { return !!(window.speechSynthesis && text); }
+function mzListenGate(btn, ref, cue, text) { var lb = text ? "" : mzBookToLoad(ref); if (!lb) return false; NTApp.loadBookData(lb).then(function () { mzListenToggle(btn, ref, cue); }, function () {}); return true; }
 function mzListenStop(btn, idle) { mzAutoCancel(); mzListenSeq++; mzListenRef = ""; if (window.speechSynthesis) window.speechSynthesis.cancel(); btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }
 function mzAutoPauseSec() { var v = Number((NTApp.S.ui || {}).mzAutoAdvancePause); return [3, 5, 8].indexOf(v) >= 0 ? v : 0; } function mzAutoCancel() { mzAutoSeq++; if (mzAutoTimer) { clearTimeout(mzAutoTimer); mzAutoTimer = null; } } function mzAutoAdvOptionsHtml() { var cur = mzAutoPauseSec(); return [0, 3, 5, 8].map(function (v) { return "<option value='" + v + "'" + (v === cur ? " selected" : "") + ">" + (v ? v + "s" : "Off") + "</option>"; }).join(""); }
 function mzAutoArm(ref, cue) { mzAutoCancel(); if (NTApp.state.cardShown) return; var sec = cue ? mzAutoPauseSec() : 0; if (!sec) return; var seq = ++mzAutoSeq; mzAutoTimer = setTimeout(function () { mzAutoTimer = null; if (seq !== mzAutoSeq || NTApp.state.cardShown) return; if (NTApp.state.view && NTApp.state.view !== "memorize") return; mzListenSeq++; mzListenRef = ""; if (window.speechSynthesis) window.speechSynthesis.cancel(); NTApp.state.cardShown = true; NTApp.renderMemorize(); }, sec * 1000); }
@@ -68,6 +70,7 @@ function mzGradeButtonsHtml(ref) {
   return "<div class='grade'>" + opts.map(function (o) { var lab = o[2] === "10 min" ? mT("memorize.tenMin", "10 min") : (o[2] < 1 ? Math.round(o[2] * 1440) + mT("memorize.minSuffix", " min") : o[2] + mT("memorize.daysSuffix", " day(s)")); return "<button type='button' class='btn' data-g='" + o[0] + "'>" + o[1] + " (" + NTApp.esc(lab) + ")</button>"; }).join("") + "</div>";
 }
 function mzVerseText(ref) { var p = NTApp.parseRef(ref); return p ? NTApp.verseText(p.book, p.ch, p.v) : ""; }
+function mzBookToLoad(ref) { var p = NTApp.parseRef(ref); return p && NTApp.loadBookData && NTApp.bookDataLoaded && !NTApp.bookDataLoaded(p.book) ? p.book : ""; }
 function mzRecallHint(ref) {
   var parts = [], note = mzSideGet(MZ_MNEM_KEY)[ref]; if (note) parts.push("Hook: " + note);
   var le = mzLeechEntry(ref); if (le.hintFirst || le.split) parts.push((le.split ? "Split, first chunk: " : "First words: ") + mzVerseText(ref).split(/\s+/).slice(0, le.split ? 4 : 3).join(" ")); return parts.join(" ");
@@ -123,7 +126,7 @@ function mzClozeHtml() {
   return "<div class='card'><h3>" + mT("memorize.clozeTitle", "Cloze &amp; reverse cards") + "</h3><p class='muted'>" + mT("memorize.clozeBody", "Cloze blanks one key phrase (you choose it, or we auto-pick the same 1-2 content words every time for a verse - never its first word); tap Cloze hint on the flashcard to reveal the missing phrase. Reverse shows the verse text and asks the reference; both grade into the same schedule.") + "</p>" + body + "</div>";
 }
 function mzMakeCloze(ref) {
-  var text = mzVerseText(ref); if (!text) return;
+  var text = mzVerseText(ref); var mzLb2 = mzBookToLoad(ref); if (!text && mzLb2) { NTApp.loadBookData(mzLb2).then(function () { mzMakeCloze(ref); }, function () {}); return; } if (!text) return;
   var kb = mzKidsNewBlock(ref); if (kb) { if (NTApp.toast) NTApp.toast(kb); return; }
   var entered = window.prompt(mT("memorize.phraseToBlankPre", "Phrase to blank in ") + ref + mT("memorize.phraseToBlankPost", " (leave empty for auto-pick):"), ""); if (entered === null) return;
   var a = mzSideGet(MZ_CLOZE_KEY); a[ref] = mzNormalizePhrase(text, entered); mzSideSet(MZ_CLOZE_KEY, a);
@@ -310,7 +313,7 @@ function wireFlashcards(el, refs) {
   var refEl = el.querySelector("#fcRef");
   var txtEl = el.querySelector("#fcTxt");
   var btnsEl = el.querySelector("#fcBtns");
-  var metaEl = el.querySelector("#fcMeta"); refs = refs.filter(mzDeckOk);
+  var metaEl = el.querySelector("#fcMeta"); refs = refs.filter(mzDeckOk); var mzBookTried = {};
   function currentRef() {
     var rq = NTApp.state._relearn || [];
     while (rq.length && mzIsSuspended(rq[0])) rq.shift();
@@ -322,7 +325,7 @@ function wireFlashcards(el, refs) {
     return null;
   }
   function show() {
-    var ref = currentRef(); var skEl = el.querySelector("#fcKidsSkipped"); if (skEl) skEl.textContent = mzKidsSkippedText();
+    var ref = currentRef(); var mzLb3 = ref ? mzBookToLoad(ref) : ""; if (mzLb3 && !mzBookTried[mzLb3]) { mzBookTried[mzLb3] = true; NTApp.loadBookData(mzLb3).then(show, show); return; } var skEl = el.querySelector("#fcKidsSkipped"); if (skEl) skEl.textContent = mzKidsSkippedText();
     var hb = el.querySelector("#fcHintBtn"); if (hb) { hb.disabled = NTApp.state.cardMode !== "cloze"; hb.setAttribute("aria-pressed", String(!!NTApp.state.clozeHint)); }
     if (mzShowEmpty(ref)) return;
     mzShowCard(ref);
@@ -364,26 +367,15 @@ function mzTypeBlocked(ref, card, pct) { if (pct >= 80 && mzIsSuspended(ref)) re
 function mzTypeVerdict(ref, card, pct, today) { var blocked = mzTypeBlocked(ref, card, pct); if (blocked) return blocked; if (pct >= 80 && card._typedDay !== today) { card._typedDay = today; NTApp.gradeCard(ref, 1); return "Strong - counted as a Good flashcard grade (once per day per verse)."; } if (pct >= 80) return "Strong again - already counted today, so no extra grade (anti-farming)."; if (pct >= 50) return "Good start. Reveal it below, read once aloud, retry tomorrow."; return "Reveal it, say it out loud three times, then retry."; }
 function wireTypeTest(el) {
   var out = el.querySelector("#typeOut");
-  el.querySelector("#typeCheck").addEventListener("click", function () {
-    var ref = el.querySelector("#typeSel").value;
-    var p = NTApp.parseRef(ref);
-    var ans = p ? NTApp.verseText(p.book, p.ch, p.v) : "";
-    var got = NTApp.normWords(el.querySelector("#typeBox").value);
-    var wantUnique = Array.from(new Set(NTApp.normWords(ans)));
+  function mzTypeAnswer(cb) { var mzLb4 = mzBookToLoad(el.querySelector("#typeSel").value); if (mzLb4) NTApp.loadBookData(mzLb4).then(cb, cb); else cb(); }
+  el.querySelector("#typeCheck").addEventListener("click", function () { mzTypeAnswer(function () {
+    var ref = el.querySelector("#typeSel").value, p = NTApp.parseRef(ref), ans = p ? NTApp.verseText(p.book, p.ch, p.v) : "";
+    var got = NTApp.normWords(el.querySelector("#typeBox").value), wantUnique = Array.from(new Set(NTApp.normWords(ans)));
     if (!got.length) { out.textContent = "Type something first."; return; }
-    var hit = wantUnique.filter(function (w) { return got.indexOf(w) >= 0; }).length;
-    var pct = Math.round(hit / Math.max(1, wantUnique.length) * 100); NTApp.recordActivity();
-    var msg = "You recalled about " + pct + "% of the distinct words (" + hit + " of " + wantUnique.length + "). ";
-    var today = new Date().toISOString().slice(0, 10);
-    var card = NTApp.cardFor(ref);
-    msg += mzTypeVerdict(ref, card, pct, today);
-    out.textContent = msg;
-  });
-  el.querySelector("#typeShow").addEventListener("click", function () {
-    var ref = el.querySelector("#typeSel").value;
-    var p = NTApp.parseRef(ref);
-    out.innerHTML = "<b>" + NTApp.esc(ref) + ":</b> " + NTApp.esc(p ? NTApp.verseText(p.book, p.ch, p.v) : "");
-  });
+    var hit = wantUnique.filter(function (w) { return got.indexOf(w) >= 0; }).length, pct = Math.round(hit / Math.max(1, wantUnique.length) * 100); NTApp.recordActivity();
+    var msg = "You recalled about " + pct + "% of the distinct words (" + hit + " of " + wantUnique.length + "). " + mzTypeVerdict(ref, NTApp.cardFor(ref), pct, new Date().toISOString().slice(0, 10));
+    out.textContent = msg; }); });
+  el.querySelector("#typeShow").addEventListener("click", function () { mzTypeAnswer(function () { var ref = el.querySelector("#typeSel").value, p = NTApp.parseRef(ref); out.innerHTML = "<b>" + NTApp.esc(ref) + ":</b> " + NTApp.esc(p ? NTApp.verseText(p.book, p.ch, p.v) : ""); }); });
 }
 function makeQuiz() {
   var kinds = ["order", "group", "count", "teach", "char"];

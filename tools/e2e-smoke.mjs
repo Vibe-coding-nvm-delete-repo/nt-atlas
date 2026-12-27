@@ -1,8 +1,8 @@
 // Browser smoke harness for NT Atlas (US-163/US-192/US-193/US-194/US-204/US-205 slice).
-// Run: node tools/e2e-smoke.mjs [--mode=auto|playwright|cdp|http] [--base-url=URL] [--matrix] [--baseline]
+// Run: node tools/e2e-smoke.mjs [--mode=auto|playwright|cdp|http] [--base-url=URL] [--matrix[=engines]] [--engine=firefox] [--baseline]
 // Spawns tools/server.mjs on a free port unless --base-url. Auto: Playwright/Puppeteer if installed, else raw CDP over found Chrome, else labelled HTTP fallback.
 // US-192 file:// leg (Playwright driver only): loads index.html via file://, visits read/overview/memorize/search/plans/missing with per-view PASS/FAIL; SW/fetch-on-file failures there are labelled EXPECTED-FAIL verbatim, never hidden or counted as view failures.
-// --baseline captures committed PNG baselines to tools/baselines/ (overview/read-john3 at 1280x900+390x844, memorize/search/plans at 390x844); default browser runs compare them (exact hash/dims, BRITTLE: no pngjs resolvable). --matrix runs each available engine (chromium/firefox/webkit), SKIP per unavailable engine.
+// --baseline captures committed PNG baselines to tools/baselines/ (overview/read-john3 at 1280x900+390x844, memorize/search/plans at 390x844); default browser runs compare them (exact hash/dims, BRITTLE: no pngjs resolvable). --matrix runs each available engine (chromium/firefox/webkit), SKIP per unavailable engine; --matrix=<list> / --engine=<one> narrows it (US-194 Firefox pass: cached-binary probe evidence on SKIP, system Firefox never substituted for Playwright's patched build).
 // Exit 0 pass, 1 check failed, 2 harness/setup error. Smoke screenshots: OS temp folder.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -56,11 +56,11 @@ function pageProbe() {
   const h1 = document.querySelector("h1"); return { title: document.title, h1: h1 ? h1.textContent.trim() : "", tabs: document.querySelectorAll("#tabs button[data-view]").length }; }
 async function pageReadJohn3() {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  document.querySelector("#tab-read").click(); await wait(200); for (let i = 0; i < 50 && !document.querySelector("#bookSel"); i++) await wait(100); const sel = document.querySelector("#bookSel"); sel.value = "JHN"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(200); const pill = document.querySelector("[data-ch='3']"); if (pill) pill.click(); await wait(350); for (let i = 0; i < 60 && !document.querySelectorAll("#chapterText .v[data-v]").length; i++) await wait(100); const verses = Array.from(document.querySelectorAll("#chapterText .v[data-v]")); return { count: verses.length, first: verses.length ? verses[0].textContent.trim().slice(0, 60) : "", lastV: verses.length ? verses[verses.length - 1].dataset.v : "" };
+  document.querySelector("#tab-read").click(); await wait(200); for (let i = 0; i < 50 && !document.querySelector("#bookSel"); i++) await wait(100); const sel = document.querySelector("#bookSel"); if (!sel) return { count: 0, first: "(#bookSel never appeared)", lastV: "" }; sel.value = "JHN"; sel.dispatchEvent(new Event("change", { bubbles: true })); await wait(200); const pill = document.querySelector("[data-ch='3']"); if (pill) pill.click(); await wait(350); for (let i = 0; i < 60 && !document.querySelectorAll("#chapterText .v[data-v]").length; i++) await wait(100); const verses = Array.from(document.querySelectorAll("#chapterText .v[data-v]")); return { count: verses.length, first: verses.length ? verses[0].textContent.trim().slice(0, 60) : "", lastV: verses.length ? verses[verses.length - 1].dataset.v : "" };
 }
 async function pageSearchLove() {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  document.querySelector("#tab-search").click(); await wait(250); for (let i = 0; i < 50 && !document.querySelector("#sq"); i++) await wait(100); const sq = document.querySelector("#sq"); sq.value = "love"; sq.dispatchEvent(new Event("input", { bubbles: true })); await wait(600); const btn = document.querySelector("#sbtn"); if (btn) btn.click(); await wait(350); const out = document.querySelector("#sout"); return { results: document.querySelectorAll("#sout [data-r]").length, hasJohn316: out && out.innerText.indexOf("John 3:16") >= 0, snippet: (out ? out.innerText : "").slice(0, 120).replace(/\s+/g, " ") };
+  document.querySelector("#tab-search").click(); await wait(250); for (let i = 0; i < 50 && !document.querySelector("#sq"); i++) await wait(100); const sq = document.querySelector("#sq"); if (!sq) return { results: 0, hasJohn316: false, snippet: "(#sq never appeared)" }; sq.value = "love"; sq.dispatchEvent(new Event("input", { bubbles: true })); await wait(600); const btn = document.querySelector("#sbtn"); if (btn) btn.click(); await wait(350); const out = document.querySelector("#sout"); return { results: document.querySelectorAll("#sout [data-r]").length, hasJohn316: out && out.innerText.indexOf("John 3:16") >= 0, snippet: (out ? out.innerText : "").slice(0, 120).replace(/\s+/g, " ") };
 }
 async function pageMemorizeFlow() {
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -104,6 +104,7 @@ const PAGE_FILE_ENV_EXPR = "new Promise(function (res) { var out = { secure: win
 // --- Drivers: one interface (goto / evaluateExpr / evaluateFn / setViewport / screenshot / errors / close) ---
 function driverShell(label, errors) { return { label, errors }; }
 function pwCacheBase() {
+  if (process.env.PLAYWRIGHT_BROWSERS_PATH) return process.env.PLAYWRIGHT_BROWSERS_PATH;
   if (process.platform === "win32") return process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "ms-playwright") : ""; return join(homedir(), ".cache", "ms-playwright"); }
 function engineSubs(engine) { return engine === "chromium" ? ["chrome-win64/chrome.exe", "chrome-win/chrome.exe", "chrome-headless-shell-win64/chrome-headless-shell.exe", "chrome-win/headless_shell.exe", "chrome-linux/chrome"] : engine === "webkit" ? ["Playwright.exe", "Playwright"] : ["firefox/firefox.exe", "firefox/firefox"]; }
 function findEngineExe(engine) {
@@ -114,10 +115,25 @@ function findEngineExe(engine) {
   for (const pref of prefs) for (const dir of readdirSync(base)) {
     if (!dir.startsWith(pref)) continue; for (const sub of subs) { const cand = join(base, dir, sub); if (existsSync(cand)) return cand; } } return "";
 }
+function cacheDirList() {
+  const base = pwCacheBase();
+  if (!base || !existsSync(base)) return "cache base " + (base || "<none>") + " missing"; try { return "cache " + base + " contains: " + (readdirSync(base).join(", ") || "empty"); } catch { return "cache " + base + " unreadable"; }
+}
+function probeEngine(pwMod, engine) {
+  const exe = findEngineExe(engine); let reason = "";
+  if (!pwMod) reason = "no playwright/playwright-core module resolvable";
+  else if (!pwMod[engine]) reason = "playwright module has no ." + engine + " launcher";
+  else if (!exe) reason = "no cached " + engine + " build (" + cacheDirList() + "; searched subpaths " + engineSubs(engine).join(", ") + ")";
+  return { engine, exe, available: !reason, reason };
+}
+function probeDetail(probe, launchError) {
+  let detail = probe.reason || "cached executable present (" + probe.exe + ") but launch failed"; if (launchError) detail += "; launchError=" + launchError;
+  return detail;
+}
 function createPlaywrightDriver(pw, chromePath, engine) { return (async () => {
   const eng = engine || "chromium", exe = findEngineExe(eng);
-  let browser = null;
-  try { browser = await pw[eng].launch({ headless: true, executablePath: exe || undefined }); } catch { if (eng === "chromium" && chromePath) browser = await pw.chromium.launch({ headless: true, executablePath: chromePath }); } if (!browser) throw new Error("playwright " + eng + " unavailable (no launchable binary)");
+  let browser = null, launchErr = null;
+  try { browser = await pw[eng].launch({ headless: true, executablePath: exe || undefined }); } catch (e) { launchErr = e; if (eng === "chromium" && chromePath) browser = await pw.chromium.launch({ headless: true, executablePath: chromePath }); } if (!browser) throw new Error("playwright " + eng + " unavailable (no launchable binary" + (launchErr ? ": " + String(launchErr.message || launchErr).slice(0, 220) : "") + ")");
   const errors = []; const context = await browser.newContext({ viewport: { width: 1280, height: 900 } }); const page = await context.newPage(); page.on("console", (msg) => { if (msg.type() === "error") errors.push("console: " + msg.text() + " @ " + msg.location().url); }); page.on("pageerror", (err) => errors.push("pageerror: " + err.message)); return { ...driverShell("playwright-" + eng, errors), goto: (url) => page.goto(url, { waitUntil: "load", timeout: 30000 }), evaluateExpr: (expr) => page.evaluate(expr), evaluateFn: (fn) => page.evaluate("(" + fn.toString() + ")()"), setViewport: (w, h) => page.setViewportSize({ width: w, height: h }), pressKey: (key) => page.keyboard.press(key), screenshot: (path) => page.screenshot({ path }), close: () => browser.close() };
 })(); }
 function createPuppeteerDriver(pup, chromePath) { return (async () => {
@@ -404,14 +420,25 @@ function compareBaselines(driver, baseUrl, results) { return (async () => {
   const extra = baselineExtraProblems(manifest); if (extra.length) record(results, "US-193 baseline files match manifest.json", false, extra.join("; ").slice(0, 400));
 })(); }
 
-// --- US-194 matrix: smoke suite on each available engine; unavailable engines are honest SKIPs, never passes. ---
-function matrixDriver(pwMod, chromePath, engine) { return (async () => { if (pwMod) return tryDriver(() => createPlaywrightDriver(pwMod, chromePath, engine)); return engine === "chromium" && chromePath ? tryDriver(() => createCdpDriver(chromePath)) : null; })(); }
-function runMatrix(pwMod, baseUrl, results, chromePath) { return (async () => {
+// --- US-194 matrix: smoke suite on each available engine; unavailable engines are honest SKIPs (probe evidence verbatim), never passes. Firefox runs the same full suite (boot/read/memorize/search core legs included) when its cached Playwright build exists. ---
+const MATRIX_ENGINES = ["chromium", "firefox", "webkit"];
+function resolveEngines(args) {
+  const wanted = args.engines.length ? args.engines : MATRIX_ENGINES, bad = wanted.filter((e) => !MATRIX_ENGINES.includes(e));
+  return bad.length ? { error: "unknown engine(s): " + bad.join(",") + " (valid engines: " + MATRIX_ENGINES.join(",") + ")" } : { engines: wanted };
+}
+function matrixDriver(pwMod, chromePath, engine) { return (async () => {
+  try {
+    if (pwMod) return { driver: await createPlaywrightDriver(pwMod, chromePath, engine), error: "" }; return { driver: engine === "chromium" && chromePath ? await createCdpDriver(chromePath) : null, error: "" };
+  } catch (err) { return { driver: null, error: String((err && err.message) || err).split("\n")[0].slice(0, 220) }; }
+})(); }
+function runMatrix(pwMod, baseUrl, results, chromePath, engines) { return (async () => {
   let run = 0, skipped = 0;
-  for (const engine of ["chromium", "firefox", "webkit"]) {
-    let driver = await matrixDriver(pwMod, chromePath, engine);
-    if (!driver) { skipped++; record(results, "matrix " + engine, null, "SKIP: engine unavailable on this machine (no playwright-core cached " + engine + " build under ms-playwright and no fallback binary; see docs/testing.md)"); continue; }
-    run++; console.log("MATRIX engine=" + engine + " driver=" + driver.label);
+  for (const engine of engines) {
+    const probe = probeEngine(pwMod, engine);
+    let driver = null, launchError = "";
+    if (probe.available || engine === "chromium") { const m = await matrixDriver(pwMod, chromePath, engine); driver = m.driver; launchError = m.error; }
+    if (!driver) { skipped++; record(results, "matrix " + engine, null, "SKIP: engine unavailable on this machine - " + probeDetail(probe, launchError) + " (install: npx playwright install " + engine + "; see docs/testing.md)"); continue; }
+    run++; console.log("MATRIX engine=" + engine + " driver=" + driver.label + " exe=" + (probe.exe || "fallback"));
     try { await runBrowserChecks(driver, baseUrl, results, engine + " "); } catch (err) { record(results, engine + " suite crashed", false, String(err).slice(0, 160)); }
     try { await driver.close(); } catch { /* browser already gone */ }
   }
@@ -419,10 +446,12 @@ function runMatrix(pwMod, baseUrl, results, chromePath) { return (async () => {
 })(); }
 
 function parseArgs(argv) {
-  const out = { mode: "auto", baseUrl: "", baseline: false, matrix: false };
+  const out = { mode: "auto", baseUrl: "", baseline: false, matrix: false, engines: [] };
   for (const arg of argv) {
     if (arg.startsWith("--mode=")) out.mode = arg.slice("--mode=".length); if (arg.startsWith("--base-url=")) out.baseUrl = arg.slice("--base-url=".length);
     if (arg === "--baseline") out.baseline = true; if (arg === "--matrix") out.matrix = true;
+    if (arg.startsWith("--matrix=")) { out.matrix = true; out.engines = arg.slice("--matrix=".length).split(",").map((s) => s.trim()).filter(Boolean); }
+    if (arg.startsWith("--engine=")) { out.matrix = true; out.engines = [arg.slice("--engine=".length).trim()]; }
   }
   return out;
 }
@@ -438,10 +467,12 @@ function runMain() { return (async () => {
   const chromePath = findChrome(); let label = "", matrixSummary = "";
   try {
     if (args.matrix) {
+      const resolved = resolveEngines(args);
+      if (resolved.error) { stopServer(server); await sleep(400); failRun("E2E SMOKE: ERROR " + resolved.error); }
       const pwMod = await importFirst(["playwright", "playwright-core"]);
       label = "matrix";
-      const m = await runMatrix(pwMod, baseUrl, results, chromePath);
-      matrixSummary = " MATRIX: attempted=3 run=" + m.run + " skipped=" + m.skipped + " (SKIP = engine binary unavailable here, NOT a pass)";
+      const m = await runMatrix(pwMod, baseUrl, results, chromePath, resolved.engines);
+      matrixSummary = " MATRIX: attempted=" + resolved.engines.length + " run=" + m.run + " skipped=" + m.skipped + " engines=" + resolved.engines.join(",") + " (SKIP = engine binary unavailable here, NOT a pass)";
     } else {
       const picked = await pickDriver(args.mode, chromePath);
       label = picked.label;

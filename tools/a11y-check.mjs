@@ -1,7 +1,7 @@
 // a11y-check.mjs — US-202 automated accessibility gate (static + live axe).
 // Usage: node tools/a11y-check.mjs [--static-only] [--url URL ...] [--port N]
-//        [--json PATH] [--max-findings N]
-// Exit: 0 = no FAIL, 1 = at least one rule FAIL. WARN (axe-live moderate-only) is counted/printed but never fails; SKIP (axe unavailable) never fails.
+//        [--json PATH] [--max-findings N] [--first-view-only] [--axe-moderate-warn]
+// Exit: 0 = no FAIL, 1 = at least one rule FAIL. Axe-live critical/serious/moderate are FAIL by default (--axe-moderate-warn demotes moderate to WARN); SKIP (axe unavailable) never fails. Live run covers every tab view unless --url/--first-view-only.
 // Static layer scans markup literals in index.html, 404.html and assets/*.js
 // (the HTML generators). It cannot see runtime-assembled names, so such cases
 // are counted "dynamic" (unverifiable statically), not failed; the live axe
@@ -12,23 +12,23 @@ import { createServer } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-
 const ROOT = resolve(join(fileURLToPath(new URL(".", import.meta.url)), ".."));
 const args = process.argv.slice(2);
-const opt = { staticOnly: false, urls: [], port: 0, json: null, maxFindings: 25 };
+const opt = { staticOnly: false, urls: [], port: 0, json: null, maxFindings: 25, firstViewOnly: false, moderateWarn: false };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === "--static-only" || a === "--no-axe") opt.staticOnly = true;
+  else if (a === "--first-view-only") opt.firstViewOnly = true;
+  else if (a === "--axe-moderate-warn") opt.moderateWarn = true;
   else if (a === "--url") opt.urls.push(args[++i]);
   else if (a === "--port") opt.port = Number(args[++i]) || 0;
   else if (a === "--json") opt.json = args[++i];
   else if (a === "--max-findings") opt.maxFindings = Math.max(1, Number(args[++i]) || 25);
-  else if (a === "--help" || a === "-h") { console.log("Usage: node tools/a11y-check.mjs [--static-only] [--url URL ...] [--port N] [--json PATH] [--max-findings N]"); process.exit(0); }
+  else if (a === "--help" || a === "-h") { console.log("Usage: node tools/a11y-check.mjs [--static-only] [--url URL ...] [--port N] [--json PATH] [--max-findings N] [--first-view-only] [--axe-moderate-warn]"); process.exit(0); }
   else { console.error(`Unknown option: ${a}`); process.exit(1); }
 }
 const rel = (p) => p.slice(ROOT.length + 1).replace(/\\/g, "/");
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 // ---------- file corpus ----------
 function corpus() {
   const files = [];
@@ -44,9 +44,7 @@ function cssCorpus(htmlTexts) {
   for (const t of htmlTexts) for (const m of t.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) parts.push(m[1]);
   return parts.join("\n");
 }
-
-// Blank JS comments (// and /* */) with spaces, preserving length/newlines so
-// positions stay valid and commented-out markup in prose is not scanned as tags.
+// Blank JS comments (// and /* */) with spaces, preserving length/newlines so positions stay valid and commented-out markup in prose is not scanned as tags.
 function blankRange(out, a, b) { for (let k = a; k < b; k++) if (out[k] !== "\n") out[k] = " "; }
 function scanLineComment(text, i) { while (i < text.length && text[i] !== "\n") i++; return i; }
 function scanBlockComment(text, i) {
@@ -83,7 +81,6 @@ function blankJsComments(text) {
   while (i < text.length) i = st.state === "code" ? blankCodeStep(text, i, st, out) : blankStringStep(text, i, st);
   return out.join("");
 }
-
 // ---------- tolerant tag scanner (markup literals inside JS strings too) ----------
 const VOID = new Set(["area","base","br","col","embed","hr","img","input","link","meta","source","track","wbr"]);
 function lineStarts(text) { const s = [0]; for (let i = 0; i < text.length; i++) if (text[i] === "\n") s.push(i + 1); return s; }
@@ -172,7 +169,6 @@ const dynTextIn = (text, id) => !!id && new RegExp(`['"]#?${escRe(id)}['"][\\s\\
 const attr = (el, n) => el.attrs.get(n);
 const aval = (el, n) => (attr(el, n)?.value ?? "").trim();
 const hasName = (el) => attr(el, "aria-label") || attr(el, "aria-labelledby") || attr(el, "title");
-
 // ---------- rules ----------
 const rules = [];
 function addRule(id) { const r = { id, status: "PASS", checked: 0, pass: 0, fail: 0, warn: 0, dynamic: 0, findings: [] }; rules.push(r); return r; }
@@ -366,25 +362,18 @@ function staticChecks() {
   for (const rule of rules) rule.status = rule.fail > 0 ? "FAIL" : "PASS";
   return { files: files.map(rel) };
 }
-
 // ---------- live axe layer (best-effort, needs playwright-core + Chrome + axe-core) ----------
 function browserCandidates() {
-  return [process.env.A11Y_BROWSER,
-    join(process.env.ProgramFiles || "C:/Program Files", "Google/Chrome/Application/chrome.exe"),
-    join(process.env["ProgramFiles(x86)"] || "C:/Program Files (x86)", "Google/Chrome/Application/chrome.exe"),
-    join(process.env.LOCALAPPDATA || "", "Google/Chrome/Application/chrome.exe"),
-    join(process.env.ProgramFiles || "C:/Program Files", "Microsoft/Edge/Application/msedge.exe"),
-    join(process.env.LOCALAPPDATA || "", "Microsoft/Edge/Application/msedge.exe")].filter(Boolean);
+  const pf = process.env.ProgramFiles || "C:/Program Files", pf86 = process.env["ProgramFiles(x86)"] || "C:/Program Files (x86)", la = process.env.LOCALAPPDATA || "";
+  return [process.env.A11Y_BROWSER, join(pf, "Google/Chrome/Application/chrome.exe"), join(pf86, "Google/Chrome/Application/chrome.exe"), join(la, "Google/Chrome/Application/chrome.exe"), join(pf, "Microsoft/Edge/Application/msedge.exe"), join(la, "Microsoft/Edge/Application/msedge.exe")].filter(Boolean);
 }
 function playwrightChrome() {
-  const pwDir = join(process.env.LOCALAPPDATA || "", "ms-playwright");
-  if (!existsSync(pwDir)) return null;
+  const pwDir = join(process.env.LOCALAPPDATA || "", "ms-playwright"); if (!existsSync(pwDir)) return null;
   for (const d of readdirSync(pwDir)) for (const sub of ["chrome-win/chrome.exe", "chrome-win64/chrome.exe"]) { const p = join(pwDir, d, sub); if (existsSync(p)) return p; }
   return null;
 }
 function findBrowser() {
-  for (const c of browserCandidates()) if (existsSync(c)) return c;
-  return playwrightChrome();
+  for (const c of browserCandidates()) if (existsSync(c)) return c; return playwrightChrome();
 }
 const MIME_TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 function handleRequest(req, res) {
@@ -392,21 +381,17 @@ function handleRequest(req, res) {
     const relPath = decodeURIComponent((req.url || "/").split("?")[0]).replace(/^\/+/, "") || "index.html";
     const full = normalize(join(ROOT, relPath));
     if (!full.startsWith(ROOT)) { res.writeHead(403).end(); return; }
-    const body = readFileSync(full);
-    res.writeHead(200, { "Content-Type": MIME_TYPES[extname(full)] || "application/octet-stream" }); res.end(body);
+    const body = readFileSync(full); res.writeHead(200, { "Content-Type": MIME_TYPES[extname(full)] || "application/octet-stream" }); res.end(body);
   } catch { res.writeHead(404).end("not found"); }
 }
 const serve = async () => {
-  const srv = createServer(handleRequest);
-  return new Promise((res2) => srv.listen(opt.port, "127.0.0.1", () => res2({ srv, port: srv.address().port })));
+  const srv = createServer(handleRequest); return new Promise((res2) => srv.listen(opt.port, "127.0.0.1", () => res2({ srv, port: srv.address().port })));
 };
 function resolveAxeDeps() {
-  const req = createRequire(import.meta.url);
-  let pw = null, axePath = null;
+  const req = createRequire(import.meta.url); let pw = null, axePath = null;
   try { pw = req("playwright-core"); } catch { try { pw = req("playwright"); } catch {} }
   try { axePath = req.resolve("axe-core"); } catch {}
-  const browserExe = findBrowser();
-  if (!pw) return { reason: "playwright-core/playwright not resolvable" };
+  const browserExe = findBrowser(); if (!pw) return { reason: "playwright-core/playwright not resolvable" };
   if (!axePath) return { reason: "axe-core not resolvable" };
   if (!browserExe) return { reason: "no Chrome/Edge/Chromium executable found" };
   return { pw, axePath, browserExe };
@@ -414,31 +399,47 @@ function resolveAxeDeps() {
 function axePageRun() {
   return window.axe.run(document, { resultTypes: ["violations"] }).then((r) => r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => ({ target: (n.target || []).join(" "), html: (n.html || "").slice(0, 160) })) })));
 }
-function collectViolations(violations, url, out) {
-  for (const v of violations) {
-    out.checked += v.nodes.length;
-    if (v.impact === "critical" || v.impact === "serious") out.fail += v.nodes.length;
-    else if (v.impact === "moderate") out.warn += v.nodes.length; else out.pass += v.nodes.length;
-    for (const n of v.nodes) out.findings.push({ file: url, line: 0, message: `[${v.impact}] ${v.id}: ${v.help} :: ${n.target} :: ${n.html}`, axeImpact: v.impact });
+function axeImpactBucket(v) {
+  if (v.impact === "moderate") return opt.moderateWarn ? "warn" : "fail";
+  return v.impact === "critical" || v.impact === "serious" ? "fail" : "pass";
+}
+// Deduped across views by id+target+html so a chrome defect (e.g. skip links) is counted once, not once per view; first view label wins.
+function collectViolations(violations, label, out) {
+  for (const v of violations) for (const n of v.nodes) {
+    const key = `${v.id}|${String(n.target || "")}|${n.html || ""}`;
+    if (out.seen.has(key)) continue;
+    out.seen.add(key); out.checked++; out[axeImpactBucket(v)]++;
+    out.findings.push({ file: label, line: 0, message: `[${v.impact}] ${v.id}: ${v.help} :: ${n.target} :: ${n.html}`, axeImpact: v.impact });
   }
 }
-function finishAxeRule(rule, out, urls, browserExe) {
+function finishAxeRule(rule, out, urls, browserExe, runs) {
   rule.checked = out.checked; rule.fail = out.fail; rule.pass = out.pass; rule.warn = out.warn || 0; rule.findings = out.findings;
   rule.status = out.fail > 0 ? "FAIL" : rule.warn > 0 ? "WARN" : "PASS";
-  rule.reason = `ran axe-core on ${urls.length} page(s) via ${browserExe.indexOf("Edge") >= 0 ? "Edge" : "Chrome"}`;
+  rule.reason = `ran axe-core on ${urls.length} page(s), ${runs} view run(s) via ${browserExe.indexOf("Edge") >= 0 ? "Edge" : "Chrome"}`;
 }
-const axeUrls = async () => {
-  if (opt.urls.length) return { urls: opt.urls.slice(), srv: null };
-  const s = await serve();
-  return { urls: [`http://127.0.0.1:${s.port}/`], srv: s.srv };
+const axeUrls = async () => { if (opt.urls.length) return { urls: opt.urls.slice(), srv: null };
+  const s = await serve(); return { urls: [`http://127.0.0.1:${s.port}/`], srv: s.srv };
 };
-const axeOnUrl = async (page, cdp, axeSource, url) => {
+function axeViewList(page) {
+  return page.evaluate(() => Array.from(document.querySelectorAll("#tabs button[data-view]")).map((b) => b.dataset.view).filter(Boolean)).catch(() => []);
+}
+async function axeSwitchView(page, view) {
+  try { await page.evaluate(async (v) => { if (window.NTApp && NTApp.switchView) await NTApp.switchView(v, { focusPanel: false }); }, view); } catch {}
+  try { await page.waitForFunction((v) => { const panel = document.getElementById("view-" + v); return !!panel && !panel.hidden && panel.getClientRects().length > 0 && (((panel.innerText || "").trim().length > 0) || !!panel.querySelector("h1,h2,h3,button,input,select,textarea,a[href],table,svg,img,canvas")); }, view, { timeout: 3000, polling: 100 }); } catch {} // poll ≤3s for visible panel w/ content instead of fixed settle
+}
+const axeOnUrl = async (page, cdp, axeSource, url, out) => {
   await page.goto(url, { waitUntil: "load", timeout: 20000 });
   await page.waitForTimeout(800);
   const inj = await cdp.send("Runtime.evaluate", { expression: axeSource, returnByValue: true });
   if (inj.exceptionDetails) throw new Error(`axe inject failed: ${inj.exceptionDetails.text || "exception"}`);
   await page.waitForFunction(() => typeof window.axe?.run === "function", null, { timeout: 10000 });
-  return page.evaluate(axePageRun);
+  const found = opt.urls.length || opt.firstViewOnly ? [] : await axeViewList(page);
+  const runViews = found.length ? found : [null];
+  for (const view of runViews) {
+    if (view) await axeSwitchView(page, view);
+    collectViolations(await page.evaluate(axePageRun), view ? `${url} [view:${view}]` : url, out);
+  }
+  return runViews.length;
 };
 const axeRun = async () => {
   const rule = { id: "axe-live", status: "SKIP", checked: 0, pass: 0, fail: 0, warn: 0, dynamic: 0, findings: [], reason: "" };
@@ -453,9 +454,10 @@ const axeRun = async () => {
     // CSP is script-src 'self' and blocks page-script injection; CDP
     // Runtime.evaluate is trusted tooling and bypasses CSP. Inject axe that way.
     const cdp = await page.context().newCDPSession(page);
-    const out = { checked: 0, fail: 0, pass: 0, warn: 0, findings: [] };
-    for (const url of served.urls) collectViolations(await axeOnUrl(page, cdp, axeSource, url), url, out);
-    finishAxeRule(rule, out, served.urls, deps.browserExe);
+    const out = { checked: 0, fail: 0, pass: 0, warn: 0, findings: [], seen: new Set() };
+    let runs = 0;
+    for (const url of served.urls) runs += await axeOnUrl(page, cdp, axeSource, url, out);
+    finishAxeRule(rule, out, served.urls, deps.browserExe, runs);
     return rule;
   } catch (e) {
     rule.reason = `axe run failed: ${e.message}`; rule.status = "SKIP";
@@ -465,7 +467,6 @@ const axeRun = async () => {
     try { srv?.close(); } catch {}
   }
 };
-
 // ---------- main ----------
 function printRule(r) {
   const extra = `${r.warn ? ` warn=${r.warn}` : ""}${r.reason ? ` (${r.reason})` : ""}`;
@@ -481,8 +482,7 @@ function printReport(all, files, started) {
   console.log(failed.length ? `RESULT: FAIL (${failed.map((r) => r.id).join(", ")})${warnText}` : `RESULT: PASS${warnText}`);
 }
 function writeReportJson(all, files) {
-  writeFileSync(opt.json, JSON.stringify({ generatedAt: new Date().toISOString(), root: ROOT, filesScanned: files, rules: all.map((r) => ({ id: r.id, status: r.status, checked: r.checked, pass: r.pass, fail: r.fail, warn: r.warn || 0, dynamic: r.dynamic, reason: r.reason || "", findings: r.findings })) }, null, 2));
-  console.log(`json: ${opt.json}`);
+  writeFileSync(opt.json, JSON.stringify({ generatedAt: new Date().toISOString(), root: ROOT, filesScanned: files, rules: all.map((r) => ({ id: r.id, status: r.status, checked: r.checked, pass: r.pass, fail: r.fail, warn: r.warn || 0, dynamic: r.dynamic, reason: r.reason || "", findings: r.findings })) }, null, 2)); console.log(`json: ${opt.json}`);
 }
 const main = async () => {
   const started = Date.now();

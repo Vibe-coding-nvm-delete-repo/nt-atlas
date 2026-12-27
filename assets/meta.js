@@ -461,7 +461,7 @@ function loadBookScript(id) {
   return new Promise(function (resolve, reject) {
     var s = document.createElement("script"); s.src = bookDataUrl(id);
     s.onload = function () {
-      if (bookDataLoaded(id)) { NTApp._loadedBooks[id] = true; resolve(NTApp.NT[id]); }
+      if (bookDataLoaded(id)) { NTApp._loadedBooks[id] = true; if (NTApp._vcountCache) delete NTApp._vcountCache[id]; try { if (typeof NTApp.onBookDataLoaded === "function") NTApp.onBookDataLoaded(id); } catch (e) { /* cache hooks must not break the load */ } resolve(NTApp.NT[id]); }
       else { delete NTApp._bookDataPromises[id]; reject(new Error("book data did not load: " + id)); }
     };
     s.onerror = function () { delete NTApp._bookDataPromises[id]; reject(new Error("book data failed: " + id)); }; (document.head || document.body || document.documentElement).appendChild(s);
@@ -487,7 +487,7 @@ NTApp.loadBookData = loadBookData;
       var done = function () { return fn.apply(self, args); };
       var id = (NTApp.state && NTApp.state.book) || "MAT";
       if (bookDataLoaded(id)) return done();
-      return loadBookData(id).then(done, done);
+      return loadBookData(id).then(done, function () { var msg = "Book text failed to load — reload to retry"; try { (typeof document === "undefined" || !document.getElementById ? [] : [document.getElementById("view-read"), document.getElementById("chapterText")]).forEach(function (panel) { if (panel) { panel.textContent = msg; panel.innerHTML = "<p class='muted'>" + msg + "</p>"; } }); if (NTApp.toast) NTApp.toast(msg); } catch (e) { /* failure already surfaced best-effort; a broken host hook must not mask it or re-render the stub */ } });
     };
   }
   NTApp._lazyBookWrapRenderRead = lazyBookWrapRenderRead;

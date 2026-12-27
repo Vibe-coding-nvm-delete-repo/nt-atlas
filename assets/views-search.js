@@ -12,13 +12,7 @@ var SEARCH_SYNONYMS = { faith: ["believ", "trust"], believ: ["faith", "trust"], 
   discipl: ["follow"], follow: ["discipl"]
 };
 function stripSuffixOnce(s, suffixes, isPair) {
-  for (var i = 0; i < suffixes.length; i++) {
-    var suf = isPair ? suffixes[i][0] : suffixes[i]; var minRem = isPair ? suffixes[i][1] : 4;
-    if (s.slice(-suf.length) === suf && s.length - suf.length >= minRem) {
-      if (suf === "s" && s.slice(-3) === "ous") continue;
-      return s.slice(0, s.length - suf.length); }
-  }
-  return s;
+  for (var i = 0; i < suffixes.length; i++) { var suf = isPair ? suffixes[i][0] : suffixes[i]; var minRem = isPair ? suffixes[i][1] : 4; if (s.slice(-suf.length) === suf && s.length - suf.length >= minRem) { if (suf === "s" && s.slice(-3) === "ous") continue; return s.slice(0, s.length - suf.length); } } return s;
 }
 function izStrip(s, last) { if (s.slice(-2) !== "iz" || s.length - 2 < 3) return null;
   if (last !== "ed" && last !== "ing") return null;
@@ -32,15 +26,7 @@ function inflBlocked(suf, s, last, rem) { if (suf === last) return true;
   if (suf === "e" && last === "s" && rem === 3) return /[sl]$/.test(s.slice(0, rem));
   return false; }
 function pickInfl(s, last) {
-  for (var i = 0; i < INFL_SUFFIXES.length; i++) {
-    var suf = INFL_SUFFIXES[i][0]; var rem = s.length - suf.length;
-    if (suf === "ize") {
-      var iz = izStrip(s, last);
-      if (iz) return ["ize", iz]; }
-    if (s.slice(-suf.length) !== suf || rem < INFL_SUFFIXES[i][1]) continue;
-    if (inflBlocked(suf, s, last, rem)) continue;
-    return [suf, s.slice(0, rem)]; }
-  return null;
+  for (var i = 0; i < INFL_SUFFIXES.length; i++) { var suf = INFL_SUFFIXES[i][0]; var rem = s.length - suf.length; if (suf === "ize") { var iz = izStrip(s, last); if (iz) return ["ize", iz]; } if (s.slice(-suf.length) !== suf || rem < INFL_SUFFIXES[i][1]) continue; if (inflBlocked(suf, s, last, rem)) continue; return [suf, s.slice(0, rem)]; } return null;
 }
 function stripInflectional(s) { var last = "";
   for (var iter = 0; iter < 2; iter++) {
@@ -75,13 +61,7 @@ function normSearchWords(s) { return String(s || "").toLowerCase().replace(/[^a-
 function escapeRegExpLit(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 function contiguousHit(hay, words) {
-  if (!words.length) return true;
-  for (var i = 0; i + words.length <= hay.length; i++) {
-    var ok = true; for (var j = 0; j < words.length; j++) {
-      if (hay[i + j] !== words[j]) { ok = false; break; }
-    }
-    if (ok) return true; }
-  return false;
+  if (!words.length) return true; for (var i = 0; i + words.length <= hay.length; i++) { var ok = true; for (var j = 0; j < words.length; j++) { if (hay[i + j] !== words[j]) { ok = false; break; } } if (ok) return true; } return false;
 }
 function splitQueryPhrases(q) { var src = String(q || "").replace(/[“”]/g, '"');
   var phrases = [];
@@ -107,11 +87,7 @@ function searchPhraseHit(text, words) {
   var list = Array.isArray(words) ? words : [words]; return contiguousHit(normSearchWords(text), normSearchWords(list.join(" ")));
 }
 function phraseHit(text, phrases, phraseWords) {
-  if (!phrases.length) return true;
-  var hay = normSearchWords(text); for (var i = 0; i < phrases.length; i++) {
-    var words = (phraseWords && phraseWords[i]) || normSearchWords(phrases[i]);
-    if (!contiguousHit(hay, words)) return false; }
-  return true;
+  if (!phrases.length) return true; var hay = normSearchWords(text); for (var i = 0; i < phrases.length; i++) { var words = (phraseWords && phraseWords[i]) || normSearchWords(phrases[i]); if (!contiguousHit(hay, words)) return false; } return true;
 }
 function wordHit(text, rest, restStems) {
   if (!rest) return true; return verseMatches(text, String(rest).toLowerCase(), restStems || queryStems(rest));
@@ -154,8 +130,8 @@ function collectResults(q, phraseWords) {
 }
 /* US-153 slice: lazy index. Built on first text-search submit (never on view open), in slices, cached after completion, discarded if the view goes away mid-build. Entries preserve collectResults scan order and precompute exactly the low/words/stems verseMatchesQuery derives, so results are identical. */
 var INDEX_SLICE = 250;
-var searchIndex = null;
-var searchIndexBuild = null;
+var searchIndex = null, searchIndexBuild = null;
+NTApp.onBookDataLoaded = function () { searchIndex = null; if (searchIndexBuild) cancelSearchIndexBuild(); };
 NTApp.searchIndexReady = function () { return !!searchIndex; };
 function indexSourceRefs() { var refs = [];
   for (var bi = 0; bi < NTApp.NT_ORDER.length; bi++) { var id = NTApp.NT_ORDER[bi]; var chs = NTApp.NT[id].chapters; var chKeys = Object.keys(chs);
@@ -167,12 +143,7 @@ function indexEntryFor(ref) {
   return { id: ref.id, ch: ref.ch, v: ref.v, t: ref.t, low: low, words: normSearchWords(ref.t), stems: stemSetFor(low) };
 }
 function indexPhraseOk(entry, parsed) {
-  if (!parsed.phrases.length) return true;
-  for (var i = 0; i < parsed.phrases.length; i++) {
-    var words = (parsed.phraseWords && parsed.phraseWords[i]) || normSearchWords(parsed.phrases[i]);
-    if (!contiguousHit(entry.words, words)) return false;
-  }
-  return true;
+  if (!parsed.phrases.length) return true; for (var i = 0; i < parsed.phrases.length; i++) { var words = (parsed.phraseWords && parsed.phraseWords[i]) || normSearchWords(parsed.phrases[i]); if (!contiguousHit(entry.words, words)) return false; } return true;
 }
 function indexWordOk(entry, parsed) {
   if (!parsed.rest) return true;
@@ -322,23 +293,10 @@ function otRefOut(e, ch, v) { return e && ch >= 1 && ch <= e.max ? { name: e.nam
 var OT_ONES = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
 var OT_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
 function otSpokenAt(toks, i) {
-  var t = toks[i]; if (t === undefined) return null;
-  if (OT_TENS[t] !== undefined) { var v = OT_TENS[t]; i++; if (toks[i] !== undefined && OT_ONES[toks[i]] >= 1 && OT_ONES[toks[i]] <= 9) { v += OT_ONES[toks[i]]; i++; } return { v: v, n: i }; }
-  if (OT_ONES[t] === undefined) return null;
-  var one = OT_ONES[t]; i++; if (toks[i] !== "hundred" || !one) return { v: one, n: i };
-  i++; if (toks[i] === "and") i++;
-  var rest = otSpokenAt(toks, i), hv = one * 100; if (rest) { hv += rest.v; i = rest.n; }
-  return { v: hv, n: i };
+  var t = toks[i]; if (t === undefined) return null; if (OT_TENS[t] !== undefined) { var v = OT_TENS[t]; i++; if (toks[i] !== undefined && OT_ONES[toks[i]] >= 1 && OT_ONES[toks[i]] <= 9) { v += OT_ONES[toks[i]]; i++; } return { v: v, n: i }; } if (OT_ONES[t] === undefined) return null; var one = OT_ONES[t]; i++; if (toks[i] !== "hundred" || !one) return { v: one, n: i }; i++; if (toks[i] === "and") i++; var rest = otSpokenAt(toks, i), hv = one * 100; if (rest) { hv += rest.v; i = rest.n; } return { v: hv, n: i };
 }
 function otSpokenRef(toks) {
-  var skip = { chapter: 1, chapters: 1, verse: 1, verses: 1, ch: 1, v: 1, vs: 1 }; for (var s = 1; s < toks.length; s++) {
-    var nums = [], i = s, ok = true;
-    while (i < toks.length && ok) {
-      if (skip[toks[i]]) { i++; continue; }
-      var p = otSpokenAt(toks, i); if (!p) ok = false; else { nums.push(p.v); i = p.n; }
-    }
-    if (ok && nums.length >= 1 && nums.length <= 2) return { raw: toks.slice(0, s).join(" "), nums: nums }; }
-  return null;
+  var skip = { chapter: 1, chapters: 1, verse: 1, verses: 1, ch: 1, v: 1, vs: 1 }; for (var s = 1; s < toks.length; s++) { var nums = [], i = s, ok = true; while (i < toks.length && ok) { if (skip[toks[i]]) { i++; continue; } var p = otSpokenAt(toks, i); if (!p) ok = false; else { nums.push(p.v); i = p.n; } } if (ok && nums.length >= 1 && nums.length <= 2) return { raw: toks.slice(0, s).join(" "), nums: nums }; } return null;
 }
 function otCleanQuery(q) {
   var t = NTApp.normalizeDigits ? NTApp.normalizeDigits(String(q)) : String(q); t = t.trim().toLowerCase(); if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -406,13 +364,7 @@ function searchRefOutcome(code, out) {
   return false;
 }
 function searchRun(el, out) { var q = el.querySelector("#sq").value.trim().toLowerCase();
-  NTApp.state.searchQ = q;
-  if (q.length < 2) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; } var parsed = splitQueryPhrases(q);
-  if (parsed.phrases.length) { showTextResults(out, parsed); return; }
-  if (!parsed.rest) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; }
-  var code = tryReference(parsed.rest); if (searchRefOutcome(code, out)) return;
-  if (NTApp.resolveGoto) { var gr = NTApp.resolveGoto(parsed.rest); if (gr && (/\d/.test(parsed.rest) || gr.verse) && NTApp.openBook) { NTApp.openBook(gr.book, gr.ch, gr.verse); return; } }
-  if (parsed.rest.length < 3) { out.innerHTML = "<p class='muted'>Type at least 3 letters, or a reference like John 3.</p>"; return; }
+  NTApp.state.searchQ = q; if (q.length < 2) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; } var parsed = splitQueryPhrases(q); if (parsed.phrases.length) { showTextResults(out, parsed); return; } if (!parsed.rest) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; } var code = tryReference(parsed.rest); if (searchRefOutcome(code, out)) return; if (NTApp.resolveGoto) { var gr = NTApp.resolveGoto(parsed.rest); if (gr && (/\d/.test(parsed.rest) || gr.verse) && NTApp.openBook) { NTApp.openBook(gr.book, gr.ch, gr.verse); return; } } if (parsed.rest.length < 3) { out.innerHTML = "<p class='muted'>Type at least 3 letters, or a reference like John 3.</p>"; return; }
   showTextResults(out, parsed); }
 NTApp.renderSearch = function () {
   cancelSearchIndexBuild();
@@ -472,13 +424,51 @@ function searchNoResultsHtml(parsed, q) {
   var fall = "<p class='muted'>No results for " + NTApp.esc(what) + ". " + tip + "</p>", act = "<p class='muted'>Or start with a well-loved passage:</p><p class='row'><button type='button'" + st + "JHN|1|'>John 1</button> <button type='button'" + st + "ROM|8|'>Romans 8</button> <button type='button'" + st + "MAT|5|'>Matthew 5</button></p>";
   if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("search", { why: "No results for " + what + ". " + tip, actionHtml: act }); return fall + act;
 }
-function showTextResults(out, q, phrase) {
-  var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q);
-  if (searchIndex) { renderTextResults(out, parsed, collectFromIndex(parsed)); return; } ensureSearchIndex(out, parsed);
-}
-function renderTextResults(out, parsed, res) {
+function searchMissingBooks() { return NTApp.loadBookData && NTApp.bookDataLoaded && NTApp.NT_ORDER ? NTApp.NT_ORDER.filter(function (id) { return !NTApp.bookDataLoaded(id); }) : []; }
+function searchIncompleteHtml(failures) { return "<p class='muted' role='status'>Results incomplete — " + failures + " book(s) failed to load. Search again to retry the missing books.</p>"; }
+function searchBooksStatusText(stage) { return "Loading book text to search… " + stage.loaded + "/" + stage.total + " books loaded"; }
+function updateSearchBooksStatus(stage) { if (stage.cancelled) return; var st = stage.statusEl;
+  if (!st && stage.out && typeof stage.out.querySelector === "function") { try { st = stage.out.querySelector("[role='progressbar']"); stage.statusEl = st; } catch (e) { st = null; } }
+  if (!st) { if (stage.out && typeof stage.out.innerHTML === "string") stage.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + stage.total + "' aria-valuenow='" + stage.loaded + "' aria-label='Loading book text to search'>" + searchBooksStatusText(stage) + "</span> <button type='button' class='btn tonal' data-books-cancel='1'>Cancel</button></div>"; return; }
+  if (typeof st.setAttribute === "function") { st.setAttribute("aria-valuemin", "0"); st.setAttribute("aria-valuemax", String(stage.total)); st.setAttribute("aria-valuenow", String(stage.loaded)); } st.textContent = searchBooksStatusText(stage); }
+function cancelSearchBooksStage(stage) { stage.cancelled = true;
+  if (!stage.out || indexBuildStale(stage.out)) return;
+  try { stage.out.innerHTML = searchInitialHtml(); } catch (e) { stage.out.innerHTML = "<p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28.</p>"; }
+  if (typeof NTApp !== "undefined" && NTApp.wireOpenChips) NTApp.wireOpenChips(stage.out); }
+function makeSearchBooksStatus(stage) { var doc = typeof document !== "undefined" ? document : null;
+  if (!doc || typeof doc.createElement !== "function" || typeof stage.out.appendChild !== "function") return false;
+  var wrap = doc.createElement("div"); wrap.setAttribute("class", "row");
+  var st = doc.createElement("span"); if (typeof st.setAttribute !== "function" || typeof wrap.appendChild !== "function") return false;
+  st.setAttribute("role", "progressbar"); st.setAttribute("aria-live", "off"); st.setAttribute("aria-valuemin", "0"); st.setAttribute("aria-label", "Loading book text to search"); st.setAttribute("class", "muted");
+  var btn = doc.createElement("button"); btn.setAttribute("type", "button"); btn.setAttribute("class", "btn tonal"); btn.textContent = "Cancel";
+  if (btn.addEventListener) btn.addEventListener("click", function () { cancelSearchBooksStage(stage); });
+  else btn.onclick = function () { cancelSearchBooksStage(stage); };
+  wrap.appendChild(st); wrap.appendChild(btn); stage.statusWrap = wrap; stage.statusEl = st; stage.cancelBtn = btn; return true; }
+function showSearchBooksHtml(stage) {
+  stage.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + stage.total + "' aria-valuenow='" + stage.loaded + "' aria-label='Loading book text to search'>" + searchBooksStatusText(stage) + "</span> <button type='button' class='btn tonal' data-books-cancel='1'>Cancel</button></div>";
+  var q = typeof stage.out.querySelector === "function" ? function (sel) { return stage.out.querySelector(sel); } : function () { return null; };
+  stage.statusEl = q("[role='progressbar']"); stage.cancelBtn = q("[data-books-cancel]");
+  if (stage.cancelBtn && stage.cancelBtn.addEventListener) stage.cancelBtn.addEventListener("click", function () { cancelSearchBooksStage(stage); });
+  updateSearchBooksStatus(stage); }
+function showSearchBooksProgress(stage) { if (stage.cancelled || !stage.out) return;
+  if (!stage.statusEl) { stage.out.innerHTML = ""; if (!makeSearchBooksStatus(stage)) { showSearchBooksHtml(stage); return; } }
+  if (stage.statusWrap && stage.out.appendChild) stage.out.appendChild(stage.statusWrap); updateSearchBooksStatus(stage); }
+function searchLoadBook(id) { try { return NTApp.loadBookData(id); } catch (e) { return Promise.reject(e); } }
+function searchRenderIncomplete(out, parsed, failures) { var res = [];
+  try { res = collectResults(parsed); } catch (e) { res = []; }
+  renderTextResults(out, parsed, res, failures); }
+function searchProceed(out, parsed, stage) { if (indexBuildStale(out)) return; if (stage && stage.cancelled) return;
+  if (stage && stage.failures > 0) { searchIndex = null; searchRenderIncomplete(out, parsed, stage.failures); return; }
+  if (searchIndex) renderTextResults(out, parsed, collectFromIndex(parsed)); else ensureSearchIndex(out, parsed); }
+function ensureSearchBooks(out, parsed) { var missing = searchMissingBooks(); var total = NTApp.NT_ORDER ? NTApp.NT_ORDER.length : 27;
+  var stage = { cancelled: false, failures: 0, loaded: total - missing.length, total: total, out: out, parsed: parsed, statusEl: null, statusWrap: null, cancelBtn: null };
+  showSearchBooksProgress(stage);
+  Promise.all(missing.map(function (id) { return Promise.resolve(searchLoadBook(id)).then(function () { stage.loaded++; updateSearchBooksStatus(stage); }, function () { stage.failures++; updateSearchBooksStatus(stage); }); })).then(function () { searchProceed(out, parsed, stage); }); }
+function showTextResults(out, q, phrase) { var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q), missing = NTApp.loadBookData ? searchMissingBooks() : [];
+  if (searchIndex && !missing.length) { renderTextResults(out, parsed, collectFromIndex(parsed)); return; } if (missing.length) { ensureSearchBooks(out, parsed); return; } searchIndex = null; ensureSearchIndex(out, parsed); }
+function renderTextResults(out, parsed, res, failures) {
   var qText = parsed.phrases.length && !parsed.rest ? parsed.phrases.join(" ") : (parsed.rest || parsed.phrases.join(" "));
-  var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : ""; var html = searchHeadHtml(res.length, capNote, parsed, qText);
+  var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : ""; var html = (failures > 0 ? searchIncompleteHtml(failures) : "") + searchHeadHtml(res.length, capNote, parsed, qText);
   res.forEach(function (r) {
     var short = r.t.length > 180 ? r.t.slice(0, 180) + "..." : r.t; html += "<div class='result'><button type='button' data-r='" + r.id + "|" + r.ch + "|" + r.v + "'>" +
       NTApp.esc(NTApp.refText(r.id, +r.ch, +r.v)) + "</button><span>" + highlightQuery(short, parsed) + "</span></div>";
