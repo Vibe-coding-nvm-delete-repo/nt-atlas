@@ -15,7 +15,7 @@ window.NTApp = window.NTApp || {};
 var pipWin = null;
 var pipPollId = null;
 var pipRenderedKey = "";
-var PIP_UNSUPPORTED = "Picture-in-picture reader is not supported in this browser";
+var PIP_UNSUPPORTED = "Picture-in-picture reader needs a Chromium-based browser (Chrome or Edge) - try the regular Listen button instead";
 
 function pipEsc(s) {
   if (typeof NTApp.esc === "function") return NTApp.esc(s);

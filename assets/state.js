@@ -38,7 +38,7 @@ function defaultTheme() {
   return "light";
 }
 function emptyStore() {
-  return { cards: {}, done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, customPlans: [], planPause: {}, planOffset: {}, planSkipped: {}, planSpread: {}, activityDays: [], recent: [], prayers: [], todayReviews: { date: "", count: 0 }, todayNew: { date: "", refs: [] }, freezesUsed: 0, ui: { font: "serif", theme: defaultTheme(), size: "m", newLimit: 10, reviewLimit: 50, comeback: false, comebackCap: 15, weeklyGoal: 5, resume: null } };
+  return { cards: {}, decks: [{ id: "main", name: "Main deck" }], done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, customPlans: [], planPause: {}, planOffset: {}, planSkipped: {}, planSpread: {}, activityDays: [], recent: [], prayers: [], todayReviews: { date: "", count: 0 }, todayNew: { date: "", refs: [] }, freezesUsed: 0, ui: { font: "serif", theme: defaultTheme(), size: "m", newLimit: 10, reviewLimit: 50, comeback: false, comebackCap: 15, weeklyGoal: 5, resume: null } };
 }
 function isPlainObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
 function verseExists(book, ch, v) {
@@ -73,8 +73,11 @@ function safeKeys(obj) {
 }
 function pickCards(raw, s) {
   if (!isPlainObj(raw.cards)) return;
-  safeKeys(raw.cards).slice(0, 5000).forEach(function (k) { if (validCardKey(k) && validCard(raw.cards[k])) s.cards[k] = raw.cards[k]; });
+  safeKeys(raw.cards).slice(0, 5000).forEach(function (k) { if (validCardKey(k) && validCard(raw.cards[k])) { var c = Object.assign({}, raw.cards[k]); c.deckId = normDeckId(s, c.deckId); s.cards[k] = c; } });
 }
+function normDeckId(s, id) { return typeof id === "string" && (s.decks || []).some(function (d) { return d.id === id; }) ? id : "main"; }
+function validDeck(d) { return isPlainObj(d) && typeof d.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(d.id) && typeof d.name === "string" && !!d.name.trim(); }
+function pickDecks(raw, s) { var seen = {}, out = []; if (Array.isArray(raw.decks)) raw.decks.slice(0, 50).forEach(function (d) { if (validDeck(d) && !seen[d.id]) { seen[d.id] = 1; out.push({ id: d.id, name: d.name.trim().slice(0, 80) }); } }); s.decks = out.length ? out : [{ id: "main", name: "Main deck" }]; if (out.length && !seen.main) s.decks.unshift({ id: "main", name: "Main deck" }); }
 function validReadKey(k) {
   var p = k.split("|");
   if (p.length !== 2 || !NTApp.BOOK_INDEX[p[0]]) return false;
@@ -176,7 +179,7 @@ function pickTodayReviews(raw, s) { if (isPlainObj(raw.todayReviews) && validDay
 function normalizeStore(raw) {
   var s = emptyStore();
   if (!isPlainObj(raw)) return s;
-  pickCards(raw, s);
+  pickDecks(raw, s); pickCards(raw, s);
   pickRead(raw, s);
   pickVisited(raw, s);
   pickChNotes(raw, s);
@@ -231,6 +234,7 @@ function mergeFavs(cur, inc) {
   });
   return out;
 }
+function mergeDecks(cur, inc) { var seen = {}, list = []; (cur || []).concat(inc || []).forEach(function (d) { if (d && d.id && !seen[d.id]) { seen[d.id] = 1; list.push({ id: d.id, name: String(d.name || d.id).slice(0, 80) }); } }); if (!seen.main) list.unshift({ id: "main", name: "Main deck" }); return list; }
 function mergeChNoteList(a, b) {
   var seen = {};
   var out = [];
@@ -285,7 +289,7 @@ NTApp.mergeStore = function (cur, inc) {
   mergeRest(out, cur, inc);
   return out;
 };
-function mergeRest(out, cur, inc) { out.favs = mergeFavs(cur.favs || [], inc.favs || []); out.notes = mergeNotesText(cur.notes, inc.notes); out.activityDays = mergeDayLists(cur.activityDays, inc.activityDays); out.recent = mergeRecentLists(cur.recent, inc.recent); out.todayReviews = mergeTodayReviews(cur.todayReviews, inc.todayReviews); out.todayNew = mergeTodayNew(cur.todayNew, inc.todayNew); out.freezesUsed = mergeMaxNum(cur.freezesUsed, inc.freezesUsed); out.prayers = NTApp.mergePrayers ? NTApp.mergePrayers(cur.prayers, inc.prayers) : (cur.prayers || []); out.ui = cur.ui || out.ui; out.last = cur.last; }
+function mergeRest(out, cur, inc) { out.favs = mergeFavs(cur.favs || [], inc.favs || []); out.notes = mergeNotesText(cur.notes, inc.notes); out.activityDays = mergeDayLists(cur.activityDays, inc.activityDays); out.recent = mergeRecentLists(cur.recent, inc.recent); out.todayReviews = mergeTodayReviews(cur.todayReviews, inc.todayReviews); out.todayNew = mergeTodayNew(cur.todayNew, inc.todayNew); out.freezesUsed = mergeMaxNum(cur.freezesUsed, inc.freezesUsed); out.prayers = NTApp.mergePrayers ? NTApp.mergePrayers(cur.prayers, inc.prayers) : (cur.prayers || []); out.ui = cur.ui || out.ui; out.last = cur.last; out.decks = mergeDecks(cur.decks, inc.decks); }
 function loadStore() {
   var s = readStore(STORE_KEY);
   if (s) return normalizeStore(s);
@@ -399,18 +403,13 @@ NTApp.noteNewIntroduced = function (ref) {
   if (!isPlainObj(NTApp.S.todayNew) || NTApp.S.todayNew.date !== tk) NTApp.S.todayNew = { date: tk, refs: [] };
   if (NTApp.S.todayNew.refs.indexOf(ref) < 0) NTApp.S.todayNew.refs.push(ref);
 };
-NTApp.dueInfo = function () {
-  var refs = NTApp.deckRefs();
-  var now = Date.now();
-  var due = 0;
-  var next = null;
-  refs.forEach(function (r) {
-    var d = NTApp.cardFor(r).due || 0;
-    if (d <= now) due++;
-    else if (next === null || d < next) next = d;
-  });
+NTApp.dueInfoFor = function (deckId) {
+  var refs = [], now = Date.now(), due = 0, next = null;
+  try { refs = NTApp.deckRefs(); } catch (e) { refs = Object.keys(NTApp.S.cards || {}); }
+  refs.forEach(function (r) { var c = NTApp.cardFor(r); if (deckId && (c.deckId || "main") !== deckId) return; var d = c.due || 0; if (d <= now) due++; else if (next === null || d < next) next = d; });
   return { due: due, nextInMins: next === null ? null : Math.max(1, Math.round((next - now) / 60000)) };
 };
+NTApp.dueInfo = function () { return NTApp.dueInfoFor(); };
 NTApp.readCount = function (bookId) {
   var n = 0;
   for (var c = 1; c <= NTApp.chapterCount(bookId); c++) {
@@ -431,20 +430,19 @@ NTApp.toggleFav = function (bookId, ch, v) {
   }
   NTApp.S.favs.push({ book: bookId, ch: ch, v: v });
   var ref = NTApp.refText(bookId, ch, v);
-  if (!NTApp.S.cards[ref]) NTApp.S.cards[ref] = { due: 0, ef: 2.5, rep: 0, gap: 0 };
+  if (!NTApp.S.cards[ref]) NTApp.S.cards[ref] = { due: 0, ef: 2.5, rep: 0, gap: 0, deckId: "main" };
   NTApp.persist();
   return true;
 };
-NTApp.deckRefs = function () {
-  var set = new Set(NTApp.KEY_VERSES);
-  Object.keys(NTApp.S.cards).forEach(function (r) { set.add(r); });
-  NTApp.S.favs.forEach(function (f) { set.add(NTApp.refText(f.book, f.ch, f.v)); });
-  return Array.from(set).filter(function (r) { return NTApp.parseRef(r); });
-};
-NTApp.cardFor = function (ref) {
-  if (!NTApp.S.cards[ref]) NTApp.S.cards[ref] = { due: 0, ef: 2.5, rep: 0, gap: 0 };
-  return NTApp.S.cards[ref];
-};
+NTApp.deckRefs = function () { var set = new Set(NTApp.KEY_VERSES);
+  Object.keys(NTApp.S.cards).forEach(function (r) { set.add(r); }); NTApp.S.favs.forEach(function (f) { set.add(NTApp.refText(f.book, f.ch, f.v)); });
+  return Array.from(set).filter(function (r) { return NTApp.parseRef(r); }); };
+NTApp.cardFor = function (ref) { if (!NTApp.S.cards[ref]) NTApp.S.cards[ref] = { due: 0, ef: 2.5, rep: 0, gap: 0, deckId: "main" }; return NTApp.S.cards[ref]; };
+function liveDecks() { if (!Array.isArray(NTApp.S.decks) || !NTApp.S.decks.length) NTApp.S.decks = [{ id: "main", name: "Main deck" }]; return NTApp.S.decks; }
+NTApp.decksList = function () { return liveDecks().map(function (d) { return { id: d.id, name: d.name }; }); };
+NTApp.createDeck = function (name) { var n = String(name || "").trim().slice(0, 80); if (!n) return null; var decks = liveDecks(), base = n.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24) || "deck", id = base, k = 2; while (decks.some(function (d) { return d.id === id; })) id = base + "-" + k++; var deck = { id: id, name: n }; decks.push(deck); NTApp.persist(); return { id: deck.id, name: deck.name }; };
+NTApp.renameDeck = function (id, name) { var d = liveDecks().filter(function (x) { return x.id === id; })[0], n = String(name || "").trim().slice(0, 80); if (!d || !n) return false; d.name = n; NTApp.persist(); return true; };
+NTApp.setCardDeck = function (ref, deckId) { if (!ref || !NTApp.parseRef || !NTApp.parseRef(ref) || !liveDecks().some(function (d) { return d.id === deckId; })) return false; NTApp.cardFor(ref).deckId = deckId; NTApp.persist(); return true; };
 /* Grades: 0 = again (due in 10 minutes), 1 = good (1d, 3d, then x ef), 2 = easy (longer gap, raises ef). */
 NTApp.gradeCard = function (ref, q) {
   var c = NTApp.cardFor(ref);

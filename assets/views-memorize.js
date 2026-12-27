@@ -127,16 +127,19 @@ function mzWireCloze(el) {
 }
 function mzSetCardMode(mode) { NTApp.state.cardMode = mode; mzSetPrefMode(mode); NTApp.state.modeRef = null; NTApp.state.cardShown = false; NTApp.state.clozeHint = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }
 function mzSetMnemonic(ref, text) { var a = mzSideGet(MZ_MNEM_KEY), t = String(text || "").trim(); if (t) a[ref] = t.slice(0, 500); else delete a[ref]; mzSideSet(MZ_MNEM_KEY, a); }
-function mzCardTags(ref) { return String((NTApp.cardFor(ref) || {}).tags || "").split(",").map(function (x) { return x.trim().slice(0, 60); }).filter(Boolean); }
-function mzAllTags(refs) { var seen = {}, out = []; (refs || []).forEach(function (r) { mzCardTags(r).forEach(function (t) { if (!seen[t]) { seen[t] = 1; out.push(t); } }); }); return out.sort(); }
+function mzCardTags(ref) { return String((NTApp.cardFor(ref) || {}).tags || "").split(",").map(function (x) { return x.trim().slice(0, 60); }).filter(Boolean); } function mzAllTags(refs) { var seen = {}, out = []; (refs || []).forEach(function (r) { mzCardTags(r).forEach(function (t) { if (!seen[t]) { seen[t] = 1; out.push(t); } }); }); return out.sort(); }
 function mzSetTag(ref, text) { var c = NTApp.cardFor(ref), t = String(text || "").split(",").map(function (x) { return x.trim().slice(0, 60); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(", "); if (t) c.tags = t; else delete c.tags; NTApp.persist(); if (NTApp.toast && NTApp.storeOK === false) NTApp.toast("Tag not saved - storage unavailable."); }
 function mzTagOk(ref) { var want = NTApp.state.cardTag || ""; return !want || mzCardTags(ref).indexOf(want) >= 0; }
+function mzDeckOk(ref) { var want = NTApp.state.cardDeck || ""; return !want || (NTApp.cardFor(ref).deckId || "main") === want; } function mzDeckRefsFor(id) { return NTApp.deckRefs().filter(function (r) { return (NTApp.cardFor(r).deckId || "main") === id; }); } function mzDeckMoveHtml(ref) { if (!NTApp.decksList) return ""; var decks = NTApp.decksList(), cur = ((NTApp.cardFor(ref) || {}).deckId || "main"); if (decks.length < 2) return ""; return "<label>Move to deck <select id='fcDeckMove' aria-label='Move this card to deck' style='min-height:44px'>" + decks.map(function (d) { return "<option value='" + NTApp.esc(d.id) + "'" + (d.id === cur ? " selected" : "") + ">" + NTApp.esc(d.name) + "</option>"; }).join("") + "</select></label>"; }
+function mzWireDeckMove(wrap, ref) { if (!wrap) return; wrap.innerHTML = mzDeckMoveHtml(ref); var ms = wrap.querySelector("#fcDeckMove"); if (ms) ms.addEventListener("change", function () { if (NTApp.setCardDeck) NTApp.setCardDeck(ref, ms.value); var dn = ((NTApp.decksList() || []).filter(function (d) { return d.id === ms.value; })[0] || {}).name || "deck"; if (NTApp.toast) NTApp.toast("Moved to " + dn); NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }); }
 function mzAcronym(text) { var stop = { the:1,a:1,an:1,and:1,or:1,of:1,to:1,in:1,on:1,for:1,with:1,by:1,at:1,from:1,is:1,are:1,was:1,were:1,be:1,it:1,its:1,his:1,her:1,their:1,he:1,she:1,they:1,i:1,you:1,we:1,my:1,me:1,that:1,this:1,not:1,no:1,as:1,but:1,if:1,then:1,so:1,into:1,over:1 }, words = String(text || "").split(/\s+/).map(function (w) { return w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""); }).filter(Boolean), pick = words.filter(function (w) { return !stop[w.toLowerCase()]; }); if (!pick.length) pick = words; return pick.slice(0, 24).map(function (w) { return w.charAt(0).toUpperCase(); }).join(""); }
 function mzAcronymHint(ref) { var a = mzAcronym(mzVerseText(ref)); return a.length > 1 ? "Generated memory aid - first letters: " + a + " (a generated hook, not part of the verse)." : ""; }
 function mzWireTagFilter(el, refs, refresh) { var tagSel = el.querySelector("#fcTagFilter"); if (tagSel) { var cur = NTApp.state.cardTag || "", opts = mzAllTags(refs); tagSel.innerHTML = "<option value=''>All tags</option>" + opts.map(function (t) { return "<option" + (t === cur ? " selected" : "") + ">" + NTApp.esc(t) + "</option>"; }).join(""); if (cur && opts.indexOf(cur) < 0) { NTApp.state.cardTag = ""; tagSel.value = ""; } tagSel.addEventListener("change", function () { NTApp.state.cardTag = tagSel.value || ""; NTApp.state.cardShown = false; refresh(); }); } }
+function mzWireDeckFilter(el, refresh) { var sel = el.querySelector("#fcDeckFilter"); if (!sel || !NTApp.decksList) return; var cur = NTApp.state.cardDeck || ""; sel.innerHTML = "<option value=''>All decks</option>" + NTApp.decksList().map(function (d) { return "<option value='" + NTApp.esc(d.id) + "'" + (d.id === cur ? " selected" : "") + ">" + NTApp.esc(d.name) + " (" + dueCards(mzDeckRefsFor(d.id)).length + " due)</option>"; }).join(""); sel.addEventListener("change", function () { NTApp.state.cardDeck = sel.value || ""; NTApp.state.cardShown = false; refresh(); });
+  var add = el.querySelector("#fcDeckAdd"), inp = el.querySelector("#fcDeckIn"), hint = el.querySelector("#fcDeckHint"); function submitDeck() { var d = NTApp.createDeck(inp.value); if (!d) { if (hint) hint.textContent = "Name the deck first"; return; } NTApp.state.cardDeck = d.id; NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); var s2 = el.querySelector("#fcDeckFilter"); if (s2) s2.focus(); } if (add) add.addEventListener("click", submitDeck); if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submitDeck(); } }); }
 function mzWireCardTools(el, getRef, refresh, refs) {
   var modeEl = el.querySelector("#fcMode"); if (modeEl) modeEl.value = NTApp.state.cardMode || "forward"; if (modeEl) modeEl.addEventListener("change", function () { mzSetCardMode(modeEl.value); });
-  mzWireTagFilter(el, refs, refresh);
+  mzWireTagFilter(el, refs, refresh); mzWireDeckFilter(el, refresh);
   var tagBtn = el.querySelector("#fcTagBtn"), tagEdit = el.querySelector("#fcTagEdit"), tagIn = el.querySelector("#fcTagIn");
   if (tagBtn) tagBtn.addEventListener("click", function () { var ref = getRef(); if (!ref || !tagEdit) return; tagEdit.hidden = false; tagIn.value = mzCardTags(ref).join(", "); tagIn.focus(); tagIn.select(); });
   function saveTag() { var ref = getRef(); if (!ref || !tagIn) return; mzSetTag(ref, tagIn.value); NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }
@@ -237,7 +240,7 @@ function doneTodayText(refs) {
 }
 function flashCardHtml() {
   return "<div class='card flash'><div class='ref' id='fcRef'>Card</div>" +
-    "<div class='txt' id='fcTxt'>Press start.</div><div id='fcBtns'></div>" + "<p class='row'><label>Session tag <select id='fcTagFilter' aria-label='Filter session by tag'><option value=''>All tags</option></select></label></p>" +
+    "<div class='txt' id='fcTxt'>Press start.</div><div id='fcBtns'></div>" + "<p class='row'><label>Session tag <select id='fcTagFilter' aria-label='Filter session by tag'><option value=''>All tags</option></select></label></p>" + "<p class='row'><label>Deck <select id='fcDeckFilter' aria-label='Filter session by deck' style='min-height:44px'><option value=''>All decks</option></select></label> <label for='fcDeckIn'>New deck name</label> <input type='text' id='fcDeckIn' placeholder='New deck name' maxlength='80' style='min-height:44px'> <button type='button' class='btn' id='fcDeckAdd' style='min-height:44px'>New deck</button> <span id='fcDeckHint' aria-live='polite'></span></p><span id='fcDeckMoveWrap'></span>" +
     "<p class='row'><label>Card type <select id='fcMode' aria-label='Card type'><option value='forward'>Forward (reference to verse)</option><option value='reverse'>Reverse (verse to reference)</option><option value='cloze'>Cloze (blanked verse)</option></select></label> <button type='button' class='btn tonal' id='fcMnemBtn'>Edit hook</button> <button type='button' class='btn tonal' id='fcHintBtn'>Cloze hint</button> <button type='button' class='btn tonal' id='fcTagBtn'>Tag</button> <span id='fcTagEdit' hidden><input type='text' id='fcTagIn' aria-label='Card tags, comma separated' placeholder='e.g. Sermon, Kids' maxlength='120'> <button type='button' class='btn' id='fcTagSave'>Save tag</button></span> <span id='fcTagCur' class='muted'></span></p>" +
     "<p class='muted' id='fcMeta' aria-live='polite'></p></div>";
 }
@@ -307,7 +310,7 @@ function wireFlashcards(el, refs) {
   var refEl = el.querySelector("#fcRef");
   var txtEl = el.querySelector("#fcTxt");
   var btnsEl = el.querySelector("#fcBtns");
-  var metaEl = el.querySelector("#fcMeta");
+  var metaEl = el.querySelector("#fcMeta"); refs = refs.filter(mzDeckOk);
   function currentRef() {
     var rq = NTApp.state._relearn || [];
     while (rq.length && mzIsSuspended(rq[0])) rq.shift();
@@ -323,7 +326,7 @@ function wireFlashcards(el, refs) {
     var hb = el.querySelector("#fcHintBtn"); if (hb) { hb.disabled = NTApp.state.cardMode !== "cloze"; hb.setAttribute("aria-pressed", String(!!NTApp.state.clozeHint)); }
     if (mzShowEmpty(ref)) return;
     mzShowCard(ref);
-    function mzShowEmpty(ref) {
+    function mzShowEmpty(ref) { var mw0 = el.querySelector("#fcDeckMoveWrap"); if (mw0) mw0.innerHTML = "";
       if (!refs.length) { txtEl.textContent = "No cards yet. Star a verse while reading."; btnsEl.innerHTML = ""; return true; }
       if (!ref) {
         var doneTxt = doneTodayText(refs);
@@ -336,7 +339,7 @@ function wireFlashcards(el, refs) {
       return false;
     }
     function mzShowCard(ref) {
-      refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : ""; txtEl.textContent = mzPromptText(ref); metaEl.textContent = mzMetaFor(ref);
+      refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : ""; txtEl.textContent = mzPromptText(ref); metaEl.textContent = mzMetaFor(ref); mzWireDeckMove(el.querySelector("#fcDeckMoveWrap"), ref);
       if (NTApp.state.cardShown) {
         btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcListen' aria-pressed='false'>Listen</button> " + mzGradeButtonsHtml(ref);
         btnsEl.querySelectorAll("[data-g]").forEach(function (b) { b.addEventListener("click", function () {

@@ -361,13 +361,13 @@ NTApp.renderOverview = function () {
   var wbHtml = "", dueHtml = "";
   try { dueHtml = dueBannerHtml(); wbHtml = welcomeBackHtml(); } catch (e) { dueHtml = ""; wbHtml = ""; }
   wbTouchLastVisit();
-  el.innerHTML = dueHtml + wbHtml + simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
+  el.innerHTML = dueHtml + wbHtml + simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard() + (NTApp.hymnIndexHtml ? NTApp.hymnIndexHtml() : "");
   el.querySelectorAll("[data-open]").forEach(function (b) {
     if (b.dataset.open.indexOf("|") >= 0) return; /* chapter chips are wired by wireOpenChips below */
     b.dataset.chipWired = "1"; b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });
   });
   if (NTApp.wireOpenChips) NTApp.wireOpenChips(el);
-  wireOverviewButtons(el);
+  wireOverviewButtons(el); if (NTApp.wireHymns) NTApp.wireHymns(el);
 };
 /* Progress helpers that live here (state.js is at its LOC cap): backup merge for the new fields, per-book reset, comeback rescheduling, and exact reader resume. All run only after every script has loaded. */
 function mergeDayLists(a, b) {

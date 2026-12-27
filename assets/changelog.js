@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-26", version: "Named decks, hymns & assignment links", date: "Wave 26",
+    bullets: [
+      "Flashcards can now be organized into named decks (create decks, move cards between them, and review one deck at a time with its own due count); the Reader gains its floating picture-in-picture opener with an honest Chromium-only label.",
+      "Printed packets come in Participant and Leader versions (leader adds discussion prompts and answers), with an optional checkbox to seed the passage verses into your deck; assignment links (#assign/…) open a set passage and record completion locally when you mark the chapter read.",
+      "A hymn index (36 entries, titles and tunes with passage links, no lyrics) is searchable from the home screen, and two backup/progress files can be compared side by side in the Missing view without importing either."
+    ]
+  },
+  {
     id: "wave-25", version: "Chapter art, icon set & sensitive-note privacy", date: "Wave 25",
     bullets: [
       "John chapters now open with a small hand-drawn scene for each chapter (21 in total), hidden automatically when art is turned off; the icon set gains the missing everyday icons plus filled variants for starred and key states.",

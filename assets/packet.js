@@ -16,17 +16,17 @@
    body:has(>#packetSheet.packet-printing) so only the packet prints
    (the class-gated pattern from kids-print.js, not a body hijack).
    Opening is by delegation: any click on [data-packet-open] opens it.
-   This slice is the single-passage printable packet only; the wider
-   US-104 leader/participant versions, ePub export, template
-   duplication, sermon capture, and seeded memorization deck remain
-   future slices. API: NTApp.openPacket(), NTApp.closePacket(),
-   NTApp.isPacketOpen(), NTApp.wirePacket(), NTApp.packetPanelHtml(),
-   NTApp.buildPacketHtml(book, ch, startV, endV),
-   NTApp.packetRange(book, ch, startV, endV) -> normalized range or null,
-   NTApp.packetRefLabel(book, ch, startV, endV), NTApp.printPacket(). */
+   Version toggle (this slice): Participant is the original packet; Leader adds a Leader notes section only -- discussion prompts from NTApp.DISCUSSION_QS and check-yourself answers from NTApp.chapterQuizFor / NTApp.CHAPTER_QUIZ when available (read-only), otherwise an honest generic reading plan authored below. The "also seed these verses into my deck" checkbox is off by default and seeds nothing until explicitly checked and Build/Print runs; seeding calls guarded NTApp.toggleFav only for verses not already starred (NTApp.isFav / NTApp.S.favs). ePub export remains a future slice and is not faked here. API:
+   NTApp.openPacket(), NTApp.closePacket(), NTApp.isPacketOpen(), NTApp.wirePacket(), NTApp.packetPanelHtml(),
+   NTApp.buildPacketHtml(book, ch, startV, endV[, version]), NTApp.packetRange(book, ch, startV, endV) -> normalized range or null,
+   NTApp.packetRefLabel(book, ch, startV, endV), NTApp.printPacket(), NTApp.packetNormalizeVersion(v), NTApp.packetLeaderHtml(range), NTApp.seedPacketDeck(range). */
 window.NTApp = window.NTApp || {};
 
 var PACKET_NOTE_LINES = 8;
+var PACKET_LEADER_PLAN = ["Read the passage aloud together, slowly, twice if the group is willing.",
+  "Ask what each person noticed first, and have them point to the verse that struck them.",
+  "Observe together: who is speaking, to whom, and what repeated words carry the point?",
+  "Discuss the questions above before offering answers of your own.", "Close by naming one verse to pray about or act on this week."];
 var PACKET_CSS = "#packetBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9100}"
   + "#packetSheet{position:fixed;left:0;right:0;bottom:0;z-index:9101;max-height:88vh;overflow:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card,#fff);color:var(--ink,#161617);border-top:1px solid var(--line,#e6e6ea);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);font-size:17px}"
   + "#packetSheet[hidden],#packetBackdrop[hidden]{display:none!important}"
@@ -36,6 +36,7 @@ var PACKET_CSS = "#packetBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.
   + "#packetSheet .packet-field{display:flex;flex-direction:column;gap:4px;font-weight:600}"
   + "#packetSheet .packet-field input,#packetSheet .packet-field select{min-height:48px;padding:8px 10px;font:inherit;font-size:17px;border:1px solid var(--line,#c9c9cf);border-radius:10px;background:var(--card,#fff);color:inherit}"
   + "#packetSheet .packet-field input{width:96px}"
+  + "#packetSheet .packet-seed{flex-direction:row;align-items:center;min-height:48px}#packetSheet .packet-seed input{width:auto;min-height:24px}"
   + "#packetSheet .packet-error{color:var(--destructive,#b00020);min-height:1.4em;margin:4px 0 8px}"
   + "#packetSheet .packet-doc{border-top:1px solid var(--line,#e6e6ea);padding-top:12px}"
   + "#packetSheet .packet-title{margin:0 0 2px;font-size:24px}"
@@ -148,6 +149,97 @@ function packetQuestions(bookId, ch) {
   });
   return out;
 }
+function packetNormalizeVersion(version) {
+  var v = (version && typeof version === "object") ? version.version : version;
+  return (typeof v === "string" && v.trim().toLowerCase() === "leader") ? "leader" : "participant";
+}
+function packetDiscussionEntry(bookId, ch, item) {
+  var q = (item && typeof item === "object") ? String(item.q || item.text || "") : String(item || "");
+  if (!q.trim()) return null;
+  var verse = (item && typeof item === "object") ? packetInt(item.verse != null ? item.verse : item.v) : NaN;
+  if (!packetVerseOk(bookId, ch, verse)) verse = 0;
+  return { q: q.trim(), verse: verse };
+}
+function packetDiscussionEntries(bookId, ch) {
+  var raw = null;
+  try { raw = NTApp.DISCUSSION_QS ? NTApp.DISCUSSION_QS[bookId + "|" + ch] : null; } catch (e) { raw = null; }
+  if (!Array.isArray(raw)) return [];
+  var out = [];
+  raw.forEach(function (item) { var e = packetDiscussionEntry(bookId, ch, item); if (e) out.push(e); });
+  return out;
+}
+function packetQuizEntry(item) {
+  if (!item || typeof item !== "object" || !String(item.q || "").trim()) return null;
+  if (!Array.isArray(item.choices) || !Number.isInteger(item.answer)) return null;
+  var answer = String(item.choices[item.answer] || "").trim();
+  if (!answer) return null;
+  return { q: String(item.q).trim(), answer: answer, why: String(item.why || "").trim() };
+}
+function packetQuizItems(bookId, ch) {
+  var raw = null;
+  try {
+    if (typeof NTApp.chapterQuizFor === "function") raw = NTApp.chapterQuizFor(bookId, ch);
+    else if (NTApp.CHAPTER_QUIZ) raw = NTApp.CHAPTER_QUIZ[bookId + "|" + ch];
+  } catch (e) { raw = null; }
+  if (!Array.isArray(raw)) return [];
+  var out = [];
+  raw.forEach(function (item) { var e = packetQuizEntry(item); if (e) out.push(e); });
+  return out;
+}
+function packetLeaderHtml(range) {
+  var entries = packetDiscussionEntries(range.book, range.ch);
+  var quiz = packetQuizItems(range.book, range.ch);
+  var html = "<div class='packet-leader'><h3>Leader notes</h3>";
+  if (entries.length) {
+    html += "<h4>Discussion prompts</h4><ol>";
+    entries.forEach(function (e) {
+      html += "<li>" + packetEsc(e.q);
+      if (e.verse) html += " <span class='packet-sub'>(" + packetEsc(packetRefLabel(range.book, range.ch, e.verse, e.verse)) + ")</span>";
+      html += "</li>";
+    });
+    html += "</ol>";
+  }
+  if (quiz.length) {
+    html += "<h4>Check-yourself answers</h4><ol>";
+    quiz.forEach(function (item) {
+      html += "<li>" + packetEsc(item.q) + "<br><strong>Answer:</strong> " + packetEsc(item.answer);
+      if (item.why) html += "<br>" + packetEsc(item.why);
+      html += "</li>";
+    });
+    html += "</ol>";
+  }
+  if (!entries.length && !quiz.length) {
+    html += "<p>No prepared questions for this chapter yet, so use this generic reading plan:</p><ol>";
+    PACKET_LEADER_PLAN.forEach(function (step) { html += "<li>" + packetEsc(step) + "</li>"; });
+    html += "</ol>";
+  }
+  return html + "</div>";
+}
+function packetIsFav(bookId, ch, v) {
+  try {
+    if (typeof NTApp.isFav === "function") { var r = NTApp.isFav(bookId, ch, v); if (typeof r === "boolean") return r; }
+  } catch (e) { /* fall through to S.favs scan */ }
+  try {
+    if (NTApp.S && Array.isArray(NTApp.S.favs)) {
+      for (var i = 0; i < NTApp.S.favs.length; i++) {
+        var f = NTApp.S.favs[i];
+        if (f && f.book === bookId && f.ch === ch && f.v === v) return true;
+      }
+      return false;
+    }
+  } catch (e) { return null; }
+  return null;
+}
+function packetSeedVerses(range) {
+  if (!range || typeof NTApp.toggleFav !== "function") return 0;
+  var added = 0;
+  for (var v = range.start; v <= range.end; v++) {
+    if (!packetVerseOk(range.book, range.ch, v) || !packetVerseText(range.book, range.ch, v)) continue;
+    if (packetIsFav(range.book, range.ch, v) !== false) continue;
+    try { if (NTApp.toggleFav(range.book, range.ch, v) !== false) added++; } catch (e) { /* skip this verse */ }
+  }
+  return added;
+}
 function packetVersesHtml(range) {
   var html = "";
   for (var v = range.start; v <= range.end; v++) {
@@ -163,9 +255,10 @@ function packetNotesHtml() {
   for (var i = 0; i < PACKET_NOTE_LINES; i++) lines += "<div class='packet-line'></div>";
   return "<h3>Notes</h3><div class='packet-lines'>" + lines + "</div>";
 }
-function packetDocHtml(range) {
+function packetDocHtml(range, version) {
+  var leader = packetNormalizeVersion(version) === "leader";
   var html = "<div class='packet-doc'><h2 class='packet-title'>" + packetEsc(range.label) + "</h2>" +
-    "<p class='packet-sub'>Berean Standard Bible</p>" + packetVersesHtml(range);
+    "<p class='packet-sub'>Berean Standard Bible - " + (leader ? (packetQuizItems(range.book, range.ch).length ? "Leader version (answers included)" : "Leader version") : "Participant version") + "</p>" + packetVersesHtml(range);
   var summary = packetSummary(range.book, range.ch);
   if (summary) html += "<h3>Chapter summary</h3><p>" + packetEsc(summary) + "</p>";
   var qs = packetQuestions(range.book, range.ch);
@@ -174,11 +267,12 @@ function packetDocHtml(range) {
     qs.forEach(function (q) { html += "<li>" + packetEsc(q) + "</li>"; });
     html += "</ol>";
   }
+  if (leader) html += packetLeaderHtml(range);
   return html + packetNotesHtml() + "</div>";
 }
-function packetBuildHtml(bookId, ch, startV, endV) {
+function packetBuildHtml(bookId, ch, startV, endV, version) {
   var range = packetValidateRange(bookId, ch, startV, endV);
-  return range ? packetDocHtml(range) : "";
+  return range ? packetDocHtml(range, version) : "";
 }
 function packetDefaultRange() {
   var state = NTApp.state || {};
@@ -210,8 +304,11 @@ function packetPanelHtml() {
     "<label class='packet-field'>Chapter<input id='packetCh' type='number' min='1' value='" + ch + "'></label>" +
     "<label class='packet-field'>Start verse<input id='packetStart' type='number' min='1' value='" + start + "'></label>" +
     "<label class='packet-field'>End verse<input id='packetEnd' type='number' min='1' value='" + end + "'></label>" +
+    "<label class='packet-field'>Version<select id='packetVersion'><option value='participant' selected>Participant</option><option value='leader'>Leader</option></select></label>" +
+    "<label class='packet-field packet-seed'><input id='packetSeed' type='checkbox'> Also seed these verses into my deck</label>" +
     "<button type='button' class='btn packet-act' data-packet-act='build'>Build</button></div>" +
     "<p class='packet-error packet-no-print' aria-live='polite'></p>" +
+    "<p class='packet-status packet-no-print' aria-live='polite'></p>" +
     "<div class='packet-preview'>" + preview + "</div>";
 }
 function packetFieldValue(id) {
@@ -219,10 +316,22 @@ function packetFieldValue(id) {
   var el = packetSheetEl.querySelector("#" + id);
   return el ? String(el.value || "") : "";
 }
-function packetBuildFromFields() {
+function packetFieldChecked(id) {
   if (!packetSheetEl || !packetSheetEl.querySelector) return false;
-  var range = packetValidateRange(packetFieldValue("packetBook"), packetFieldValue("packetCh"),
-    packetFieldValue("packetStart"), packetFieldValue("packetEnd"));
+  var el = packetSheetEl.querySelector("#" + id);
+  return !!(el && el.checked);
+}
+function packetSelectedVersion() {
+  return packetNormalizeVersion(packetFieldValue("packetVersion"));
+}
+function packetMaybeSeed(range, status, opts) {
+  if ((opts && opts.seed === false) || !packetFieldChecked("packetSeed")) return;
+  var added = packetSeedVerses(range);
+  if (status) status.textContent = added ? ("Seeded " + added + " verse" + (added === 1 ? "" : "s") + " into your deck.") : "Those verses are already in your deck, or seeding is unavailable here.";
+}
+function packetBuildFromFields(opts) {
+  if (!packetSheetEl || !packetSheetEl.querySelector) return false;
+  var range = packetValidateRange(packetFieldValue("packetBook"), packetFieldValue("packetCh"), packetFieldValue("packetStart"), packetFieldValue("packetEnd"));
   var err = packetSheetEl.querySelector(".packet-error");
   if (!range) {
     if (err) err.textContent = "Check the passage: book, chapter, and verses must exist, with the end verse at or after the start.";
@@ -230,8 +339,14 @@ function packetBuildFromFields() {
   }
   if (err) err.textContent = "";
   var preview = packetSheetEl.querySelector(".packet-preview");
-  if (preview) preview.innerHTML = packetDocHtml(range);
+  if (preview) preview.innerHTML = packetDocHtml(range, packetSelectedVersion());
+  var status = packetSheetEl.querySelector(".packet-status");
+  if (status) status.textContent = "";
+  packetMaybeSeed(range, status, opts);
   return true;
+}
+function packetOnSheetChange(e) {
+  if (e && e.target && e.target.id === "packetVersion") packetBuildFromFields({ seed: false });
 }
 function packetIsOpen() { return !!(packetSheetEl && !packetSheetEl.hidden); }
 function packetClose(returnFocus) {
@@ -351,6 +466,7 @@ function packetEnsureEls() {
   packetSheetEl.setAttribute("aria-labelledby", "packetSheetTitle");
   packetSheetEl.hidden = true;
   packetSheetEl.addEventListener("click", packetOnSheetClick);
+  packetSheetEl.addEventListener("change", packetOnSheetChange);
   document.body.appendChild(packetBackdropEl);
   document.body.appendChild(packetSheetEl);
   return true;
@@ -373,6 +489,9 @@ NTApp.buildPacketHtml = packetBuildHtml;
 NTApp.packetRange = packetValidateRange;
 NTApp.packetRefLabel = packetRefLabel;
 NTApp.printPacket = packetPrint;
+NTApp.packetNormalizeVersion = packetNormalizeVersion;
+NTApp.packetLeaderHtml = packetLeaderHtml;
+NTApp.seedPacketDeck = packetSeedVerses;
 if (typeof document !== "undefined") {
   if (document.body) packetWire();
   else if (document.addEventListener) document.addEventListener("DOMContentLoaded", packetWire);

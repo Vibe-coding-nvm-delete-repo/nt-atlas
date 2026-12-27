@@ -268,8 +268,40 @@ function viewFromHash() {
   var v = m[1].toLowerCase();
   return VIEW_RENDERERS[v] ? v : null;
 }
+/* US-113 assignment codes (#assign/<base64url BOOK.ch[.v]>): landing opens the passage + toasts it.
+   Completion recorded ONLY when user marks that chapter read (NTApp.setRead wrapped once), as assignment-done-<payload> in memory + localStorage. Malformed: Overview + toast. */
+var pendingAssignment = null, assignmentDoneMem = {};
+function b64urlEncode(s) { var raw = typeof btoa === "function" ? btoa(s) : Buffer.from(s, "binary").toString("base64"); return raw.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+function b64urlDecode(s) { var b64 = s.replace(/-/g, "+").replace(/_/g, "/"); while (b64.length % 4) b64 += "="; return typeof atob === "function" ? atob(b64) : Buffer.from(b64, "base64").toString("binary"); }
+function assignmentPayload(book, ch, v) { return b64urlEncode(book + "." + ch + (v ? "." + v : "")); }
+NTApp.assignmentLink = function (book, ch, v) {
+  var id = NTApp.bookById && NTApp.bookById(String(book).toUpperCase()) ? String(book).toUpperCase() : bookIdFromSlug(String(book || "").toLowerCase());
+  var p = { book: id, ch: +ch, v: (v === undefined || v === null || v === "") ? undefined : +v };
+  if (!id) return null;
+  try { if (!hashTargetOk(p)) return null; return window.location.href.split("#")[0] + "#assign/" + assignmentPayload(id, p.ch, p.v); } catch (e) { return null; }
+};
+function parseAssignmentPayload(payload) {
+  try {
+    var m = b64urlDecode(String(payload || "")).match(/^([A-Z0-9]+)\.(\d+)(?:\.(\d+))?$/);
+    if (!m || !NTApp.bookById || !NTApp.bookById(m[1]) || !hashTargetOk({ book: m[1], ch: +m[2], v: m[3] ? +m[3] : undefined })) return null;
+    var p = { book: m[1], ch: +m[2], v: m[3] ? +m[3] : undefined };
+    p.payload = assignmentPayload(p.book, p.ch, p.v); p.key = "assignment-done-" + p.payload; return p;
+  } catch (e) { return null; }
+}
+function parseAssignmentHash(hash) { var m = String(hash || "").match(/^#assign(?:\/(.*))?$/i); if (!m) return null; var p = m[1] ? parseAssignmentPayload(m[1]) : null; return p || { invalid: true, payload: m[1] || "" }; }
+NTApp.parseAssignmentHash = parseAssignmentHash;
+function assignmentRef(p) { var b = NTApp.bookById ? NTApp.bookById(p.book) : null, name = b ? b.name : p.book; return p.v ? name + " " + p.ch + ":" + p.v : name + " " + p.ch; }
+function recordAssignmentDone(p) { assignmentDoneMem[p.key] = true; try { localStorage.setItem(p.key, "1"); } catch (e) { /* in-memory flag still records it */ } }
+NTApp.assignmentDone = function (payload) { var raw = String(payload || ""), bare = raw.indexOf("assignment-done-") === 0 ? raw.slice(16) : raw, parsed = parseAssignmentPayload(bare), key = parsed ? parsed.key : "assignment-done-" + bare; if (assignmentDoneMem[key]) return true; try { return localStorage.getItem(key) === "1"; } catch (e) { return false; } };
+function wireAssignmentCompletion() { if (NTApp._assignmentWired || typeof NTApp.setRead !== "function") return; NTApp._assignmentWired = true; var origSetRead = NTApp.setRead; NTApp.setRead = function (bookId, ch, value) { var r = origSetRead.apply(this, arguments); if (value && pendingAssignment && bookId === pendingAssignment.book && +ch === pendingAssignment.ch) recordAssignmentDone(pendingAssignment); return r; }; }
+function handleAssignmentHash() {
+  var a = parseAssignmentHash(window.location.hash || ""); if (!a) { pendingAssignment = null; NTApp._pendingAssignment = null; return false; }
+  if (a.invalid) { pendingAssignment = null; NTApp._pendingAssignment = null; NTApp.switchView("overview", { focusPanel: false }); if (NTApp.toast) NTApp.toast("Invalid assignment code"); return true; }
+  pendingAssignment = a; NTApp._pendingAssignment = a; NTApp.openBook(a.book, a.ch, a.v); if (NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(a)); return true;
+}
 function wireHash() {
   window.addEventListener("hashchange", function () {
+    if (handleAssignmentHash()) return;
     var p = parseHash();
     if (p) NTApp.openBook(p.book, p.ch, p.v);
     else { var vw = viewFromHash(); if (vw) NTApp.switchView(vw); else updateDocMeta(NTApp.state.view); }
@@ -428,6 +460,9 @@ function wireSkipLinks() {
 }
 function wireSrNavigation() { wireSrAnnouncer(); wireSkipLinks(); }
 function wireBootExtras() { if (NTApp.wireShortcuts) NTApp.wireShortcuts(); if (NTApp.wireVerseActionsSheet) NTApp.wireVerseActionsSheet(); if (NTApp.wireVerseRange) NTApp.wireVerseRange(); if (NTApp.wireRuler) NTApp.wireRuler(); if (NTApp.wireThumbSheet) NTApp.wireThumbSheet(); }
+function assignmentStartState(fromHash) { var assign = parseAssignmentHash(window.location.hash || ""), ok = !!(assign && !assign.invalid); if (ok) { pendingAssignment = assign; NTApp._pendingAssignment = assign; NTApp.state.book = assign.book; NTApp.state.ch = assign.ch; } if (!fromHash && !ok && NTApp.S.last && NTApp.bookById(NTApp.S.last.book)) { NTApp.state.book = NTApp.S.last.book; NTApp.state.ch = NTApp.S.last.ch || 1; } return assign; }
+function startViewFor(fromHash, assign) { var ok = !!(assign && !assign.invalid), v = (fromHash || ok) ? "read" : (viewFromHash() || "overview"), q = null; try { q = new URLSearchParams(window.location.search).get("q"); } catch (e) { q = null; } if (q) { NTApp.state.searchQ = q; v = "search"; } return v; }
+function assignmentAfterStart(fromHash, assign, startView) { focusHashVerse(fromHash || (assign && !assign.invalid ? assign : null)); if (assign && assign.invalid && startView === "overview" && NTApp.toast) NTApp.toast("Invalid assignment code"); else if (assign && startView === "read" && NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(assign)); }
 function init() {
   if (!NTApp.NT || !NTApp.NT.MAT) {
     document.getElementById("view-overview").innerHTML =
@@ -435,29 +470,10 @@ function init() {
     return;
   }
   decorateTabs();
-  var fromHash = parseHash();
-  if (!fromHash && NTApp.S.last && NTApp.bookById(NTApp.S.last.book)) {
-    NTApp.state.book = NTApp.S.last.book;
-    NTApp.state.ch = NTApp.S.last.ch || 1;
-  }
-  applyUiPrefs();
-  wireHeader();
-  wireSystemTheme();
-  wireKeys();
-  wireBootExtras();
-  wireHash();
-  wireSrNavigation();
-  var startView = fromHash ? "read" : (viewFromHash() || "overview");
-  var qParam = null;
-  try { qParam = new URLSearchParams(window.location.search).get("q"); } catch (e) { qParam = null; }
-  if (qParam) { NTApp.state.searchQ = qParam; startView = "search"; }
+  var fromHash = parseHash(), assign = assignmentStartState(fromHash);
+  applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireSrNavigation();
+  var startView = startViewFor(fromHash, assign);
   NTApp.switchView(startView, { focusPanel: false });
-  focusHashVerse(fromHash);
-  NTApp.updateBadges();
-  wireServiceWorker();
+  assignmentAfterStart(fromHash, assign, startView); NTApp.updateBadges(); wireServiceWorker();
 }
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", init);
-} else {
-  init();
-}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

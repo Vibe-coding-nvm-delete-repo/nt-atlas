@@ -6,7 +6,7 @@
    Self-heal (US-162): on activate, verify every precached asset is present and
    sound, re-fetching missing/corrupt entries bypassing the HTTP cache; a repair
    failure leaves the good entries untouched and retries on the next activate. */
-var BUILD_ID = "v32";
+var BUILD_ID = "v33";
 var CACHE = "nt-atlas-" + BUILD_ID;
 var ASSETS = ["./", "index.html", "assets/style.css", "assets/icon.svg", "manifest.webmanifest", "404.html"];
 var ASSET_PATHS = ASSETS.map(function (a) { return new URL(a, self.location.href).pathname; });

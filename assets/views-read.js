@@ -16,7 +16,7 @@ function navRow() {
   return "<div class='row no-print'>" +
     "<button type='button' class='btn' id='prevCh'>" + NTApp.icon("arrowL") + "Previous</button>" +
     "<button type='button' class='btn' id='nextCh'>Next" + NTApp.icon("arrowR") + "</button>" +
-    "<button type='button' class='btn tonal' id='speakBtn' aria-pressed='false'>" + NTApp.icon("volume") + "Listen</button>" +
+    "<button type='button' class='btn tonal' id='speakBtn' aria-pressed='false'>" + NTApp.icon("volume") + "Listen</button>" + "<button type='button' class='btn' data-pip-open aria-haspopup='dialog' aria-label='Floating reader: open picture-in-picture reader (Chromium-based browsers only)' title='Floating reader (picture-in-picture) - Chromium-based browsers only; unsupported browsers show a message'>" + NTApp.icon("layers") + "Floating reader</button>" + "<button type='button' class='btn' data-packet-open aria-haspopup='dialog'>" + NTApp.icon("copy") + "Packet</button>" +
     "<button type='button' class='btn' id='copyChBtn'>" + NTApp.icon("copy") + "Copy chapter</button>" +
     "<button type='button' class='btn" + (read ? " primary" : "") + "' id='markReadBtn' aria-pressed='" + read + "' aria-label='" + (read ? "Remove read mark" : "Mark chapter as read") + "'>" +
     NTApp.icon("check") + (read ? "Marked read" : "Mark read") + "</button>" +
