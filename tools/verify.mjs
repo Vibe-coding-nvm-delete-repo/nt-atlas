@@ -77,7 +77,7 @@ function loadAppData() {
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\views-notes.js"]) {
+    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -130,9 +130,9 @@ function checkIndex() {
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
-    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
-    "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/app.js"];
+    "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-terms.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
   else fail(`script order/set mismatch: ${scripts.join(", ")}`);
   for (const s of scripts) if (!existsSync(join(ROOT, s))) fail(`missing asset: ${s}`);
@@ -234,7 +234,7 @@ function checkVerseNotes(app) {
   const keys = Object.keys(notes);
   const wanted = sectionKeySet(app, ["MAT", "MRK", "LUK", "JHN"]);
   const gospelTotal = wanted.size;
-  const validExtra = sectionKeySet(app, ["ACT", "ROM", "GAL", "1CO", "HEB", "JAS", "1PE", "2PE", "1JN", "2JN", "3JN", "JUD", "REV"]);
+  const validExtra = sectionKeySet(app, ["ACT", "ROM", "GAL", "1CO", "2CO", "EPH", "PHP", "COL", "1TH", "2TH", "1TI", "2TI", "TIT", "PHM", "HEB", "JAS", "1PE", "2PE", "1JN", "2JN", "3JN", "JUD", "REV"]);
   let bad = 0;
   for (const k of keys) if (verseNoteBad(k, notes, wanted, validExtra)) { fail(`verse note key/text bad: ${k}`); bad++; }
   const missing = [...wanted].filter((k) => !notes[k]);

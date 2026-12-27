@@ -1,19 +1,122 @@
 "use strict";
 window.NTApp = window.NTApp || {};
-/* Verse-by-verse notes card for the current chapter (Gospels). Keyed by section start verse. */
+/* Verse notes (US-011) + contested readings (US-019): NTApp.verseNotesCard() emits one note block
+   per Reader section (keyed "BOOK|chapter|startVerse", same keying as NTApp.VERSE_NOTES and
+   NTApp.CONTESTED). NTApp.placeInlineNotes() then moves each block directly under its verse group
+   in the chapter text, so context sits next to the text. Each note has its own show/hide button
+   and the card toolbar has a show/hide-all button; toggling only flips `hidden`/'aria-expanded'
+   in place (no re-render), so focus and scroll stay where they were. Contested sections also
+   render a "Readings differ here" block with both NTApp.CONTESTED readings and no verdict. */
+function noteRange(s) {
+  return s.start === s.end ? "v. " + s.start : "vv. " + s.start + "–" + s.end;
+}
+function noteBodyId(book, ch, start) {
+  return "vnote-body-" + book + "-" + ch + "-" + start;
+}
+function contestedBlock(c) {
+  var h = "<div class='vnote-contested'><p><b>Readings differ here.</b></p>";
+  if (c.a) h += "<p>" + NTApp.esc(c.a) + "</p>";
+  if (c.b) h += "<p>" + NTApp.esc(c.b) + "</p>";
+  h += "<p class='muted'>Teaching caution: present both readings with their texts first, and let the class weigh the evidence rather than settling it by assertion.</p>";
+  return h + "</div>";
+}
+function inlineNoteHtml(book, ch, s, note, contested) {
+  var bodyId = noteBodyId(book, ch, s.start);
+  var label = "Note: " + noteRange(s) + (s.title ? " · " + s.title : "") + (contested ? " · Readings differ here" : "");
+  var h = "<div class='vnote vnote-inline' data-note-start='" + s.start + "' data-note-end='" + s.end + "'>" +
+    "<p><button type='button' class='chip vnote-toggle' data-note-toggle='" + s.start + "' aria-expanded='false' aria-controls='" +
+    bodyId + "'>▸ " + NTApp.esc(label) + "</button></p><div class='vnote-body' id='" + bodyId + "' hidden>";
+  if (note) h += "<p><span class='vr'>" + noteRange(s) + "</span> " + (s.title ? "<b>" + NTApp.esc(s.title) + ".</b> " : "") + NTApp.esc(note) + "</p>";
+  if (contested) h += contestedBlock(contested);
+  return h + "</div></div>";
+}
+function chapterPreHtml(book, ch) {
+  var pre = "";
+  if (ch === 1) { if (NTApp.occasionHtml) pre += NTApp.occasionHtml(book); if (NTApp.genreGuideHtml && NTApp.GENRE_FOR_BOOK) pre += NTApp.genreGuideHtml(NTApp.GENRE_FOR_BOOK[book]); }
+  var gk = NTApp.GENRE_FOR_CHAPTER ? NTApp.GENRE_FOR_CHAPTER[book + "|" + ch] : null;
+  if (gk && NTApp.genreGuideHtml) pre += NTApp.genreGuideHtml(gk);
+  return pre;
+}
 NTApp.verseNotesCard = function () {
-  var notes = NTApp.VERSE_NOTES;
-  if (!notes) return "";
+  var notes = NTApp.VERSE_NOTES || {};
+  var contestedAll = NTApp.CONTESTED || {};
   var book = NTApp.state.book, ch = NTApp.state.ch;
-  var rows = "";
+  var rows = "", ids = [];
   NTApp.sections(book, ch).forEach(function (s) {
-    var note = notes[book + "|" + ch + "|" + s.start];
-    if (!note) return;
-    var range = s.start === s.end ? "v. " + s.start : "vv. " + s.start + "–" + s.end;
-    rows += "<div class='vnote'><span class='vr'>" + range + "</span><p><b>" + NTApp.esc(s.title) + ".</b> " + NTApp.esc(note) + "</p></div>";
+    var key = book + "|" + ch + "|" + s.start;
+    var note = notes[key], contested = contestedAll[key];
+    if (!note && !contested) return;
+    rows += inlineNoteHtml(book, ch, s, note, contested);
+    ids.push(noteBodyId(book, ch, s.start));
   });
-  if (!rows) return "";
-  return "<section class='card' aria-label='Verse by verse notes'><h3>Verse by verse</h3>" +
-    "<p class='muted'>Plain-language notes for each passage in this chapter — written for this app and informed by Keener, Carson, France, Fee, Wright and others.</p>" +
+  var pre = chapterPreHtml(book, ch);
+  if (!rows) return pre;
+  return pre + "<section class='card' id='verseNotesCard' aria-label='Verse by verse notes'><h3>Verse by verse</h3>" +
+    "<p class='muted'>Plain-language notes sit under each passage below — written for this app and informed by Keener, Carson, France, Fee, Wright and others. Use a note button, or the button here, to show or hide them.</p>" +
+    "<p><button type='button' class='btn' id='notesToggleBtn' aria-expanded='false' aria-controls='" + ids.join(" ") + "'>Show all notes</button></p>" +
     rows + "</section>";
 };
+function noteAnchorPara(textEl, endV) {
+  var sp = textEl.querySelector(".v[data-v='" + endV + "']");
+  return sp ? sp.closest("p") : null;
+}
+NTApp.placeInlineNotes = function () {
+  var card = document.getElementById("verseNotesCard");
+  var text = document.getElementById("chapterText");
+  if (!card || !text) return;
+  card.querySelectorAll("[data-note-start]").forEach(function (el) {
+    var p = noteAnchorPara(text, el.dataset.noteEnd);
+    if (p && p.parentNode) p.parentNode.insertBefore(el, p.nextSibling);
+  });
+};
+function setNoteOpen(btn, open) {
+  var id = btn.getAttribute("aria-controls");
+  var body = id ? document.getElementById(id) : null;
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+  btn.textContent = (open ? "▾ " : "▸ ") + (btn.dataset.label || "");
+  if (body) body.hidden = !open;
+}
+function syncMasterBtn() {
+  var master = document.getElementById("notesToggleBtn");
+  var btns = document.querySelectorAll("[data-note-toggle]");
+  if (!master) return;
+  var allOpen = btns.length > 0 && Array.prototype.every.call(btns, function (b) { return b.getAttribute("aria-expanded") === "true"; });
+  master.setAttribute("aria-expanded", allOpen ? "true" : "false");
+  master.textContent = allOpen ? "Hide all notes" : "Show all notes";
+}
+function toggleAllNotes(master) {
+  var open = master.getAttribute("aria-expanded") !== "true";
+  document.querySelectorAll("[data-note-toggle]").forEach(function (b) { setNoteOpen(b, open); });
+  master.setAttribute("aria-expanded", open ? "true" : "false");
+  master.textContent = open ? "Hide all notes" : "Show all notes";
+}
+NTApp.wireInlineNotes = function (root) {
+  var scope = root || document;
+  scope.querySelectorAll("[data-note-toggle]").forEach(function (b) {
+    if (b.dataset.wired) return; b.dataset.wired = "1";
+    b.dataset.label = b.textContent.replace(/^[▸▾]\s+/, "");
+    b.addEventListener("click", function () {
+      setNoteOpen(b, b.getAttribute("aria-expanded") !== "true");
+      syncMasterBtn();
+    });
+  });
+  var master = scope.querySelector("#notesToggleBtn");
+  if (master) master.addEventListener("click", function () { toggleAllNotes(master); });
+};
+function wrapRenderRead() {
+  if (!NTApp.renderRead || NTApp._notesWrapped) return;
+  NTApp._notesWrapped = true;
+  var origRenderRead = NTApp.renderRead;
+  NTApp.renderRead = function () {
+    origRenderRead();
+    NTApp.placeInlineNotes();
+    NTApp.wireInlineNotes(document.getElementById("view-read"));
+  };
+}
+/* views-read.js loads before this file, so renderRead already exists; the listener covers a
+   changed script order without a poll. Wrapping (instead of a re-render on toggle) is what keeps
+   focus and scroll untouched while notes move inline under their verse group. */
+wrapRenderRead();
+if (!NTApp._notesWrapped && typeof document !== "undefined" && document.addEventListener) {
+  document.addEventListener("DOMContentLoaded", wrapRenderRead);
+}

@@ -13,12 +13,13 @@ var VIEW_RENDERERS = {
   memorize: function () { NTApp.renderMemorize(); },
   plans: function () { NTApp.renderPlans(); },
   search: function () { NTApp.renderSearch(); },
-  missing: function () { NTApp.renderMissing(); }
+  missing: function () { NTApp.renderMissing(); },
+  symbols: function () { NTApp.renderSymbols(); }
 };
 var TAB_ICONS = {
   overview: "overview", read: "read", parallels: "compare", characters: "users",
   teachings: "bulb", places: "pin", doctrines: "sparkle", quotes: "scroll", memorize: "refresh",
-  plans: "calendar", search: "search", missing: "help"
+  plans: "calendar", search: "search", missing: "help", symbols: "crown"
 };
 NTApp.updateOverallProgress = function () {
   var el = document.getElementById("overallProgress");
@@ -112,6 +113,7 @@ NTApp.switchView = function (v, opts) {
   var focusPanel = !opts || opts.focusPanel !== false;
   NTApp.state.view = v;
   if (v !== "read" && NTApp.stopSpeech) NTApp.stopSpeech();
+  if (NTApp.closeTermPopover) NTApp.closeTermPopover(false);
   document.querySelectorAll("#tabs button").forEach(function (b) {
     b.setAttribute("aria-selected", b.dataset.view === v ? "true" : "false");
   });
