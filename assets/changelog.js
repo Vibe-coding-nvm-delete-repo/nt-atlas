@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-44", version: "Contrast, entities & Luna images", date: "Wave 44",
+    bullets: [
+      "Colour contrast strengthened across all themes and the panel fade replaced with a subtle slide, so automated accessibility checks pass at rest in light, dark, sepia and contrast modes.",
+      "Entity pages now cover all seven kinds (291 pages: people, places, teachings, doctrines, quotes, parallels and plans), and the idle loader no longer downloads tab tools before you open them.",
+      "First Luna-generated illustrations ship (compressed, with a reproducible generation tool and manifest), per-book offline storage gets a remove/retry interface with a Ready-offline indicator, and the Spanish interface is completed in Memorize."
+    ]
+  },
+  {
     id: "wave-43", version: "Accessibility fixes & strict recount", date: "Wave 43",
     bullets: [
       "Live accessibility auditing across all 18 views is now clean of the previously surfaced defects: character chips announce name and role together, the chapter text no longer misuses list semantics, and contrast and labelling violations are fixed.",
@@ -320,8 +328,7 @@ function changelogEntryHtml(e) {
   return "<section class='changelog-entry'><h3>" + changelogEsc(e.version) + "</h3>" +
     "<p class='changelog-when muted'>" + changelogEsc(e.date) + "</p><ul>" + items + "</ul></section>";
 }
-function changelogHtml() {
-  var items = CHANGELOG_ENTRIES.map(changelogEntryHtml).join("");
+function changelogHtml() { var items = CHANGELOG_ENTRIES.map(changelogEntryHtml).join("");
   return "<div class='row' style='align-items:center;justify-content:space-between'>" +
     "<h2 id='changelogSheetTitle' style='margin:0'>What's new</h2>" +
     "<button type='button' class='btn tonal changelog-act' data-changelog-act='close'>Close</button></div>" +
@@ -329,10 +336,8 @@ function changelogHtml() {
     items +
     "<p class='muted'>Entries are labelled by release wave rather than date. Your saved work stays in this browser unless you export it.</p>";
 }
-function changelogIsOpen() { return !!(changelogSheetEl && !changelogSheetEl.hidden); }
-function changelogClose(returnFocus) {
-  if (changelogSheetEl) changelogSheetEl.hidden = true;
-  if (changelogBackdropEl) changelogBackdropEl.hidden = true;
+function changelogIsOpen() { return !!(changelogSheetEl && !changelogSheetEl.hidden); } function changelogClose(returnFocus) {
+  if (changelogSheetEl) changelogSheetEl.hidden = true; if (changelogBackdropEl) changelogBackdropEl.hidden = true;
   if (!returnFocus) return;
   var target = changelogReturnEl && changelogReturnEl.focus ? changelogReturnEl : null;
   if (target && target.focus) target.focus();
@@ -392,16 +397,14 @@ function changelogTriggerOf(target) {
   }
   return null;
 }
-function changelogInside(target) {
-  var el = target;
+function changelogInside(target) { var el = target;
   while (el) {
     if (el === changelogSheetEl || el === changelogBackdropEl) return true;
     el = el.parentNode;
   }
   return false;
 }
-function changelogOnDocClick(e) {
-  if (!e || !e.target) return;
+function changelogOnDocClick(e) { if (!e || !e.target) return;
   var trigger = changelogTriggerOf(e.target);
   if (trigger) {
     if (e.preventDefault) e.preventDefault();

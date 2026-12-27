@@ -110,6 +110,14 @@ file a licence choice there).
    assets/icon-32.png, assets/icon-192.png, assets/icon-512.png,
    assets/icon-maskable-512.png, assets/apple-touch-icon.png).
    Licence-choice-pending for reuse, as with other original material.
+   The Luna images in assets/img-luna/ (manifest.json and the six
+   WebP files listed on the Row 8 map line below) were generated
+   with Luna 6.0 low (gpt-6-luna low) via tools/gen-luna-assets.mjs
+   from the prompts in tools/luna-prompts.json; the prompts and
+   sha256 hashes for each image are recorded in
+   assets/img-luna/manifest.json (prompts+hashes in manifest).
+   They are pending human review and not yet wired into views,
+   per that manifest.
    The only other tracked image files are the test baselines of
    row 16; every other image in the app is inline SVG drawn by the
    app itself (rows 8 and 11, the schematic map in
@@ -233,8 +241,12 @@ file a licence choice there).
     (row 8 generator), tools/server.mjs, tools/split-nt-data.mjs,
     tools/verify.mjs,
     tools/a11y-check.mjs, tools/e2e-smoke.mjs (row 16 generator),
-    tools/perf-baseline.mjs and tools/perf-throttled.mjs are this
-    app's own scripts, dependency-free apart from Node/Python
+    tools/perf-baseline.mjs, tools/perf-throttled.mjs,
+    tools/gen-luna-assets.mjs (Luna 6.0 low generator for the row 8
+    assets/img-luna/ images, from tools/luna-prompts.json) and
+    tools/luna-prompts.json (those images' prompts; prompts and
+    sha256 hashes are recorded in assets/img-luna/manifest.json)
+    are this app's own scripts, dependency-free apart from Node/Python
     standard libraries and the browser harness e2e-smoke.mjs can
     drive: licence-choice-pending for reuse (see LICENSE). Their
     generated outputs are mapped at row 19.
@@ -324,7 +336,14 @@ Row 6: assets/lectionary.js
 Row 7: assets/translation-links.js
 Row 8: assets/apple-touch-icon.png, assets/icon-16.png, assets/icon-192.png,
   assets/icon-32.png, assets/icon-512.png, assets/icon-maskable-512.png,
-  assets/icon.svg, assets/icons.js
+  assets/icon.svg, assets/icons.js,
+  assets/img-luna/app-icon-hero-book-dove.webp,
+  assets/img-luna/cover-revelation-throne-door.webp,
+  assets/img-luna/manifest.json,
+  assets/img-luna/manuscript-mark-pages-concept.webp,
+  assets/img-luna/medallion-peter-net.webp,
+  assets/img-luna/place-bethesda-pool-concept.webp,
+  assets/img-luna/scene-good-samaritan-road.webp
 Row 9: assets/bibliography.js
 Row 11: assets/illustrations.js
 Row 12: assets/ancient-excerpts.js
@@ -341,7 +360,8 @@ Row 16: assets/verse-hashes.json, tools/baselines/manifest.json,
   tools/baselines/read-john3-390x844.png,
   tools/baselines/search-390x844.png
 Row 17: tools/a11y-check.mjs, tools/build-data-pack.mjs, tools/build-data.py,
-  tools/e2e-smoke.mjs, tools/lighthouse-run.mjs, tools/make-icons.mjs,
+  tools/e2e-smoke.mjs, tools/gen-luna-assets.mjs,
+  tools/lighthouse-run.mjs, tools/luna-prompts.json, tools/make-icons.mjs,
   tools/merge-prerender.mjs, tools/perf-baseline.mjs,
   tools/perf-throttled.mjs, tools/prerender.mjs, tools/server.mjs,
   tools/split-nt-data.mjs, tools/static-api.mjs, tools/verify.mjs

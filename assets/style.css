@@ -2,9 +2,9 @@
 :root{
   color-scheme:light dark;
   --paper:#f5f5f7; --card:#ffffff; --card2:#ececef;
-  --ink:#161617; --muted:#5c5c62; --line:#e6e6ea; --line-strong:#6e6e76;
-  --accent:#0066cc; --accent-ink:#ffffff; --accent-soft:#e8f0fe;
-  --ok:#1e6f31; --mark:#cfe0fa;
+  --ink:#161617; --muted:#333336; --line:#e6e6ea; --line-strong:#6e6e76;
+  --accent:#003f7e; --accent-ink:#ffffff; --accent-soft:#e8f0fe;
+  --ok:#175c29; --mark:#cfe0fa;
   --header-bg:rgba(245,245,247,.92);
   --r-card:20px; --r-md:16px; --r-ctl:12px; --r-sm:10px;
   --tap:44px; --readfs:20px; --anchor-offset:150px;
@@ -14,16 +14,16 @@
 }
 [data-theme="dark"]{
   --paper:#111113; --card:#1c1c1e; --card2:#2c2c2e;
-  --ink:#f5f5f7; --muted:#a1a1a6; --line:#2c2c30; --line-strong:#85858c;
-  --accent:#2997ff; --accent-ink:#05203a; --accent-soft:#1a324d;
+  --ink:#f5f5f7; --muted:#c2c2c8; --line:#2c2c30; --line-strong:#85858c;
+  --accent:#2faeff; --accent-ink:#05203a; --accent-soft:#1a324d;
   --ok:#30c95e; --mark:#1d4e79;
   --header-bg:rgba(17,17,19,.92);
 }
 [data-theme="sepia"]{
   color-scheme:light;
   --paper:#f4ecd8; --card:#fbf5e6; --card2:#eadfc3;
-  --ink:#3b2f2f; --muted:#63503f; --line:#d3bf94; --line-strong:#77643f;
-  --accent:#8a4b12; --accent-ink:#ffffff; --accent-soft:#e8d9b0;
+  --ink:#3b2f2f; --muted:#403429; --line:#d3bf94; --line-strong:#77643f;
+  --accent:#5a310c; --accent-ink:#ffffff; --accent-soft:#e8d9b0;
   --ok:#33591a; --mark:#e3cf9a;
   --header-bg:rgba(244,236,216,.92);
 }
@@ -31,7 +31,7 @@
   color-scheme:light;
   --paper:#ffffff; --card:#ffffff; --card2:#e8e8e8;
   --ink:#000000; --muted:#1a1a1a; --line:#404040; --line-strong:#404040;
-  --accent:#00449e; --accent-ink:#ffffff; --accent-soft:#d6e4f5;
+  --accent:#00387f; --accent-ink:#ffffff; --accent-soft:#d6e4f5;
   --ok:#004d14; --mark:#9ec1f5;
   --header-bg:#ffffff;
 }
@@ -105,7 +105,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 h2[tabindex="-1"]:focus{outline:none}
 main{max-width:1180px;margin:0 auto;padding:22px 16px 84px}
 main>section:not([hidden]){animation:viewin .18s ease-out}
-@keyframes viewin{from{opacity:0}to{opacity:1}}
+@keyframes viewin{from{transform:translateY(4px)}to{transform:none}}
 footer{max-width:1180px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font-size:13px}
 h2{font-size:32px;font-weight:700;letter-spacing:-.028em;line-height:1.15;margin:10px 0 8px}
 h3{font-size:20px;font-weight:650;letter-spacing:-.015em;margin:6px 0 8px}
@@ -268,6 +268,7 @@ tbody tr:last-child td{border-bottom:none}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:8px 14px;min-width:var(--tap);min-height:var(--tap);font-size:14px;font-weight:550}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
 .chip[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.chip[aria-pressed="true"] .muted{color:inherit}
 .biglist{font-size:16.5px;line-height:1.65}
 .ratebar{display:inline-block;width:84px;height:8px;vertical-align:middle}
 .thbtn{background:none;border:none;color:inherit;font:inherit;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;padding:4px 6px;min-width:var(--tap);min-height:var(--tap);white-space:nowrap}
@@ -281,6 +282,11 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 @media (max-width:760px){
   :root{--anchor-offset:184px}
   .scrollx{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent)}
+  /* wave-44: per-book storage fits narrow screens so Remove is visible without horizontal scroll; desktop table (>760px) unchanged. */
+  .scrollx.book-storage-scrollx{-webkit-mask-image:none;mask-image:none}
+  .scrollx .book-storage-table{min-width:0}
+  .book-storage-table th,.book-storage-table td{padding:10px 6px;overflow-wrap:break-word}
+  .book-storage-table th:last-child,.book-storage-table td:last-child{white-space:nowrap}
   .hrow{gap:6px}
   .hrow>*{min-width:0}
   .hrow .iconbtn{min-width:var(--tap);min-height:var(--tap);flex:0 0 auto}
@@ -391,7 +397,7 @@ svg{max-width:100%}
 /* US-202 audit fixes (docs/a11y-checklist.md): dark accent-ink on accent 3.02->5.47,
    dark tonal/badge accent on accent-soft 4.33->6.10, light --ok darkened, control
    borders moved to --line-strong (>=3:1 vs adjacent fills in every theme). */
-[data-theme="dark"] .btn.tonal,[data-theme="dark"] .badge:not(.done){color:#6fb6ff}
+[data-theme="dark"] .btn.tonal,[data-theme="dark"] .badge:not(.done){color:#93c5ff}
 [data-theme="dark"] .chip[aria-pressed="true"],[data-theme="dark"] .tab-badge,[data-theme="dark"] [data-minor-band][aria-pressed="true"]{color:#05203a}
 .btn,.pill,.chip,.iconbtn,.bookcard,select,input[type=text],input[type=number],input[type=date],input[type=checkbox],textarea{border-color:var(--line-strong)}
 }

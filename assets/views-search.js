@@ -130,7 +130,7 @@ function collectResults(q, phraseWords) {
 }
 /* US-153 slice: lazy index. Built on first text-search submit (never on view open), in slices, cached after completion, discarded if the view goes away mid-build. Entries preserve collectResults scan order and precompute exactly the low/words/stems verseMatchesQuery derives, so results are identical. */
 var INDEX_SLICE = 250;
-var searchIndex = null, searchIndexBuild = null;
+var searchIndex = null, searchIndexBuild = null; var searchFetchedNote = "";
 NTApp.onBookDataLoaded = function () { searchIndex = null; if (searchIndexBuild) cancelSearchIndexBuild(); };
 NTApp.searchIndexReady = function () { return !!searchIndex; };
 function indexSourceRefs() { var refs = [];
@@ -425,7 +425,8 @@ function searchNoResultsHtml(parsed, q) {
   if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("search", { why: "No results for " + what + ". " + tip, actionHtml: act }); return fall + act;
 }
 function searchMissingBooks() { return NTApp.loadBookData && NTApp.bookDataLoaded && NTApp.NT_ORDER ? NTApp.NT_ORDER.filter(function (id) { return !NTApp.bookDataLoaded(id); }) : []; }
-function searchIncompleteHtml(failures) { return "<p class='muted' role='status'>Results incomplete — " + failures + " book(s) failed to load. Search again to retry the missing books.</p>"; }
+function searchBookName(id) { var b = NTApp.bookById ? NTApp.bookById(id) : null; return b && b.name ? b.name : id; }
+function searchIncompleteHtml(failures, failedIds) { var tail = ""; if (failedIds && failedIds.length) { var names = failedIds.map(searchBookName).join(", "); var btns = failedIds.map(function (id) { return " <button type='button' class='btn tonal' data-fetch-book='" + NTApp.esc(id) + "'>Fetch " + NTApp.esc(searchBookName(id)) + "</button>"; }).join(""); tail = " Not downloaded: " + NTApp.esc(names) + "." + btns; } return "<p class='muted' role='status'>Results incomplete — " + failures + " book(s) failed to load. Search again to retry the missing books." + tail + "</p>"; }
 function searchBooksStatusText(stage) { return "Loading book text to search… " + stage.loaded + "/" + stage.total + " books loaded"; }
 function updateSearchBooksStatus(stage) { if (stage.cancelled) return; var st = stage.statusEl;
   if (!st && stage.out && typeof stage.out.querySelector === "function") { try { st = stage.out.querySelector("[role='progressbar']"); stage.statusEl = st; } catch (e) { st = null; } }
@@ -454,21 +455,26 @@ function showSearchBooksProgress(stage) { if (stage.cancelled || !stage.out) ret
   if (!stage.statusEl) { stage.out.innerHTML = ""; if (!makeSearchBooksStatus(stage)) { showSearchBooksHtml(stage); return; } }
   if (stage.statusWrap && stage.out.appendChild) stage.out.appendChild(stage.statusWrap); updateSearchBooksStatus(stage); }
 function searchLoadBook(id) { try { return NTApp.loadBookData(id); } catch (e) { return Promise.reject(e); } }
-function searchRenderIncomplete(out, parsed, failures) { var res = [];
+function searchRenderIncomplete(out, parsed, failures, failedIds, fetchedNames) { var res = [];
   try { res = collectResults(parsed); } catch (e) { res = []; }
-  renderTextResults(out, parsed, res, failures); }
+  renderTextResults(out, parsed, res, failures, { failedIds: failedIds, fetchedNames: fetchedNames }); }
 function searchProceed(out, parsed, stage) { if (indexBuildStale(out)) return; if (stage && stage.cancelled) return;
-  if (stage && stage.failures > 0) { searchIndex = null; searchRenderIncomplete(out, parsed, stage.failures); return; }
+  searchFetchedNote = stage && stage.fetchedIds && stage.fetchedIds.length ? stage.fetchedIds.map(searchBookName).join(", ") : "";
+  if (stage && stage.failures > 0) { searchIndex = null; searchRenderIncomplete(out, parsed, stage.failures, stage.failedIds, searchFetchedNote ? searchFetchedNote.split(", ") : []); return; }
   if (searchIndex) renderTextResults(out, parsed, collectFromIndex(parsed)); else ensureSearchIndex(out, parsed); }
 function ensureSearchBooks(out, parsed) { var missing = searchMissingBooks(); var total = NTApp.NT_ORDER ? NTApp.NT_ORDER.length : 27;
-  var stage = { cancelled: false, failures: 0, loaded: total - missing.length, total: total, out: out, parsed: parsed, statusEl: null, statusWrap: null, cancelBtn: null };
+  var stage = { cancelled: false, failures: 0, failedIds: [], fetchedIds: [], loaded: total - missing.length, total: total, out: out, parsed: parsed, statusEl: null, statusWrap: null, cancelBtn: null };
   showSearchBooksProgress(stage);
-  Promise.all(missing.map(function (id) { return Promise.resolve(searchLoadBook(id)).then(function () { stage.loaded++; updateSearchBooksStatus(stage); }, function () { stage.failures++; updateSearchBooksStatus(stage); }); })).then(function () { searchProceed(out, parsed, stage); }); }
+  Promise.all(missing.map(function (id) { return Promise.resolve(searchLoadBook(id)).then(function () { stage.loaded++; stage.fetchedIds.push(id); updateSearchBooksStatus(stage); }, function () { stage.failures++; stage.failedIds.push(id); updateSearchBooksStatus(stage); }); })).then(function () { searchProceed(out, parsed, stage); }); }
 function showTextResults(out, q, phrase) { var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q), missing = NTApp.loadBookData ? searchMissingBooks() : [];
   if (searchIndex && !missing.length) { renderTextResults(out, parsed, collectFromIndex(parsed)); return; } if (missing.length) { ensureSearchBooks(out, parsed); return; } searchIndex = null; ensureSearchIndex(out, parsed); }
-function renderTextResults(out, parsed, res, failures) {
+function searchFetchedNames(extra) { var names = (extra && extra.fetchedNames && extra.fetchedNames.length) ? extra.fetchedNames : (searchFetchedNote ? searchFetchedNote.split(", ").filter(Boolean) : []); searchFetchedNote = ""; return names; }
+function wireFetchButtons(out, parsed) { out.querySelectorAll("[data-fetch-book]").forEach(function (btn) { btn.addEventListener("click", function () { var id = btn.getAttribute("data-fetch-book"); btn.disabled = true; btn.textContent = "Fetching " + searchBookName(id) + "…"; Promise.resolve(searchLoadBook(id)).then(function () { showTextResults(out, parsed); }, function () { btn.disabled = false; btn.textContent = "Fetch " + searchBookName(id) + " again"; if (NTApp.toast) NTApp.toast(searchBookName(id) + " still could not be downloaded — check your connection and try again."); }); }); }); }
+function renderTextResults(out, parsed, res, failures, extra) {
   var qText = parsed.phrases.length && !parsed.rest ? parsed.phrases.join(" ") : (parsed.rest || parsed.phrases.join(" "));
-  var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : ""; var html = (failures > 0 ? searchIncompleteHtml(failures) : "") + searchHeadHtml(res.length, capNote, parsed, qText);
+  var fetchedNames = searchFetchedNames(extra);
+  var fetchedHtml = fetchedNames.length ? "<p class='muted' role='status'>Fetched to search: " + NTApp.esc(fetchedNames.join(", ")) + " (these books were not downloaded before this search; they are now available offline).</p>" : "";
+  var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : ""; var html = (failures > 0 ? searchIncompleteHtml(failures, extra && extra.failedIds) : "") + fetchedHtml + searchHeadHtml(res.length, capNote, parsed, qText);
   res.forEach(function (r) {
     var short = r.t.length > 180 ? r.t.slice(0, 180) + "..." : r.t; html += "<div class='result'><button type='button' data-r='" + r.id + "|" + r.ch + "|" + r.v + "'>" +
       NTApp.esc(NTApp.refText(r.id, +r.ch, +r.v)) + "</button><span>" + highlightQuery(short, parsed) + "</span></div>";
@@ -485,4 +491,5 @@ function renderTextResults(out, parsed, res, failures) {
       var p = btn.dataset.schap.split("|"); NTApp.openBook(p[0], +p[1]);
     });
   });
+  wireFetchButtons(out, parsed);
 }

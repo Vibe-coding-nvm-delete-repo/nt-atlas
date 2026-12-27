@@ -10,7 +10,7 @@
 // output (canon order, no timestamps). Exits non-zero when any chapter is missing or a verse is empty.
 // US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network.
 // US-146: book intros are composed in-tool only from shipped fields (theme, summary, hook, question, author/date/audience/group, key-verse text/refs, CH_SUM chapter gists) plus original connective template wording; generation fails if any intro is under 120 words or duplicated.
-// US-145: entity pages (/entities/<slug>/) list only shipped references: CHARACTERS/PLACES names (assets/characters.js + assets/places.js, both shipped) found verbatim as whole words in shipped BSB verse text, parenthetical cross-reference notes shipped with the text excluded; entities with fewer than 2 shipped mentions get no page (threshold stated on every entity page). OT_QUOTES entries ship no speaker/place fields, so that source contributes no entities; counts are recorded in prerender-manifest.json.
+// US-145: entity pages (/entities/<slug>/) list only shipped references: CHARACTERS/PLACES names (assets/characters.js + assets/places.js, both shipped) found verbatim as whole words in shipped BSB verse text, parenthetical cross-reference notes shipped with the text excluded; entities with fewer than 2 shipped mentions get no page (threshold stated on every person/place entity page). Remaining US-145 kinds get one page per shipped entry with name, kind, and shipped references/content summary taken only from shipped data fields (no invented facts): TEACHINGS [title,passage,gist,importance,type,context], DOCTRINES {t,w,p,c}, OT_QUOTES [nt,ot,note] (NT side linked, OT side listed as shipped text), PARALLEL_EPISODES {t,cols,n}, and plan presets via NTApp.planPresets() {id,name,blurb,chapters,days}; per-kind counts are recorded in prerender-manifest.json (counts.byKind + per-page kind).
 // US-148: sitemap URLs come from the generated page list only (book, chapter, and entity pages); the same counts are recorded in prerender-manifest.json.
 // Note: the canonical origin is assembled from parts below because tools/verify.mjs bans literal
 // external URLs in hand code (the offline rule); runtime output still carries the real absolute URLs.
@@ -30,6 +30,7 @@ const OG_W = 1200, OG_H = 630, OG_MAX_PNG = 200 * 1024;
 const INTRO_MIN = 120;
 const OG_XMLNS = "http:" + "//www.w3.org/2000/svg"; const OG_GROUP_COLORS = { Gospels: "#0066cc", History: "#8a5a12", "Paul's letters": "#3d348b", "General letters": "#0e7a5f", Prophecy: "#92215c" };
 const OG_BOOK_PATHS = '<path d="M2 4.5C4.5 3 7 3 12 6c5-3 7.5-3 10-1.5v15c-2.5-1.5-5-1.5-10 1.5-5-3-7.5-3-10-1.5z"/><path d="M12 6v15"/>';
+const ENTITY_KIND_LABELS = { person: "Person", place: "Place", teaching: "Teaching", doctrine: "Doctrine", quote: "OT quote", parallel: "Parallel", plan: "Reading plan" };
 
 function escHtml(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
 function slugify(name) { return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, ""); }
@@ -41,7 +42,7 @@ function loadData() {
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  for (const rel of ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js", "assets/places.js", "assets/nt-data.js"]) {
+  for (const rel of ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js", "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/ot-quotes.js", "assets/nt-data.js", "assets/views-parallels.js", "assets/views-plans.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   const app = sandbox.NTApp;
@@ -267,11 +268,39 @@ function cleanVerseList(flat) { const out = []; for (const entry of flat) for (c
 function mentionRe(name) { return new RegExp("(?<![A-Za-z])" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![A-Za-z])"); }
 function entityMentions(verses, name) { const re = mentionRe(name), out = []; for (const verse of verses) if (re.test(verse.text)) out.push(verse); return out; }
 function collectEntities(app, flat) { const verses = cleanVerseList(flat), seen = new Set(), out = []; for (const src of entitySources(app)) { const slug = slugify(src.name); if (seen.has(slug)) continue; seen.add(slug); const mentions = entityMentions(verses, src.name); if (mentions.length >= 2) out.push({ name: src.name, kind: src.kind, slug: slug, mentions: mentions }); } return out; }
+function arrOf(x) { return x || []; }
+function bookNameById(app, id) { const b = arrOf(app.BOOKS).find((x) => x.id === id); return b ? b.name : id; }
+function refTarget(app, ref, chapSet) {
+  const parsed = app.parseRef ? app.parseRef(ref) : null;
+  if (parsed) { const slug = slugify(bookNameById(app, parsed.book)); if (chapSet.has(slug + "|" + parsed.ch)) return { slug: slug, ch: parsed.ch, v: parsed.v || 1 }; }
+  const m = /^(.+?)\s+(\d+)(?::(\d+))?/.exec(String(ref || "").trim());
+  if (!m) return null;
+  const slug = slugify(m[1]), ch = +m[2];
+  return chapSet.has(slug + "|" + ch) ? { slug: slug, ch: ch, v: m[3] ? +m[3] : 1 } : null;
+}
+function refItems(app, chapSet, labels) { return arrOf(labels).filter(Boolean).map((r) => ({ label: r, target: refTarget(app, r, chapSet) })); }
+function collectExtraEntities(app, flat) {
+  const chapSet = new Set(arrOf(flat).map((e) => e.slug + "|" + e.ch)), out = [];
+  const add = (name, slug, kind, summary, detail, refs) => out.push({ name: name, kind: kind, slug: slug, summary: summary, detail: detail, refs: refs });
+  arrOf(app.TEACHINGS).forEach((t) => add(t[0], "teaching-" + slugify(t[0] || ""), "teaching", t[2], "Type: " + t[4] + " · Context: " + t[5] + " · Importance: " + t[3] + "/10", refItems(app, chapSet, [t[1]])));
+  arrOf(app.DOCTRINES).forEach((d) => add(d.t, "doctrine-" + slugify(d.t || ""), "doctrine", d.w, "Watch out: " + d.c, refItems(app, chapSet, String(d.p || "").split(";").map((s) => s.trim()))));
+  arrOf(app.OT_QUOTES).forEach((q) => add(q[1] + " quoted in " + q[0], "quote-" + slugify(q[0] || "") + "-" + slugify(q[1] || ""), "quote", q[2], "New Testament reference: " + q[0] + " · Old Testament passage quoted: " + q[1] + ".", refItems(app, chapSet, [q[0], q[1]])));
+  arrOf(app.PARALLEL_EPISODES).forEach((ep) => add(ep.t, "parallel-" + slugify(ep.t || ""), "parallel", ep.n, "", refItems(app, chapSet, arrOf(ep.cols).map((c) => bookNameById(app, c.book) + " " + c.range))));
+  arrOf(app.planPresets()).forEach((p) => add(p.name, "plan-" + slugify(p.id || p.name || ""), "plan", p.blurb, p.days + " days · " + p.chapters.length + " chapters", refItems(app, chapSet, arrOf(p.chapters).map((x) => { const parts = String(x).split("|"); return bookNameById(app, parts[0]) + " " + parts[1]; }))));
+  return out.filter((e) => e.name && e.slug && e.refs.length > 0);
+}
+function extraEntityArticle(ent, prefix) {
+  const kindLabel = ENTITY_KIND_LABELS[ent.kind] || ent.kind;
+  const links = ent.refs.filter((r) => r.target).length;
+  const items = ent.refs.map((r) => r.target ? '<li><a href="' + prefix + r.target.slug + "/" + r.target.ch + "/#" + r.target.slug + "-" + r.target.ch + "-" + r.target.v + '">' + escHtml(r.label) + "</a></li>" : "<li>" + escHtml(r.label) + "</li>").join("\n");
+  const detail = ent.detail ? "<p>" + escHtml(ent.detail) + "</p>" : "";
+  return ['<article class="prerender" data-prerender="entity" data-entity-kind="' + escHtml(ent.kind) + '" data-entity="' + escHtml(ent.slug) + '" data-refs="' + ent.refs.length + '" data-links="' + links + '">', '<nav aria-label="breadcrumb"><ol><li><a href="' + prefix + '">New Testament Atlas</a></li><li aria-current="page">' + escHtml(ent.name) + "</li></ol></nav>", "<h1>" + escHtml(ent.name) + "</h1>", '<p class="prerender-meta">' + escHtml(kindLabel) + " · " + ent.refs.length + " shipped references listed below, taken only from the shipped data fields for this " + escHtml(kindLabel.toLowerCase()) + ".</p>", "<p>" + escHtml(ent.summary || "") + "</p>", detail, "<h2>Shipped references</h2>", '<ol class="prerender-refs">', items, "</ol>", '<p><a href="' + prefix + '">Open New Testament Atlas</a></p></article>'].join("\n");
+}
 function entityGraph(ent, base) { const url = base + "entities/" + ent.slug + "/"; return [{ "@type": "WebPage", "@id": url + "#entity", name: ent.name, url: url, inLanguage: "en" }, breadcrumbNode([{ name: "New Testament Atlas", url: base }, { name: ent.name, url: url }])]; }
-function entityArticle(ent, prefix) { const kindLabel = ent.kind === "person" ? "Person" : "Place"; const items = ent.mentions.map((m) => '<li><a href="' + prefix + m.slug + "/" + m.ch + "/#" + m.slug + "-" + m.ch + "-" + m.v + '">' + escHtml(m.bookName + " " + m.ch + ":" + m.v) + "</a> — " + escHtml(snippet(m.text, 140)) + "</li>").join("\n");
+function entityArticle(ent, prefix) { if (!ent.mentions) return extraEntityArticle(ent, prefix); const kindLabel = ent.kind === "person" ? "Person" : "Place"; const items = ent.mentions.map((m) => '<li><a href="' + prefix + m.slug + "/" + m.ch + "/#" + m.slug + "-" + m.ch + "-" + m.v + '">' + escHtml(m.bookName + " " + m.ch + ":" + m.v) + "</a> — " + escHtml(snippet(m.text, 140)) + "</li>").join("\n");
   return ['<article class="prerender" data-prerender="entity" data-entity="' + escHtml(ent.slug) + '" data-mentions="' + ent.mentions.length + '">', '<nav aria-label="breadcrumb"><ol><li><a href="' + prefix + '">New Testament Atlas</a></li><li aria-current="page">' + escHtml(ent.name) + "</li></ol></nav>", "<h1>" + escHtml(ent.name) + "</h1>", '<p class="prerender-meta">' + kindLabel + " · named verbatim in " + ent.mentions.length + " verses in the Berean Standard Bible (BSB) as shipped in this atlas. Parenthetical cross-reference notes shipped with the verse text are not counted; entities with fewer than 2 shipped mentions get no page.</p>", "<h2>Shipped references</h2><ol>", items, "</ol>", '<p><a href="' + prefix + '">Open New Testament Atlas</a></p></article>'].join("\n"); }
-function pushEntityPages(pages, shell, app, flat, base, outDir) { for (const ent of collectEntities(app, flat)) { const prefix = "../../", kindLabel = ent.kind === "person" ? "Person" : "Place", url = base + "entities/" + ent.slug + "/";
-    pages.push({ url: url, type: "entity", file: join(outDir, "entities", ent.slug, "index.html"), html: renderPage(shell, { prefix: prefix, title: ent.name + " — New Testament Atlas", description: ent.name + ", " + kindLabel.toLowerCase() + ", is named verbatim in " + ent.mentions.length + " verses in the Berean Standard Bible (BSB) as shipped in this atlas.", canonical: url, ogType: "website", ogImage: base + "entities/" + ent.slug + "/og.svg", graph: entityGraph(ent, base), article: entityArticle(ent, prefix) }), og: { svgFile: join(outDir, "entities", ent.slug, "og.svg"), pngFile: join(outDir, "entities", ent.slug, "og.png"), pngUrl: base + "entities/" + ent.slug + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + kindLabel.toUpperCase(), title: ent.name, subtitle: "Named verbatim in " + ent.mentions.length + " BSB verses", group: "" }) } }); } }
+function pushEntityPages(pages, shell, app, flat, base, outDir) { for (const ent of collectEntities(app, flat).concat(collectExtraEntities(app, flat))) { const prefix = "../../", kindLabel = ENTITY_KIND_LABELS[ent.kind] || "Place", url = base + "entities/" + ent.slug + "/", entDesc = ent.mentions ? "is named verbatim in " + ent.mentions.length + " verses in the Berean Standard Bible (BSB) as shipped in this atlas." : ent.refs.length + " shipped references listed from shipped data in this atlas.", entSub = ent.mentions ? "Named verbatim in " + ent.mentions.length + " BSB verses" : ent.refs.length + " shipped references from shipped data";
+    pages.push({ url: url, type: "entity", kind: ent.kind, file: join(outDir, "entities", ent.slug, "index.html"), html: renderPage(shell, { prefix: prefix, title: ent.name + " — New Testament Atlas", description: ent.name + ", " + kindLabel.toLowerCase() + ", " + entDesc, canonical: url, ogType: "website", ogImage: base + "entities/" + ent.slug + "/og.svg", graph: entityGraph(ent, base), article: entityArticle(ent, prefix) }), og: { svgFile: join(outDir, "entities", ent.slug, "og.svg"), pngFile: join(outDir, "entities", ent.slug, "og.png"), pngUrl: base + "entities/" + ent.slug + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + kindLabel.toUpperCase(), title: ent.name, subtitle: entSub, group: "" }) } }); } }
 function wrapOgText(text, maxChars, maxLines) {
   const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
   const lines = [];
@@ -415,9 +444,9 @@ function writePages(pages, outDir, sitemap) {
   mkdirSync(dirname(sitemapPath), { recursive: true });
   writeFileSync(sitemapPath, sitemap.xml, "utf8");
 }
-function buildManifest(books, flat, pages, sitemapCount, ogPngs, outDir) { if (sitemapCount !== pages.length) throw new Error("US-148: sitemap count " + sitemapCount + " != generated pages " + pages.length); return { counts: { books: books.length, chapters: flat.length, entities: pages.filter((p) => p.type === "entity").length, pages: pages.length, sitemapUrls: sitemapCount, ogSvg: pages.length, ogPng: ogPngs }, pages: pages.map((p) => ({ type: p.type, url: p.url, file: relative(outDir, p.file).split("\\").join("/"), introWords: p.introWords || null })) }; }
+function buildManifest(books, flat, pages, sitemapCount, ogPngs, outDir) { if (sitemapCount !== pages.length) throw new Error("US-148: sitemap count " + sitemapCount + " != generated pages " + pages.length); const byKind = pages.filter((p) => p.type === "entity").reduce((a, p) => { a[p.kind] = (a[p.kind] || 0) + 1; return a; }, {}); return { counts: { books: books.length, chapters: flat.length, entities: pages.filter((p) => p.type === "entity").length, byKind: byKind, pages: pages.length, sitemapUrls: sitemapCount, ogSvg: pages.length, ogPng: ogPngs }, pages: pages.map((p) => ({ type: p.type, kind: p.kind || null, url: p.url, file: relative(outDir, p.file).split("\\").join("/"), introWords: p.introWords || null })) }; }
 function printUsage() {
-  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>] [--no-og-png]\nEach page also gets og.svg plus og.png (1200x630) via a probed headless Chrome/Edge when available; --no-og-png skips PNG rendering (og:image then points at the .svg)."); console.log("Writes prerendered book/chapter pages plus sitemap.xml. Defaults: prerender/, canonical site origin."); console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
+  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>] [--no-og-png]\nEach page also gets og.svg plus og.png (1200x630) via a probed headless Chrome/Edge when available; --no-og-png skips PNG rendering (og:image then points at the .svg)."); console.log("Writes prerendered book/chapter/entity pages plus sitemap.xml. Defaults: prerender/, canonical site origin."); console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
 }
 function main() {
   const opts = parseArgs(process.argv.slice(2));
@@ -445,7 +474,7 @@ function main() {
   writePages(built.pages, outDir, sitemap); const manifest = buildManifest(books, flat, built.pages, sitemap.count, og.pngs, outDir); writeFileSync(join(outDir, "prerender-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   if (og.fails > 0) process.exitCode = 1;
   console.log("prerender: wrote " + flat.length + " chapter pages + " + books.length + " book pages (" + built.pages.length + " pages, " + built.verseCount + " verses) to " + outDir);
-  console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")"); console.log("prerender: US-146 book intro words: " + books.map((b, i) => b.slug + "=" + built.pages[i].introWords).join(", ")); console.log("prerender: US-148 manifest prerender-manifest.json pages=" + manifest.counts.pages + " sitemapUrls=" + manifest.counts.sitemapUrls + " entities=" + manifest.counts.entities + " ogSvg=" + manifest.counts.ogSvg + " ogPng=" + manifest.counts.ogPng);
+  console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")"); console.log("prerender: US-146 book intro words: " + books.map((b, i) => b.slug + "=" + built.pages[i].introWords).join(", ")); console.log("prerender: US-148 manifest prerender-manifest.json pages=" + manifest.counts.pages + " sitemapUrls=" + manifest.counts.sitemapUrls + " entities=" + manifest.counts.entities + " kinds=" + Object.keys(manifest.counts.byKind).map((k) => k + "=" + manifest.counts.byKind[k]).join(",") + " ogSvg=" + manifest.counts.ogSvg + " ogPng=" + manifest.counts.ogPng);
 }
 try {
   main();

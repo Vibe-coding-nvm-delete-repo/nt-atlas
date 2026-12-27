@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "batch": "batch-1",
+  "model": "gpt-6-luna",
+  "reasoningEffort": "low",
+  "styleTemplate": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP.",
+  "palette": ["#f5f5f7", "#ffffff", "#161617", "#5c5c62", "#0066cc", "#e8f0fe", "#ececef", "#e6e6ea"],
+  "assets": [
+    {
+      "id": "luna-001",
+      "slug": "app-icon-hero-book-dove",
+      "us": ["US-178", "US-181", "US-188"],
+      "slot": "hero/app-icon variant exploration (not a replacement for the committed SVG icon set until reviewed)",
+      "prompt": "An open book seen from the front in simple geometric flat shapes, with a small abstract dove descending above the book shown only as two curved wing arcs and a small circle head, no literal bird face detail, one accent-blue shape on a pale neutral background, centred composition with wide margins, square format",
+      "targetFormat": "webp",
+      "budgetKB": 40,
+      "maxWidth": 800,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-002",
+      "slug": "place-bethesda-pool-concept",
+      "us": ["US-041", "US-178", "US-179"],
+      "slot": "places groundwork concept for Pool of Bethesda (US-041 ship version still requires a licensed real photograph with photographer/archive credit; this concept must never be presented as that photograph)",
+      "prompt": "A rectangular stone pool of water seen from a slight angle surrounded on four sides by simple geometric colonnade arcs suggesting five porticoes, flat minimal shapes, calm blue water rectangle, pale stone arches, abstract architectural diagram style, no people, no text, wide format",
+      "targetFormat": "webp",
+      "budgetKB": 15,
+      "maxWidth": 600,
+      "licenceNote": "AI concept placeholder via gpt-6-luna low; US-041 acceptance needs a licensed real photo; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-003",
+      "slug": "manuscript-mark-pages-concept",
+      "us": ["US-041", "US-178", "US-179"],
+      "slot": "textual-variant groundwork concept for Mark 16 ending (US-041 ship version still requires a real manuscript facsimile with archive credit; this concept must never be presented as a facsimile)",
+      "prompt": "Two ancient parchment manuscript pages side by side, one slightly overlapping the other, drawn as simple flat geometric shapes with rows of short abstract ink strokes that are clearly decorative marks and not readable letters, a small accent-blue bookmark ribbon on one page, pale parchment tones with muted brown ink, no legible text of any kind, wide format",
+      "targetFormat": "webp",
+      "budgetKB": 15,
+      "maxWidth": 600,
+      "licenceNote": "AI concept placeholder via gpt-6-luna low; US-041 acceptance needs a licensed facsimile; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-004",
+      "slug": "cover-revelation-throne-door",
+      "us": ["US-184", "US-191"],
+      "slot": "book-cover motif thumbnail for Revelation (door/throne)",
+      "prompt": "A simple central throne shape formed from a few large geometric blocks with a tall arched doorway outline behind it emitting soft concentric arc rays, flat minimal symbolism, accent-blue arcs on pale neutral background, centred, generous margins, portrait format, no text",
+      "targetFormat": "webp",
+      "budgetKB": 12,
+      "maxWidth": 400,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-005",
+      "slug": "scene-good-samaritan-road",
+      "us": ["US-186"],
+      "slot": "reusable scene illustration for the Good Samaritan parable (Luke 10), reused across Read/Teachings/Plans once approved",
+      "prompt": "A winding road descending diagonally between two simple geometric hills toward a small distant town silhouette of flat rectangles, a tiny abstract donkey silhouette and a small cloaked figure in accent blue standing beside the road, flat minimal parable-scene symbolism, no faces, no text, wide format",
+      "targetFormat": "webp",
+      "budgetKB": 20,
+      "maxWidth": 800,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-006",
+      "slug": "medallion-peter-net",
+      "us": ["US-187", "US-191"],
+      "slot": "character medallion avatar motif for Peter (net), initials are added by the UI text fallback, not baked into the image",
+      "prompt": "A circular medallion containing a simple geometric fishing net made of crossing diagonal lines gathered at the top with a small accent-blue fish silhouette below, flat minimal icon inside a thin ring, pale neutral background, centred, square format, no text, no letters, no face",
+      "targetFormat": "webp",
+      "budgetKB": 8,
+      "maxWidth": 320,
+      "licenceNote": "AI-generated via gpt-6-luna low; symbolic motif only, not a claimed portrait; pending human review (US-180); not wired into views yet"
+    }
+  ]
+}

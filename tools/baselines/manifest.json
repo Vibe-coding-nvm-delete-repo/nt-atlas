@@ -5,8 +5,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "44f0b1fc1183504c77c1b0864126f8e0992dfbcf891a1f23367e8ed7ac225a1c",
-    "bytes": 81987,
+    "sha256": "23b91ece4cf1297e0bddac8d66836e539d7ae91ecd9c6ad60e448f2dc86d5e2d",
+    "bytes": 81921,
     "driver": "playwright-chromium"
   },
   "overview-390x844.png": {
@@ -15,8 +15,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "9a979fa2acfc07423bf0049382b3e546c8ffd12795d24fe599480ec2faa5d9b5",
-    "bytes": 49780,
+    "sha256": "87efb1420f5009385f2f132542d83f655306960dfb8fa511e101087042a8f00b",
+    "bytes": 49732,
     "driver": "playwright-chromium"
   },
   "read-john3-1280x900.png": {
@@ -25,8 +25,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "200943bf88002c2700da75057f9c91f0bbca7f43c1f6d11333346710e9ed3825",
-    "bytes": 131615,
+    "sha256": "28785d614927a70dae465bab731f2c68e885f3e4a03f5025102a41d5941c5e5c",
+    "bytes": 130024,
     "driver": "playwright-chromium"
   },
   "read-john3-390x844.png": {
@@ -35,8 +35,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "9c7f7313eaa52225de16e1ee9289c541faa85d6780cafab66677b0dd6a708076",
-    "bytes": 76248,
+    "sha256": "4aae263e17f050e1863c9b9d58e7d81524f4f80da9b091bf5b9eea184b4941f2",
+    "bytes": 75008,
     "driver": "playwright-chromium"
   },
   "memorize-390x844.png": {
@@ -45,8 +45,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "607fcbb133c3406d081a3db11edcf729e8c6e1df97e3d4c56f2ded7c99513641",
-    "bytes": 52051,
+    "sha256": "0ee0527ed51372ada6fae130b487186318737021688b6d80ebea90190064efeb",
+    "bytes": 51676,
     "driver": "playwright-chromium"
   },
   "search-390x844.png": {
@@ -55,8 +55,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "f8b5e6158c074bd0bbf3acbe42ea835ea8fa10756c4c516641dd135ca8c3420e",
-    "bytes": 52368,
+    "sha256": "cbef6a3c8f2406443b54287bac28c902ab8157fb7bfeb54b24ca7839f0312cba",
+    "bytes": 52071,
     "driver": "playwright-chromium"
   },
   "plans-390x844.png": {
@@ -65,8 +65,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "69df15aa9a99e45b146ce993b1acccc7777c011524951a8b1ec365fd1ff27392",
-    "bytes": 51460,
+    "sha256": "e72abe8046bd7bf5aab6c3501e7cefedb6e530b9f89a3e55284d218947ed7411",
+    "bytes": 51061,
     "driver": "playwright-chromium"
   }
 }
