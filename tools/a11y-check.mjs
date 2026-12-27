@@ -1,6 +1,6 @@
 // a11y-check.mjs — US-202 automated accessibility gate (static + live axe).
 // Usage: node tools/a11y-check.mjs [--static-only] [--url URL ...] [--port N]
-//        [--json PATH] [--max-findings N] [--first-view-only] [--axe-moderate-warn]
+//        [--json PATH] [--max-findings N] [--first-view-only] [--axe-moderate-warn] [--engine=chromium|firefox]   (env NT_E2E_ENGINE=chromium|firefox selects the axe-live engine; --engine= overrides it)
 // Exit: 0 = no FAIL, 1 = at least one rule FAIL. Axe-live critical/serious/moderate are FAIL by default (--axe-moderate-warn demotes moderate to WARN); SKIP (axe unavailable) never fails. Live run covers every tab view unless --url/--first-view-only.
 // Static layer scans markup literals in index.html, 404.html and assets/*.js
 // (the HTML generators). It cannot see runtime-assembled names, so such cases
@@ -14,17 +14,18 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const ROOT = resolve(join(fileURLToPath(new URL(".", import.meta.url)), ".."));
 const args = process.argv.slice(2);
-const opt = { staticOnly: false, urls: [], port: 0, json: null, maxFindings: 25, firstViewOnly: false, moderateWarn: false };
+const opt = { staticOnly: false, urls: [], port: 0, json: null, maxFindings: 25, firstViewOnly: false, moderateWarn: false, engine: (process.env.NT_E2E_ENGINE || "").trim().toLowerCase() || "chromium" };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === "--static-only" || a === "--no-axe") opt.staticOnly = true;
   else if (a === "--first-view-only") opt.firstViewOnly = true;
   else if (a === "--axe-moderate-warn") opt.moderateWarn = true;
+  else if (a.startsWith("--engine=")) opt.engine = a.slice("--engine=".length).trim().toLowerCase() || opt.engine;
   else if (a === "--url") opt.urls.push(args[++i]);
   else if (a === "--port") opt.port = Number(args[++i]) || 0;
   else if (a === "--json") opt.json = args[++i];
   else if (a === "--max-findings") opt.maxFindings = Math.max(1, Number(args[++i]) || 25);
-  else if (a === "--help" || a === "-h") { console.log("Usage: node tools/a11y-check.mjs [--static-only] [--url URL ...] [--port N] [--json PATH] [--max-findings N] [--first-view-only] [--axe-moderate-warn]"); process.exit(0); }
+  else if (a === "--help" || a === "-h") { console.log("Usage: node tools/a11y-check.mjs [--static-only] [--url URL ...] [--port N] [--json PATH] [--max-findings N] [--first-view-only] [--axe-moderate-warn] [--engine=chromium|firefox] (or env NT_E2E_ENGINE)"); process.exit(0); }
   else { console.error(`Unknown option: ${a}`); process.exit(1); }
 }
 const rel = (p) => p.slice(ROOT.length + 1).replace(/\\/g, "/");
@@ -362,19 +363,18 @@ function staticChecks() {
   for (const rule of rules) rule.status = rule.fail > 0 ? "FAIL" : "PASS";
   return { files: files.map(rel) };
 }
-// ---------- live axe layer (best-effort, needs playwright-core + Chrome + axe-core) ----------
+// ---------- live axe layer (best-effort, needs playwright-core + Chrome/Firefox + axe-core) ----------
 function browserCandidates() {
   const pf = process.env.ProgramFiles || "C:/Program Files", pf86 = process.env["ProgramFiles(x86)"] || "C:/Program Files (x86)", la = process.env.LOCALAPPDATA || "";
   return [process.env.A11Y_BROWSER, join(pf, "Google/Chrome/Application/chrome.exe"), join(pf86, "Google/Chrome/Application/chrome.exe"), join(la, "Google/Chrome/Application/chrome.exe"), join(pf, "Microsoft/Edge/Application/msedge.exe"), join(la, "Microsoft/Edge/Application/msedge.exe")].filter(Boolean);
 }
-function playwrightChrome() {
-  const pwDir = join(process.env.LOCALAPPDATA || "", "ms-playwright"); if (!existsSync(pwDir)) return null;
-  for (const d of readdirSync(pwDir)) for (const sub of ["chrome-win/chrome.exe", "chrome-win64/chrome.exe"]) { const p = join(pwDir, d, sub); if (existsSync(p)) return p; }
-  return null;
+function pwCacheBase() { return process.env.PLAYWRIGHT_BROWSERS_PATH || join(process.env.LOCALAPPDATA || "", "ms-playwright"); } function pwCacheNames() { const b = pwCacheBase(); return existsSync(b) ? readdirSync(b) : []; }
+function cachedExe(prefix, subs) { const b = pwCacheBase(); for (const d of pwCacheNames()) for (const s of subs) { const p = join(b, d, s); if (d.startsWith(prefix) && existsSync(p)) return p; } return ""; }
+function findBrowser(engine) {
+  if (engine === "firefox") return cachedExe("firefox-", ["firefox/firefox.exe", "firefox/firefox"]);
+  for (const c of browserCandidates()) if (existsSync(c)) return c; return cachedExe("chromium-", ["chrome-win64/chrome.exe", "chrome-win/chrome.exe", "chrome-linux/chrome"]) || cachedExe("chromium_headless_shell-", ["chrome-headless-shell-win64/chrome-headless-shell.exe", "chrome-linux/headless_shell.exe"]);
 }
-function findBrowser() {
-  for (const c of browserCandidates()) if (existsSync(c)) return c; return playwrightChrome();
-}
+function firefoxSkipReason() { const sys = join(process.env.ProgramFiles || "C:/Program Files", "Mozilla Firefox/firefox.exe"); return `no cached Playwright Firefox build (firefox-* absent; cache contains: ${pwCacheNames().join(", ") || "empty"}; system Firefox ${existsSync(sys) ? sys : "not found"} is never substituted for Playwright's patched build); install: npx playwright install firefox`; }
 const MIME_TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 function handleRequest(req, res) {
   try {
@@ -391,10 +391,11 @@ function resolveAxeDeps() {
   const req = createRequire(import.meta.url); let pw = null, axePath = null;
   try { pw = req("playwright-core"); } catch { try { pw = req("playwright"); } catch {} }
   try { axePath = req.resolve("axe-core"); } catch {}
-  const browserExe = findBrowser(); if (!pw) return { reason: "playwright-core/playwright not resolvable" };
+  if (!pw) return { reason: "playwright-core/playwright not resolvable" };
   if (!axePath) return { reason: "axe-core not resolvable" };
-  if (!browserExe) return { reason: "no Chrome/Edge/Chromium executable found" };
-  return { pw, axePath, browserExe };
+  if (opt.engine === "firefox") { const exe = findBrowser("firefox"); return exe ? { pw, axePath, browserExe: exe, engine: "firefox" } : { reason: firefoxSkipReason() }; }
+  const browserExe = findBrowser("chromium"); if (!browserExe) return { reason: "no Chrome/Edge/Chromium executable found" };
+  return { pw, axePath, browserExe, engine: "chromium" };
 }
 function axePageRun() {
   return window.axe.run(document, { resultTypes: ["violations"] }).then((r) => r.violations.map((v) => ({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.map((n) => ({ target: (n.target || []).join(" "), html: (n.html || "").slice(0, 160) })) })));
@@ -415,7 +416,7 @@ function collectViolations(violations, label, out) {
 function finishAxeRule(rule, out, urls, browserExe, runs) {
   rule.checked = out.checked; rule.fail = out.fail; rule.pass = out.pass; rule.warn = out.warn || 0; rule.findings = out.findings;
   rule.status = out.fail > 0 ? "FAIL" : rule.warn > 0 ? "WARN" : "PASS";
-  rule.reason = `ran axe-core on ${urls.length} page(s), ${runs} view run(s) via ${browserExe.indexOf("Edge") >= 0 ? "Edge" : "Chrome"}`;
+  rule.reason = `ran axe-core on ${urls.length} page(s), ${runs} view run(s) via ${browserExe.includes("firefox") ? "Firefox (Playwright cached)" : browserExe.indexOf("Edge") >= 0 ? "Edge" : "Chrome"}`;
 }
 const axeUrls = async () => { if (opt.urls.length) return { urls: opt.urls.slice(), srv: null };
   const s = await serve(); return { urls: [`http://127.0.0.1:${s.port}/`], srv: s.srv };
@@ -430,8 +431,7 @@ async function axeSwitchView(page, view) {
 const axeOnUrl = async (page, cdp, axeSource, url, out) => {
   await page.goto(url, { waitUntil: "load", timeout: 20000 });
   await page.waitForTimeout(800);
-  const inj = await cdp.send("Runtime.evaluate", { expression: axeSource, returnByValue: true });
-  if (inj.exceptionDetails) throw new Error(`axe inject failed: ${inj.exceptionDetails.text || "exception"}`);
+  if (cdp) { const inj = await cdp.send("Runtime.evaluate", { expression: axeSource, returnByValue: true }); if (inj.exceptionDetails) throw new Error(`axe inject failed: ${inj.exceptionDetails.text || "exception"}`); } else await page.evaluate(axeSource); // Firefox/Juggler has no CDP session: evaluate axe source as a protocol expression instead (same CSP bypass)
   await page.waitForFunction(() => typeof window.axe?.run === "function", null, { timeout: 10000 });
   const found = opt.urls.length || opt.firstViewOnly ? [] : await axeViewList(page);
   const runViews = found.length ? found : [null];
@@ -445,15 +445,16 @@ const axeRun = async () => {
   const rule = { id: "axe-live", status: "SKIP", checked: 0, pass: 0, fail: 0, warn: 0, dynamic: 0, findings: [], reason: "" };
   let browser = null, srv = null;
   try {
+    if (!["chromium", "firefox"].includes(opt.engine)) { rule.reason = `unknown engine "${opt.engine}" (valid: chromium, firefox; set NT_E2E_ENGINE or --engine=)`; return rule; }
     const deps = resolveAxeDeps();
     if (deps.reason) { rule.reason = deps.reason; return rule; }
     const axeSource = readFileSync(deps.axePath, "utf8");
     const served = await axeUrls(); srv = served.srv;
-    browser = await deps.pw.chromium.launch({ executablePath: deps.browserExe, headless: true, args: ["--disable-gpu"] });
+    browser = deps.engine === "firefox" ? await deps.pw.firefox.launch({ executablePath: deps.browserExe, headless: true }) : await deps.pw.chromium.launch({ executablePath: deps.browserExe, headless: true, args: ["--disable-gpu"] });
     const page = await browser.newPage();
     // CSP is script-src 'self' and blocks page-script injection; CDP
     // Runtime.evaluate is trusted tooling and bypasses CSP. Inject axe that way.
-    const cdp = await page.context().newCDPSession(page);
+    const cdp = deps.engine === "firefox" ? null : await page.context().newCDPSession(page);
     const out = { checked: 0, fail: 0, pass: 0, warn: 0, findings: [], seen: new Set() };
     let runs = 0;
     for (const url of served.urls) runs += await axeOnUrl(page, cdp, axeSource, url, out);

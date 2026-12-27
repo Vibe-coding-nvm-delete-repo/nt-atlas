@@ -39,7 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
-    id: "wave-48", version: "Book covers, motif legend & style gate", date: "Wave 48",
+    id: "wave-49", version: "All 27 covers & leaner boot", date: "Wave 49",
+    bullets: [
+      "Every book card now has cover art (27 books), the Search tab is fully translated to Spanish (1,011 interface strings), and five more non-essential scripts moved off the critical boot path (23 upfront).",
+      "Strict recount: 202 done, 26 feasible remainders, 25 blocked by design. Firefox legs now record honest environment skips with the engine switch wired in both test tools.",
+      "The worst palette-offending illustrations are being regenerated inside the locked palette; the automatic style check keeps failing honestly until they pass."
+    ]
+  },
+  { id: "wave-48", version: "Book covers, motif legend & style gate", date: "Wave 48",
     bullets: [
       "Book cards now carry generated cover art for the first sixteen books (lazy, with the existing motif fallback), chapter-head illustrations load eagerly as the likely largest paint, and non-essential diagnostics code moves off the critical boot path.",
       "A motif legend in Symbols lists every shipped illustration with its meaning, the image tool gains a human-review contact sheet and an automatic palette check (which currently fails several scenes honestly, recorded rather than hidden), and it still refuses to overwrite approved art."
@@ -65,16 +72,14 @@ var CHANGELOG_ENTRIES = [
   { id: "wave-43", version: "Accessibility fixes & strict recount", date: "Wave 43",
     bullets: [
       "Live accessibility auditing across all 18 views is now clean of the previously surfaced defects: character chips announce name and role together, the chapter text no longer misuses list semantics, and contrast and labelling violations are fixed.", "Hymn entries gained honest external-link slots (rendered only when a maintainer supplies a verified https address in the new hymn-urls.json — no invented links).", "A strict recount puts the programme at 192 of 253 stories fully done, with the feasible remainder, design-blocked and tooling-blocked sets itemised in docs/recount-wave43.md; the Luna image route works again via CLI, reopening illustration work." ] },
-  {
-    id: "wave-42", version: "Lazy activation & full Spanish reader", date: "Wave 42",
+  { id: "wave-42", version: "Lazy activation & full Spanish reader", date: "Wave 42",
     bullets: [
       "First load is dramatically lighter: only 29 core scripts load upfront and each tab's tools load when you open it; book text loads per-book on demand (first-paint payload cut by roughly three quarters).",
       "The Reader surfaces — help, chapter cards, flagged-passage prompts, co-reading bar and toasts — are now fully in Spanish too, completing the interface translation.",
       "Accessibility auditing now covers all 18 views live (landmark violations fixed), and the checker gained a verbatim-substring gate tying commentary claims to the underlying verse text."
     ]
   },
-  {
-    id: "wave-41", version: "Entity pages & lazy loading", date: "Wave 41",
+  { id: "wave-41", version: "Entity pages & lazy loading", date: "Wave 41",
     bullets: [
       "113 entity pages (people and places) join the published site: every person and place named in at least two verses gets a page listing each mention, all derived only from the shipped text.",
       "Search now builds its index lazily on your first search instead of when you open the tab, and the app gains per-tab view loaders and a per-book data loader (activation staged carefully so nothing reads empty text).",
@@ -193,8 +198,7 @@ var CHANGELOG_ENTRIES = [
       "An honest feasibility audit of every remaining story is published in the repo docs: 125 stories verified complete in code, 91 feasible tails scheduled, 12 waiting on illustration tooling, 25 blocked on decisions outside the codebase. Luna illustration generation was probed twice and is currently unavailable (provider start failure, then usage limit), so the illustration set waits on tooling."
     ]
   },
-  { id: "wave-21", version: "Word highlight, certificates & floating reader", date: "Wave 21",
-    bullets: [
+  { id: "wave-21", version: "Word highlight, certificates & floating reader", date: "Wave 21", bullets: [
       "While listening, the current word lights up in many browsers so your eyes can follow along word by word (verse highlighting everywhere else, unchanged).",
       "Settings gains Certificates (earned milestones you can print with your name), Reset one book (clear a single book after seeing exact counts), and a Floating reader that pops the chapter into picture-in-picture where supported.",
       "All settings and tab labels now translate with the language toggle, the audio popover surfaces pause/resume and voice choices, and parallel passages gained synoptic cross-references."

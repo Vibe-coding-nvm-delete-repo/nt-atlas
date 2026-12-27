@@ -1,8 +1,8 @@
 // Browser smoke harness for NT Atlas (US-163/US-192/US-193/US-194/US-204/US-205 slice).
-// Run: node tools/e2e-smoke.mjs [--mode=auto|playwright|cdp|http] [--base-url=URL] [--matrix[=engines]] [--engine=firefox] [--baseline]
+// Run: node tools/e2e-smoke.mjs [--mode=auto|playwright|cdp|http] [--base-url=URL] [--matrix[=engines]] [--engine=firefox] [--baseline]   (env NT_E2E_ENGINE=chromium|firefox selects that single engine, like --engine=; CLI flags override)
 // Spawns tools/server.mjs on a free port unless --base-url. Auto: Playwright/Puppeteer if installed, else raw CDP over found Chrome, else labelled HTTP fallback.
 // US-192 file:// leg (Playwright driver only): loads index.html via file://, visits all 18 views with per-view PASS/FAIL; SW/fetch-on-file failures there are labelled EXPECTED-FAIL verbatim, never hidden or counted as view failures.
-// --baseline captures committed PNG baselines to tools/baselines/ (every view at 1280x900+390x844; read is captured seeded as read-john3); default browser runs compare them (exact hash/dims, BRITTLE: no pngjs resolvable). --matrix runs each available engine (chromium/firefox/webkit), SKIP per unavailable engine; --matrix=<list> / --engine=<one> narrows it (US-194 Firefox pass: cached-binary probe evidence on SKIP, system Firefox never substituted for Playwright's patched build).
+// --baseline captures committed PNG baselines to tools/baselines/ (every view at 1280x900+390x844; read is captured seeded as read-john3); default browser runs compare them (exact hash/dims, BRITTLE: no pngjs resolvable). --matrix runs each available engine (chromium/firefox/webkit), SKIP per unavailable engine; --matrix=<list> / --engine=<one> / NT_E2E_ENGINE=<one> narrows it (US-194 Firefox pass: cached-binary probe evidence on SKIP, system Firefox never substituted for Playwright's patched build).
 // Exit 0 pass, 1 check failed, 2 harness/setup error. Smoke screenshots: OS temp folder.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -448,10 +448,10 @@ function runMatrix(pwMod, baseUrl, results, chromePath, engines) { return (async
 })(); }
 
 function parseArgs(argv) {
-  const out = { mode: "auto", baseUrl: "", baseline: false, matrix: false, engines: [] };
+  const envEngine = (process.env.NT_E2E_ENGINE || "").trim().toLowerCase(), out = { mode: "auto", baseUrl: "", baseline: false, matrix: !!envEngine, engines: envEngine ? [envEngine] : [] };
   for (const arg of argv) {
     if (arg.startsWith("--mode=")) out.mode = arg.slice("--mode=".length); if (arg.startsWith("--base-url=")) out.baseUrl = arg.slice("--base-url=".length);
-    if (arg === "--baseline") out.baseline = true; if (arg === "--matrix") out.matrix = true;
+    if (arg === "--baseline") out.baseline = true; if (arg === "--matrix") { out.matrix = true; out.engines = []; }
     if (arg.startsWith("--matrix=")) { out.matrix = true; out.engines = arg.slice("--matrix=".length).split(",").map((s) => s.trim()).filter(Boolean); }
     if (arg.startsWith("--engine=")) { out.matrix = true; out.engines = [arg.slice("--engine=".length).trim()]; }
   }

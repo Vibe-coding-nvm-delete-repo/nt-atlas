@@ -265,16 +265,31 @@ function chapterHeadMergeAlt() {
    1-2 Thessalonians, 1-2 Timothy; all 400x600 except 2 Timothy
    400x438) registered in LUNA_IMAGES below like the other covers,
    NOT wired: no caller yet, so the SVG book motifs remain the
-   rendered art at those slots. */
+   rendered art at those slots.
+   Luna batch-5 WebP concepts (luna-031..041, same manifest,
+   approved:false retained): the eleven covers still missing for
+   US-184 (Titus, Philemon, Hebrews, James, 1-2 Peter, 1-3 John,
+   Jude, plus the John Gospel eagle-wings cover, which no earlier
+   batch made) plus a bolder/darker regeneration of the Acts cover
+   (luna-019 prompt revised; wave-48 illegible verdict on the pale
+   original). All twelve were visually inspected and read clearly
+   at the 56px card size (400px wide, heights 438/500/600,
+   each <=12KB); the first John attempt merged into one crescent
+   and was regenerated once. All twelve are wired into
+   OV_BOOK_COVERS in views-overview.js (decorative alt=""), so all
+   27 overview book cards now show a cover thumbnail; the eleven
+   new covers are also registered in LUNA_IMAGES below (41 entries
+   total, which is what the motif legend in views-symbols.js
+   lists). Wiring is not approval: manifest approved:false stands. */
 var LUNA_IMAGES = {
-  bethesda: { file: "place-bethesda-pool-concept.webp", width: 600, height: 338, alt: "Illustration (concept): a rectangular stone pool surrounded by colonnade arcs suggesting five porticoes, recalling the Pool of Bethesda (John 5). Concept artwork, not a photograph of the site." },
+  bethesda: { file: "place-bethesda-pool-concept.webp", width: 600, height: 300, alt: "Illustration (concept): a rectangular stone pool surrounded by colonnade arcs suggesting five porticoes, recalling the Pool of Bethesda (John 5). Concept artwork, not a photograph of the site." },
   manuscript: { file: "manuscript-mark-pages-concept.webp", width: 600, height: 338, alt: "Illustration (concept): two manuscript pages side by side with abstract decorative ink marks and a bookmark ribbon, for the Mark 16 longer ending (16:9-20). Concept artwork, not a facsimile photograph." },
-  samaritan: { file: "scene-good-samaritan-road.webp", width: 800, height: 450, alt: "Illustration (concept): a winding road descending between hills toward a distant town, with a small donkey and a cloaked figure beside the road, recalling the Good Samaritan parable (Luke 10:25-37)." },
+  samaritan: { file: "scene-good-samaritan-road.webp", width: 800, height: 400, alt: "Illustration (concept): a winding road descending between hills toward a distant town, with a small donkey and a cloaked figure beside the road, recalling the Good Samaritan parable (Luke 10:25-37)." },
   peterMedallion: { file: "medallion-peter-net.webp", width: 320, height: 320, alt: "Illustration (concept): a circular medallion containing a fishing net gathered at the top with a small fish below, recalling Peter the fisherman. Symbolic motif, not a portrait." },
   appIcon: { file: "app-icon-hero-book-dove.webp", width: 800, height: 800, alt: "Illustration (concept): an open book with a small abstract dove above it." },
   revelationCover: { file: "cover-revelation-throne-door.webp", width: 400, height: 600, alt: "Illustration (concept): a throne shape before a tall arched doorway with soft rays, recalling Revelation." },
   paulMedallion: { file: "medallion-paul-road.webp", width: 320, height: 320, alt: "Illustration (concept): a circular medallion containing a winding road as a single S-curve ribbon running from the bottom of the ring to a small horizon dot at the top, recalling Paul's journeys. Symbolic motif, not a portrait." },
-  loaves: { file: "scene-loaves-and-fishes.webp", width: 800, height: 410, alt: "Illustration (concept): a woven basket with five round loaves on top and two small fish beside it, recalling the feeding of the five thousand (John 6). Concept artwork, not a photograph." },
+  loaves: { file: "scene-loaves-and-fishes.webp", width: 800, height: 400, alt: "Illustration (concept): a woven basket with five round loaves on top and two small fish beside it, recalling the feeding of the five thousand (John 6). Concept artwork, not a photograph." },
   sermon: { file: "scene-sermon-on-the-mount.webp", width: 800, height: 400, alt: "Illustration (concept): a broad low hill with rows of tiny seated figures and one small cloaked figure standing above them seen from behind, recalling the Sermon on the Mount (Matthew 5). Concept artwork, not a photograph." },
   teachingsSpot: { file: "spot-teachings-seedling-book.webp", width: 600, height: 338, alt: "Illustration (concept): a small seedling with two curved leaves rising from the centre of an open book, for the Teachings section. Concept artwork, not a photograph." },
   lukeCover: { file: "cover-luke-road.webp", width: 400, height: 600, alt: "Illustration (concept): a winding road of milestones receding toward a distant horizon arch, recalling the journey motif in Luke." },
@@ -285,7 +300,7 @@ var LUNA_IMAGES = {
   parallelsSpot: { file: "spot-parallels-two-columns.webp", width: 600, height: 338, alt: "Illustration (concept): two tall pale columns side by side bridged by an arc at the top, for the Parallels section. Concept artwork, not a photograph." },
   markCover: { file: "cover-mark-desert-dawn.webp", width: 400, height: 600, alt: "Illustration (concept): three layered desert dune arcs with a small dawn semicircle behind them, recalling Mark." },
   legendLampstand: { file: "legend-lampstand-motif.webp", width: 320, height: 320, alt: "Illustration (concept): a seven-branched lampstand with curved branches and one small flame above the centre cup." },
-  actsCover: { file: "cover-acts-wind-road.webp", width: 400, height: 600, alt: "Illustration (concept): three pale wind-stream arcs sweeping toward one small accent-blue teardrop flame above a short pale road receding to a horizon dot, recalling Acts." },
+  actsCover: { file: "cover-acts-wind-road.webp", width: 400, height: 600, alt: "Illustration (concept): one very large accent-blue flame teardrop over a wide dark road base, with three thick dark wind bands sweeping horizontally above it, recalling Acts. Regenerated bolder/darker in batch 5 after the wave-48 illegible verdict on the pale original." },
   romansCover: { file: "cover-romans-gate-columns.webp", width: 400, height: 600, alt: "Illustration (concept): two tall pale stone columns flanking a wide open archway gate with one small accent-blue circle above the arch centre, recalling Romans." },
   corinthians1Cover: { file: "cover-1corinthians-cross-waves.webp", width: 400, height: 600, alt: "Illustration (concept): one simple geometric cross in a muted stone tone standing above three wide accent-blue wavy wave bands, recalling 1 Corinthians." },
   corinthians2Cover: { file: "cover-2corinthians-clay-jar.webp", width: 400, height: 600, alt: "Illustration (concept): one large clay jar with one thin accent-blue light wedge ray shining from a small crack notch on its side, recalling 2 Corinthians." },
@@ -296,7 +311,18 @@ var LUNA_IMAGES = {
   thessalonians1Cover: { file: "cover-1thessalonians-trumpet-cloud.webp", width: 400, height: 600, alt: "Illustration (concept): one simple trumpet widening to a round bell circle below three stacked pale cloud arcs, with one small accent-blue sound arc at the bell mouth, recalling 1 Thessalonians." },
   thessalonians2Cover: { file: "cover-2thessalonians-watchtower.webp", width: 400, height: 600, alt: "Illustration (concept): one tall watchtower topped with a wider flat platform, with one small accent-blue teardrop lamp flame above the platform centre, recalling 2 Thessalonians." },
   timothy1Cover: { file: "cover-1timothy-chalice-flame.webp", width: 400, height: 600, alt: "Illustration (concept): one simple chalice with one wide cup semicircle on a short stem above a flat base bar, and one small accent-blue teardrop flame floating above the cup rim, recalling 1 Timothy." },
-  timothy2Cover: { file: "cover-2timothy-scroll-ribbon.webp", width: 400, height: 438, alt: "Illustration (concept): one horizontal scroll curling into two end roll circles with short abstract decorative stroke marks, below one small accent-blue vertical finish ribbon hanging from the scroll centre, recalling 2 Timothy." }
+  timothy2Cover: { file: "cover-2timothy-scroll-ribbon.webp", width: 400, height: 438, alt: "Illustration (concept): one horizontal scroll curling into two end roll circles with short abstract decorative stroke marks, below one small accent-blue vertical finish ribbon hanging from the scroll centre, recalling 2 Timothy." },
+  titusCover: { file: "cover-titus-palm-island.webp", width: 400, height: 600, alt: "Illustration (concept): one bold palm tree with five thick dark fronds standing on a wide island mound before one large accent-blue sun disc, recalling Titus." },
+  philemonCover: { file: "cover-philemon-sealed-letter.webp", width: 400, height: 438, alt: "Illustration (concept): one sealed letter envelope with thick dark outlines and one very large accent-blue heart sealed at its centre, recalling Philemon." },
+  hebrewsCover: { file: "cover-hebrews-curtain-anchor.webp", width: 400, height: 600, alt: "Illustration (concept): two thick dark curtain panels parted to reveal one large accent-blue disc of light above one bold dark anchor, recalling Hebrews." },
+  jamesCover: { file: "cover-james-mirror-star.webp", width: 400, height: 600, alt: "Illustration (concept): one large hand mirror with a thick dark oval outline and handle, with one large accent-blue four-point star beside it, recalling James." },
+  peter1Cover: { file: "cover-1peter-house-rock.webp", width: 400, height: 438, alt: "Illustration (concept): one bold house with an accent-blue door and cornerstone square standing on a wide dark rock base, recalling 1 Peter." },
+  peter2Cover: { file: "cover-2peter-lamp-star.webp", width: 400, height: 600, alt: "Illustration (concept): one standing lamp with a thick dark shade, stem and base, an accent-blue flame beneath the shade and a large accent-blue morning star above, recalling 2 Peter." },
+  johnEpistle1Cover: { file: "cover-1john-heart-light.webp", width: 400, height: 438, alt: "Illustration (concept): one very large accent-blue heart with a thick dark outline and short radiating light rays, recalling 1 John." },
+  johnEpistle2Cover: { file: "cover-2john-heart-gateway.webp", width: 400, height: 500, alt: "Illustration (concept): one thick dark gateway frame of two posts and a lintel with one large accent-blue heart hanging in its centre, recalling 2 John." },
+  johnEpistle3Cover: { file: "cover-3john-open-door.webp", width: 400, height: 600, alt: "Illustration (concept): one open doorway with a thick dark frame and door panel swung open, with an accent-blue wedge of light spilling out, recalling 3 John." },
+  judeCover: { file: "cover-jude-torch-wall.webp", width: 400, height: 600, alt: "Illustration (concept): one very large accent-blue torch flame on a short dark handle above a wide dark crenellated city wall, recalling Jude." },
+  johnGospelCover: { file: "cover-john-eagle-wings.webp", width: 400, height: 438, alt: "Illustration (concept): two distinct layered eagle wings of thick dark curved bands spreading from one small accent-blue diamond body above a large accent-blue dawn semicircle, recalling John." }
 };
 NTApp.LUNA_IMAGES = LUNA_IMAGES;
 function lunaImg(img, cls, style, prio) {

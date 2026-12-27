@@ -12,6 +12,9 @@ node tools/e2e-smoke.mjs --mode=http
 node tools/e2e-smoke.mjs --base-url=http://127.0.0.1:4173/
 node tools/e2e-smoke.mjs --matrix
 node tools/e2e-smoke.mjs --baseline
+NT_E2E_ENGINE=firefox node tools/e2e-smoke.mjs
+NT_E2E_ENGINE=chromium node tools/e2e-smoke.mjs
+NT_E2E_ENGINE=firefox node tools/a11y-check.mjs
 ```
 
 Exit codes: `0` all checks passed, `1` at least one check failed, `2`
@@ -21,7 +24,11 @@ unavailable). Flags: `--mode=auto|playwright|cdp|http` (default `auto`),
 `--matrix` (US-194: run the browser suite on each available engine),
 `--baseline` (US-193: capture committed baselines instead of comparing).
 `NT_E2E_CHROME` (or `CHROME_PATH`) can point at a Chrome/Chromium executable
-for the CDP and Puppeteer drivers.
+for the CDP and Puppeteer drivers. `NT_E2E_ENGINE=chromium|firefox` selects
+that single engine in both `e2e-smoke.mjs` (the `--engine=` matrix leg) and
+`a11y-check.mjs` (the axe-live leg, `--engine=` there too); CLI flags
+override the env var. An unknown value exits `2` in e2e-smoke and leaves
+axe-live `SKIP` with the unknown-engine reason in a11y-check.
 
 This complements, and never replaces, the headless gate: run `npm run verify`
 as well (see `CONTRIBUTING.md`, hard rule 5).
@@ -112,6 +119,17 @@ reported `SKIP`, never a pass, and the summary line states how many ran.
   engine name fails; the harness discovers the cached executable paths above
   and launches with `executablePath`. Probed launches: Chromium (cached
   1234) OK, WebKit (cached 2370) OK, Firefox unavailable.
+- Firefox re-probed 2026-12-27 for the `NT_E2E_ENGINE` pass: the cache above
+  still has **no `firefox-*` directory** (`playwright-core` 1.49.0 from
+  `C:\Users\chris\node_modules` expects firefox revision `1466`);
+  `firefox` is **not on PATH**; a system install **does** exist at
+  `C:\Program Files\Mozilla Firefox\firefox.exe` (the Program Files (x86)
+  and LocalAppData locations do not). That system build was launch-probed
+  once via `pw.firefox.launch({ executablePath })` and failed verbatim:
+  `browserType.launch: Target page, context or browser has been closed`
+  (Juggler pipe launch of the system exe). System Firefox is therefore not
+  a runnable substitute and is never substituted for Playwright's patched
+  build (same rule as the matrix probe).
 - `pngjs` and `pixelmatch` are **not** resolvable from the repo or the parent
   install (probed `ERR_MODULE_NOT_FOUND`). Pixel-tolerance diffing is
   therefore not available without adding a dependency; US-193 comparison is
@@ -163,6 +181,59 @@ passed; the summary line always states run/skipped counts. EPIC acceptance
 ("passes on all three engines from a clean checkout via `file://`") is not
 met: Firefox is unverified here, and the harness serves over HTTP via
 `tools/server.mjs`, not `file://` (US-192's `file://` variant remains open).
+
+### `NT_E2E_ENGINE` Firefox pass (2026-12-27)
+
+Both tools now honour `NT_E2E_ENGINE=chromium|firefox` (CLI `--engine=`
+overrides). Firefox is **absent** as a Playwright build on this machine
+(see probe above), so both Firefox legs ran once and recorded honest
+`SKIP`s with the probe evidence verbatim — never passes:
+
+```
+SKIP matrix firefox - SKIP: engine unavailable on this machine - no cached firefox build (cache C:\Users\chris\AppData\Local\ms-playwright contains: .links, chromium-1234, chromium_headless_shell-1234, chromium_headless_shell-1248, ffmpeg-1011, ffmpeg-1013, webkit-2370, winldd-1007; searched subpaths firefox/firefox.exe, firefox/firefox) (install: npx playwright install firefox; see docs/testing.md)
+E2E SMOKE: PASS (mode=matrix, 0/1 checks passed, 0 failed) MATRIX: attempted=1 run=0 skipped=1 engines=firefox (SKIP = engine binary unavailable here, NOT a pass)
+```
+
+```
+SKIP axe-live             checked=0 pass=0 fail=0 dynamic=0 (no cached Playwright Firefox build (firefox-* absent; cache contains: .links, chromium-1234, chromium_headless_shell-1234, chromium_headless_shell-1248, ffmpeg-1011, ffmpeg-1013, webkit-2370, winldd-1007; system Firefox C:\Program Files\Mozilla Firefox\firefox.exe is never substituted for Playwright's patched build); install: npx playwright install firefox)
+RESULT: PASS
+```
+
+The Firefox code paths are ready and reuse the existing legs: e2e runs the
+full browser suite via the matrix driver when a cached `firefox-*` build
+appears; a11y launches `pw.firefox` on the cached exe and injects axe via
+`page.evaluate(axeSource)` (protocol expression, same CSP bypass as the
+Chromium CDP path — Juggler has no CDP session). Neither Firefox path has
+run live yet; both stay `SKIP` until `npx playwright install firefox`
+provisions the cached build (a dependency decision — see Enabling below).
+Invalid env values are honest too: e2e exits `2` with
+`E2E SMOKE: ERROR unknown engine(s): bogus (valid engines: chromium,firefox,webkit)`;
+a11y reports axe-live `SKIP ... unknown engine "bogus"`.
+
+The Chromium env path was run once per tool as the control (2026-12-27):
+
+```
+E2E SMOKE: PASS (mode=matrix, 43/44 checks passed, 0 failed) MATRIX: attempted=1 run=1 skipped=0 engines=chromium (SKIP = engine binary unavailable here, NOT a pass)
+PASS axe-live             checked=0 pass=0 fail=0 dynamic=0 (ran axe-core on 1 page(s), 18 view run(s) via Chrome)
+```
+
+(The one non-pass in the Chromium e2e count is the labelled US-192
+`file://` EXPECTED-FAIL `SKIP` inside the file:// leg, not a failure. Note
+the env/matrix leg does not run the US-193 baseline compare; that stays
+single-mode only.)
+
+Clean-checkout matrix status (US-194 acceptance, honest):
+
+| Engine | This dev machine | Clean checkout (zero-dep) |
+| --- | --- | --- |
+| Chromium | PASS (cached 1234; incl. `file://` leg) | CDP leg only; Playwright needs install |
+| Firefox | SKIP (no cached build; both tools) | SKIP until `npx playwright install firefox` |
+| WebKit | PASS (cached 2370, earlier matrix) | SKIP until install |
+
+"Passes on all three engines from a clean checkout" is therefore **not
+met** and not claimed: Firefox is unverified everywhere until its cached
+build is provisioned, and a clean checkout has no Playwright cache at all
+(only the zero-dependency CDP Chromium leg runs there).
 
 ## US-204 keyboard journey
 
@@ -340,8 +411,11 @@ This slice is the smoke harness plus the checks above:
   US-193 above). Remaining views and a threshold diff need a decoder
   dependency decision.
 - US-194 (Chromium/Firefox/WebKit matrix): **partial** — `--matrix` runs
-  Chromium + WebKit green here; Firefox is `SKIP` (no cached build) and the
-  transport is HTTP, not `file://` (see US-194 above).
+  Chromium + WebKit green here; Firefox is `SKIP` (no cached build) in both
+  `e2e-smoke.mjs` and the `a11y-check.mjs` axe-live leg, with
+  `NT_E2E_ENGINE=chromium|firefox` wired into both (code paths ready,
+  Firefox legs unverified live — see US-194 above). The transport is HTTP
+  (with a Chromium `file://` leg), not a three-engine `file://` pass.
 - US-204 (keyboard-only journey): **partial+** — scripted synthetic-key
   journey covers skip link, Help dialog focus in/out, and `/` search focus,
   after pointer-driven read/search/grade checks; the Memorize grade leg is

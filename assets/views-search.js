@@ -1,5 +1,5 @@
 "use strict"; /* Search view: full-text substring search with group filter; also accepts a reference like "John 3" or "Romans 8:28". */
-window.NTApp = window.NTApp || {}; var FILTERS = ["All", "Gospels", "History", "Paul's letters", "General letters", "Prophecy"]; function filterChipsHtml() { return "<div class='pills' id='filterChips'>" + FILTERS.map(function (f) { return "<button type='button' class='chip' data-filter='" + NTApp.esc(f) + "' aria-pressed='" + (NTApp.state.searchFilter === f) + "'>" + NTApp.esc(f) + "</button>"; }).join("") + "</div>"; }
+window.NTApp = window.NTApp || {}; var FILTERS = ["All", "Gospels", "History", "Paul's letters", "General letters", "Prophecy"]; function filterChipsHtml() { return "<div class='pills' id='filterChips'>" + FILTERS.map(function (f) { return "<button type='button' class='chip' data-filter='" + NTApp.esc(f) + "' aria-pressed='" + (NTApp.state.searchFilter === f) + "'>" + NTApp.esc(f === "All" ? rT("search.filterAll", "All") : f) + "</button>"; }).join("") + "</div>"; } function rT(key, fallback) { if (typeof NTApp.t !== "function") return fallback; var v = NTApp.t(key); return v && v !== key ? v : fallback; }
 var DERIV_SUFFIXES = ["ingly", "edly", "ious", "ness", "ment", "ance", "ence", "ism", "ist", "dom", "est", "er", "ly"]; var INFL_SUFFIXES = [["ing", 3], ["ed", 3], ["ize", 3], ["er", 4], ["es", 4], ["s", 3], ["e", 3]]; var SEARCH_SYNONYMS = { faith: ["believ", "trust"], believ: ["faith", "trust"], trust: ["faith", "believ"], king: ["reign"], reign: ["king"], grac: ["favor"], favor: ["grac"], discipl: ["follow"], follow: ["discipl"]
 }; function stripSuffixOnce(s, suffixes, isPair) { for (var i = 0; i < suffixes.length; i++) { var suf = isPair ? suffixes[i][0] : suffixes[i]; var minRem = isPair ? suffixes[i][1] : 4; if (s.slice(-suf.length) === suf && s.length - suf.length >= minRem) { if (suf === "s" && s.slice(-3) === "ous") continue; return s.slice(0, s.length - suf.length); } } return s; }
 function izStrip(s, last) { if (s.slice(-2) !== "iz" || s.length - 2 < 3) return null; return last === "ed" || last === "ing" ? s.slice(0, s.length - 2) : null; }
@@ -147,8 +147,8 @@ function showShippedLoading(out, parsed) {
   if (!out) return;
   shippedLoadOut = out; shippedLoadParsed = parsed || null;
   var html = "<div class='row' aria-busy='true'>" +
-    "<span class='muted' role='progressbar' aria-busy='true' aria-live='off' aria-label='Loading search index'>Loading search index\u2026</span> " +
-    "<button type='button' class='btn tonal' data-shipped-cancel='1'>Cancel</button></div>";
+    "<span class='muted' role='progressbar' aria-busy='true' aria-live='off' aria-label='" + rT("search.loadingIndexAria", "Loading search index") + "'>" + rT("search.loadingIndex", "Loading search index…") + "</span> " +
+    "<button type='button' class='btn tonal' data-shipped-cancel='1'>" + rT("action.cancel", "Cancel") + "</button></div>";
   try { out.innerHTML = html; } catch (e) { return; }
   try {
     var btn = out.querySelector ? out.querySelector("[data-shipped-cancel]") : null;
@@ -164,7 +164,7 @@ function ensureShippedIndex(out, parsed, done) { if (shippedReady()) { done(true
   try { (doc.head || doc.body || doc.documentElement).appendChild(s); } catch (e) { settleShipped(false); } }
 function ensureShippedThen(out, parsed) { ensureShippedIndex(out, parsed, function (ok) { if (indexBuildStale(out)) return; if (ok && shippedReady()) { var res = collectFromShipped(parsed); if (res) { renderTextResults(out, parsed, res); scrollSoutIntoView(out); return; } } if (searchIndex && !searchMissingBooks().length) renderTextResults(out, parsed, collectFromIndex(parsed)); else ensureSearchIndex(out, parsed); }); }
 function indexStatusText(build) { var pct = build.total ? Math.floor(build.done * 100 / build.total) : 100;
-  return "Building index… " + pct + "% (" + build.done + "/" + build.total + " verses)"; }
+  return rT("search.buildingIndexPre", "Building index… ") + pct + "% (" + build.done + "/" + build.total + rT("search.buildingIndexSuffix", " verses)"); }
 function scrollSoutIntoView(out) { var el = out || null;
   if (!el && typeof document !== "undefined" && document.getElementById) el = document.getElementById("sout"); if (!el || typeof el.scrollIntoView !== "function") return;
   try { el.scrollIntoView({ block: "nearest" }); } catch (e) { try { el.scrollIntoView(); } catch (e2) {} } }
@@ -174,8 +174,8 @@ function makeIndexStatus(build) { var doc = typeof document !== "undefined" ? do
   if (!doc || typeof doc.createElement !== "function" || typeof build.out.appendChild !== "function") return false;
   var wrap = doc.createElement("div"); wrap.setAttribute("class", "row");
   var st = doc.createElement("span"); if (typeof st.setAttribute !== "function" || typeof wrap.appendChild !== "function") return false;
-  st.setAttribute("role", "progressbar"); st.setAttribute("aria-live", "off"); st.setAttribute("aria-valuemin", "0"); st.setAttribute("aria-label", "Building search index"); st.setAttribute("class", "muted");
-  var btn = doc.createElement("button"); btn.setAttribute("type", "button"); btn.setAttribute("class", "btn tonal"); btn.textContent = "Cancel";
+  st.setAttribute("role", "progressbar"); st.setAttribute("aria-live", "off"); st.setAttribute("aria-valuemin", "0"); st.setAttribute("aria-label", rT("search.buildingIndexAria", "Building search index")); st.setAttribute("class", "muted");
+  var btn = doc.createElement("button"); btn.setAttribute("type", "button"); btn.setAttribute("class", "btn tonal"); btn.textContent = rT("action.cancel", "Cancel");
   if (btn.addEventListener) btn.addEventListener("click", function () { cancelSearchIndexBuild(); });
   var ann = doc.createElement("span"); ann.setAttribute("aria-live", "polite"); ann.setAttribute("style", "position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden");
   wrap.appendChild(st); wrap.appendChild(btn); wrap.appendChild(ann); build.statusWrap = wrap; build.statusEl = st; build.cancelBtn = btn; build.announceEl = ann; return true; }
@@ -184,7 +184,7 @@ function updateIndexStatus(build) { var st = build.statusEl; if (!st) return;
   var pct = build.total ? Math.floor(build.done * 100 / build.total) : 100;
   if (indexAnnounceStep(build, pct)) { build.lastAnnouncedPct = pct; if (build.announceEl) build.announceEl.textContent = indexStatusText(build); } }
 function showIndexBuildingHtml(build) { var q = function (sel) { return build.out.querySelector ? build.out.querySelector(sel) : null; };
-  if (!q("[role='progressbar']")) build.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + build.total + "' aria-valuenow='" + build.done + "' aria-label='Building search index'>" + indexStatusText(build) + "</span> <button type='button' class='btn tonal' data-index-cancel='1'>Cancel</button><span aria-live='polite' data-index-announce='1' style='position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden'></span></div>";
+  if (!q("[role='progressbar']")) build.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + build.total + "' aria-valuenow='" + build.done + "' aria-label='" + rT("search.buildingIndexAria", "Building search index") + "'>" + indexStatusText(build) + "</span> <button type='button' class='btn tonal' data-index-cancel='1'>" + rT("action.cancel", "Cancel") + "</button><span aria-live='polite' data-index-announce='1' style='position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden'></span></div>";
   build.statusEl = q("[role='progressbar']"); build.announceEl = q("[data-index-announce]"); build.cancelBtn = q("[data-index-cancel]");
   if (build.cancelBtn && !build.cancelWired && build.cancelBtn.addEventListener) { build.cancelWired = true; build.cancelBtn.addEventListener("click", function () { cancelSearchIndexBuild(); }); }
   updateIndexStatus(build); }
@@ -195,7 +195,7 @@ function indexBuildStale(out) { if (typeof document === "undefined") return fals
   if (panel && panel.hidden) return true; if (out && document.contains && !document.contains(out)) return true; return false; }
 function cancelSearchIndexBuild() { if (!searchIndexBuild) return;
   var build = searchIndexBuild; build.cancelled = true; searchIndexBuild = null; if (!build.out || indexBuildStale(build.out)) return;
-  try { build.out.innerHTML = searchInitialHtml(); } catch (e) { build.out.innerHTML = "<p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28.</p>"; }
+  try { build.out.innerHTML = searchInitialHtml(); } catch (e) { build.out.innerHTML = "<p class='muted'>" + rT("search.initial", "No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here.") + "</p>"; }
   if (typeof NTApp !== "undefined" && NTApp.wireOpenChips) NTApp.wireOpenChips(build.out); }
 function scheduleIndexSlice(build) {
   var runSlice = function () { indexBuildSlice(build); };
@@ -264,7 +264,7 @@ function summaryResultsHtml(q) {
       if (verseMatchesQuery(sum, parsed)) hits.push({ book: b, ch: ch, sum: sum }); if (hits.length >= 10) return;
     }
   }); if (!hits.length) return "";
-  var h = "<h3 style='margin-top:16px'>Chapter summaries matching</h3>";
+  var h = "<h3 style='margin-top:16px'>" + rT("search.summariesMatching", "Chapter summaries matching") + "</h3>";
   hits.forEach(function (x) {
     h += "<div class='result'><button type='button' data-schap='" + x.book.id + "|" + x.ch + "'>" +
       NTApp.esc(x.book.name + " " + x.ch) + "</button> <span class='muted'>" + highlightQuery(x.sum, parsed) + "</span></div>"; });
@@ -353,7 +353,7 @@ function tryReference(q) { if (!NTApp.resolveRef) return false;
   if (!r) { var ot0 = searchOtRef(q); return ot0 ? { otRef: ot0 } : false; }
   if (r.ot) { var otF = searchOtRef(q); if (otF) return { otRef: otF }; var otF2 = searchOtRef("Psalms " + r.ch); return otF2 ? { otRef: otF2 } : false; } if (r.ambiguous) return r;
   if (!validRefTarget(r)) return false;
-  if (NTApp.toast) NTApp.toast("Opening " + resolvedLabel(r)); NTApp.openBook(r.book, r.ch, r.v);
+  if (NTApp.toast) NTApp.toast(rT("search.openingPre", "Opening ") + resolvedLabel(r)); NTApp.openBook(r.book, r.ch, r.v);
   return true;
 }
 function searchRefOutcome(code, out) {
@@ -362,16 +362,16 @@ function searchRefOutcome(code, out) {
   return false;
 }
 function searchRun(el, out) { var q = el.querySelector("#sq").value.trim().toLowerCase();
-  NTApp.state.searchQ = q; if (q.length < 2) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; } var parsed = splitQueryPhrases(q); if (parsed.phrases.length) { showTextResults(out, parsed); return; } if (!parsed.rest) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; } var code = tryReference(parsed.rest); if (searchRefOutcome(code, out)) return; if (NTApp.resolveGoto) { var gr = NTApp.resolveGoto(parsed.rest); if (gr && (/\d/.test(parsed.rest) || gr.verse) && NTApp.openBook) { NTApp.openBook(gr.book, gr.ch, gr.verse); return; } } if (parsed.rest.length < 3) { out.innerHTML = "<p class='muted'>Type at least 3 letters, or a reference like John 3.</p>"; return; }
+  NTApp.state.searchQ = q; if (q.length < 2) { out.innerHTML = "<p class='muted'>" + rT("search.type2", "Type at least 2 letters.") + "</p>"; return; } var parsed = splitQueryPhrases(q); if (parsed.phrases.length) { showTextResults(out, parsed); return; } if (!parsed.rest) { out.innerHTML = "<p class='muted'>" + rT("search.type2", "Type at least 2 letters.") + "</p>"; return; } var code = tryReference(parsed.rest); if (searchRefOutcome(code, out)) return; if (NTApp.resolveGoto) { var gr = NTApp.resolveGoto(parsed.rest); if (gr && (/\d/.test(parsed.rest) || gr.verse) && NTApp.openBook) { NTApp.openBook(gr.book, gr.ch, gr.verse); return; } } if (parsed.rest.length < 3) { out.innerHTML = "<p class='muted'>" + rT("search.type3", "Type at least 3 letters, or a reference like John 3.") + "</p>"; return; }
   showTextResults(out, parsed); }
 NTApp.renderSearch = function () {
   cancelSearchIndexBuild();
-  var el = document.getElementById("view-search"); el.innerHTML = "<h2 tabindex='-1'>Search every verse</h2>" + (NTApp.topicChipsHtml ? NTApp.topicChipsHtml() : "") +
-    "<p class='muted'>Try a word (love, faith, kingdom, grace, shepherd) or a reference (John 3, Romans 8:28 opens that chapter). Wrap words in &quot;double quotes&quot; for the exact phrase (&quot;born again&quot;). References can be abbreviated (Phil 4:13), slightly misspelled (Mathew 5), spoken (john three sixteen), or in Spanish or Arabic (Juan 3:16). Word forms count too: loved finds love, and faith also finds believe. Results cap at 200 - narrow your words or pick a group if you hit the cap.</p>" +
-    "<p class='row'><input type='text' id='sq' style='width:min(480px,100%)' placeholder='Word, phrase, or reference...' value='" +
-    NTApp.esc(NTApp.state.searchQ) + "' aria-label='Search text' aria-describedby='searchQuoteHint'> " +
-    "<button type='button' class='btn primary' id='sbtn'>Search</button></p>" +
-    "<p class='muted' id='searchQuoteHint'>Tip: put words in &quot;double quotes&quot; for an exact phrase — &quot;born again&quot; finds only those words together, in order. Add words outside the quotes, like &quot;born again&quot; Jesus, to require them too.</p>" +
+  var el = document.getElementById("view-search"); el.innerHTML = "<h2 tabindex='-1'>" + rT("search.title", "Search every verse") + "</h2>" + (NTApp.topicChipsHtml ? NTApp.topicChipsHtml() : "") +
+    "<p class='muted'>" + rT("search.help", "Try a word (love, faith, kingdom, grace, shepherd) or a reference (John 3, Romans 8:28 opens that chapter). Wrap words in &quot;double quotes&quot; for the exact phrase (&quot;born again&quot;). References can be abbreviated (Phil 4:13), slightly misspelled (Mathew 5), spoken (john three sixteen), or in Spanish or Arabic (Juan 3:16). Word forms count too: loved finds love, and faith also finds believe. Results cap at 200 - narrow your words or pick a group if you hit the cap.") + "</p>" +
+    "<p class='row'><input type='text' id='sq' style='width:min(480px,100%)' placeholder='" + rT("search.placeholder", "Word, phrase, or reference...") + "' value='" +
+    NTApp.esc(NTApp.state.searchQ) + "' aria-label='" + rT("search.inputAria", "Search text") + "' aria-describedby='searchQuoteHint'> " +
+    "<button type='button' class='btn primary' id='sbtn'>" + rT("action.search", "Search") + "</button></p>" +
+    "<p class='muted' id='searchQuoteHint'>" + rT("search.quoteHint", "Tip: put words in &quot;double quotes&quot; for an exact phrase — &quot;born again&quot; finds only those words together, in order. Add words outside the quotes, like &quot;born again&quot; Jesus, to require them too.") + "</p>" +
     filterChipsHtml() + "<div id='topicPanel'></div><div id='sout' aria-live='polite'>" + searchInitialHtml() + "</div>";
   var out = el.querySelector("#sout");
   function run() { searchRun(el, out); }
@@ -394,57 +394,57 @@ function searchAmbiguousHtml(r) {
     if (r.v && !NTApp.verseExists(id, r.ch, r.v)) return; var label = NTApp.bookById(id).name + " " + r.ch + (r.v ? ":" + r.v : "");
     btns += "<button type='button' class='chip' data-open='" + id + "|" + r.ch + (r.v ? "|" + r.v : "") + "'>" + NTApp.esc(label) + "</button> ";
   });
-  if (!btns) return "<p class='muted'>That reference does not exist in any of those books (chapter " + r.ch + (r.v ? ", verse " + r.v : "") + "). Check the chapter number and try again, for example with the full book name.</p>"; return "<p class='muted'>That abbreviation could be more than one book. Pick one:</p><p class='row'>" + btns + "</p>";
+  if (!btns) return "<p class='muted'>" + rT("search.ambigPre", "That reference does not exist in any of those books (chapter ") + r.ch + (r.v ? rT("search.ambigVersePre", ", verse ") + r.v : "") + rT("search.ambigSuffix", "). Check the chapter number and try again, for example with the full book name.") + "</p>"; return "<p class='muted'>" + rT("search.ambigPick", "That abbreviation could be more than one book. Pick one:") + "</p><p class='row'>" + btns + "</p>";
 }
 function searchOtNoteHtml(ot) {
-  if (!ot || !ot.key) return "<p><b>That reference is Old Testament — this atlas covers the New Testament.</b></p><p class='muted'>That reference cannot be opened here. Try a New Testament reference like John 3:16 in the search box above.</p>";
-  var ref = ot.name + " " + ot.ch + (ot.v ? ":" + ot.v : ""), got = otPickSugs(ot); if (!got.picked.length) return "<p><b>That reference is Old Testament — this atlas covers the New Testament.</b></p><p class='muted'>" + NTApp.esc(ref) + " is in the Old Testament, so it cannot be opened here. Try a New Testament reference like John 3:16 in the search box above.</p>";
+  if (!ot || !ot.key) return "<p><b>" + rT("search.otTitle", "That reference is Old Testament — this atlas covers the New Testament.") + "</b></p><p class='muted'>" + rT("search.otNoKey", "That reference cannot be opened here. Try a New Testament reference like John 3:16 in the search box above.") + "</p>";
+  var ref = ot.name + " " + ot.ch + (ot.v ? ":" + ot.v : ""), got = otPickSugs(ot); if (!got.picked.length) return "<p><b>" + rT("search.otTitle", "That reference is Old Testament — this atlas covers the New Testament.") + "</b></p><p class='muted'>" + NTApp.esc(ref) + rT("search.otEmptySuffix", " is in the Old Testament, so it cannot be opened here. Try a New Testament reference like John 3:16 in the search box above.") + "</p>";
   var quoteChips = got.quotes.map(otChipHtml).join(""), cureChips = got.picked.slice(got.quotes.length).map(otChipHtml).join("");
-  var h = "<p><b>That reference is Old Testament — this atlas covers the New Testament.</b></p>" + "<p class='muted'>" + NTApp.esc(ref) + " is in the Old Testament, so that reference cannot be opened here. The search box above still works — type a New Testament reference or word there.</p>"; if (quoteChips) { h += "<p class='muted'>Where the New Testament quotes or echoes " + NTApp.esc(ref) + ":</p><p class='row'>" + quoteChips + "</p>"; if (got.quotes[0] && got.quotes[0].note) h += "<p class='muted'>" + NTApp.esc(got.quotes[0].note) + "</p>"; }
-  if (cureChips) h += "<p class='muted'>New Testament passages to read instead:</p><p class='row'>" + cureChips + "</p>";
+  var h = "<p><b>" + rT("search.otTitle", "That reference is Old Testament — this atlas covers the New Testament.") + "</b></p>" + "<p class='muted'>" + NTApp.esc(ref) + rT("search.otNoteSuffix", " is in the Old Testament, so that reference cannot be opened here. The search box above still works — type a New Testament reference or word there.") + "</p>"; if (quoteChips) { h += "<p class='muted'>" + rT("search.otQuotesPre", "Where the New Testament quotes or echoes ") + NTApp.esc(ref) + ":</p><p class='row'>" + quoteChips + "</p>"; if (got.quotes[0] && got.quotes[0].note) h += "<p class='muted'>" + NTApp.esc(got.quotes[0].note) + "</p>"; }
+  if (cureChips) h += "<p class='muted'>" + rT("search.otInstead", "New Testament passages to read instead:") + "</p><p class='row'>" + cureChips + "</p>";
   return h;
 }
 function searchPhraseHeadHtml(count, capNote, phrase) { if (!count) return "";
-  return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phrase) + "' — exact contiguous phrase</p>";
+  return "<p class='muted'>" + count + capNote + rT("search.phraseResultsMid", " phrase result(s) for '") + NTApp.esc(phrase) + rT("search.phraseExactSuffix", "' — exact contiguous phrase") + "</p>";
 }
 function searchHeadHtml(count, capNote, parsed, q) {
-  if (!parsed.phrases.length) { return "<p class='muted'>" + count + capNote + " result(s) for '" + NTApp.esc(q) + "'</p>";
+  if (!parsed.phrases.length) { return "<p class='muted'>" + count + capNote + rT("search.resultsMid", " result(s) for '") + NTApp.esc(q) + "'</p>";
   }
   if (!parsed.rest && parsed.phrases.length === 1) return searchPhraseHeadHtml(count, capNote, parsed.phrases[0]); var phraseText = parsed.phrases.map(function (p) { return '"' + p + '"'; }).join(" ");
   if (!parsed.rest) {
-    return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phraseText) + "' — exact contiguous phrase</p>";
-  } return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phraseText) + "' + '" + NTApp.esc(parsed.rest) + "' — exact contiguous phrase plus every other word</p>";
+    return "<p class='muted'>" + count + capNote + rT("search.phraseResultsMid", " phrase result(s) for '") + NTApp.esc(phraseText) + rT("search.phraseExactSuffix", "' — exact contiguous phrase") + "</p>";
+  } return "<p class='muted'>" + count + capNote + rT("search.phraseResultsMid", " phrase result(s) for '") + NTApp.esc(phraseText) + "' + '" + NTApp.esc(parsed.rest) + rT("search.phrasePlusSuffix", "' — exact contiguous phrase plus every other word") + "</p>";
 }
-function searchInitialHtml() { var w = "No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here."; var a = "<p class='row'><button type='button' class='btn tonal' style='min-height:44px' data-open='JHN|1'>Open John 1</button></p>"; return typeof NTApp.emptyStateHtml === "function" ? NTApp.emptyStateHtml("search", { why: w, actionHtml: a }) : "<p class='muted'>" + w + "</p>" + a; }
+function searchInitialHtml() { var w = rT("search.initial", "No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here."); var a = "<p class='row'><button type='button' class='btn tonal' style='min-height:44px' data-open='JHN|1'>" + rT("search.openJohn1", "Open John 1") + "</button></p>"; return typeof NTApp.emptyStateHtml === "function" ? NTApp.emptyStateHtml("search", { why: w, actionHtml: a }) : "<p class='muted'>" + w + "</p>" + a; }
 function searchNoResultsHtml(parsed, q) {
   var what = parsed.phrases.length ? "'" + parsed.phrases.join("' '") + "'" + (parsed.rest ? " + '" + parsed.rest + "'" : "") : "'" + q + "'";
-  var tip = parsed.phrases.length ? "Try removing the quotes to search the words separately" + (parsed.rest ? ", drop some words," : "") + " or try shorter or different words." : "Try shorter or different words (one word instead of several), or a reference like John 3."; var st = " class='btn tonal' style='min-height:44px' data-r='";
-  var fall = "<p class='muted'>No results for " + NTApp.esc(what) + ". " + tip + "</p>", act = "<p class='muted'>Or start with a well-loved passage:</p><p class='row'><button type='button'" + st + "JHN|1|'>John 1</button> <button type='button'" + st + "ROM|8|'>Romans 8</button> <button type='button'" + st + "MAT|5|'>Matthew 5</button></p>";
-  if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("search", { why: "No results for " + what + ". " + tip, actionHtml: act }); return fall + act;
+  var tip = parsed.phrases.length ? rT("search.tipPhrasePre", "Try removing the quotes to search the words separately") + (parsed.rest ? rT("search.tipDrop", ", drop some words,") : "") + rT("search.tipSuffix", " or try shorter or different words.") : rT("search.tipPlain", "Try shorter or different words (one word instead of several), or a reference like John 3."); var st = " class='btn tonal' style='min-height:44px' data-r='";
+  var fall = "<p class='muted'>" + rT("search.noResultsPre", "No results for ") + NTApp.esc(what) + ". " + tip + "</p>", act = "<p class='muted'>" + rT("search.startWithPassage", "Or start with a well-loved passage:") + "</p><p class='row'><button type='button'" + st + "JHN|1|'>John 1</button> <button type='button'" + st + "ROM|8|'>Romans 8</button> <button type='button'" + st + "MAT|5|'>Matthew 5</button></p>";
+  if (typeof NTApp.emptyStateHtml === "function") return NTApp.emptyStateHtml("search", { why: rT("search.noResultsPre", "No results for ") + what + ". " + tip, actionHtml: act }); return fall + act;
 }
 function searchMissingBooks() { return NTApp.loadBookData && NTApp.bookDataLoaded && NTApp.NT_ORDER ? NTApp.NT_ORDER.filter(function (id) { return !NTApp.bookDataLoaded(id); }) : []; }
 function searchBookName(id) { var b = NTApp.bookById ? NTApp.bookById(id) : null; return b && b.name ? b.name : id; }
-function searchIncompleteHtml(failures, failedIds) { var tail = ""; if (failedIds && failedIds.length) { var names = failedIds.map(searchBookName).join(", "); var btns = failedIds.map(function (id) { return " <button type='button' class='btn tonal' data-fetch-book='" + NTApp.esc(id) + "'>Fetch " + NTApp.esc(searchBookName(id)) + "</button>"; }).join(""); tail = " Not downloaded: " + NTApp.esc(names) + "." + btns; } return "<p class='muted' role='status'>Results incomplete — " + failures + " book(s) failed to load. Search again to retry the missing books." + tail + "</p>"; }
-function searchBooksStatusText(stage) { return "Loading book text to search… " + stage.loaded + "/" + stage.total + " books loaded"; }
+function searchIncompleteHtml(failures, failedIds) { var tail = ""; if (failedIds && failedIds.length) { var names = failedIds.map(searchBookName).join(", "); var btns = failedIds.map(function (id) { return " <button type='button' class='btn tonal' data-fetch-book='" + NTApp.esc(id) + "'>" + rT("search.fetchPre", "Fetch ") + NTApp.esc(searchBookName(id)) + "</button>"; }).join(""); tail = rT("search.notDownloadedPre", " Not downloaded: ") + NTApp.esc(names) + "." + btns; } return "<p class='muted' role='status'>" + rT("search.incompletePre", "Results incomplete — ") + failures + rT("search.incompleteSuffix", " book(s) failed to load. Search again to retry the missing books.") + tail + "</p>"; }
+function searchBooksStatusText(stage) { return rT("search.loadingBooksPre", "Loading book text to search… ") + stage.loaded + "/" + stage.total + rT("search.booksLoadedSuffix", " books loaded"); }
 function updateSearchBooksStatus(stage) { if (stage.cancelled) return; var st = stage.statusEl;
   if (!st && stage.out && typeof stage.out.querySelector === "function") { try { st = stage.out.querySelector("[role='progressbar']"); stage.statusEl = st; } catch (e) { st = null; } }
-  if (!st) { if (stage.out && typeof stage.out.innerHTML === "string") stage.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + stage.total + "' aria-valuenow='" + stage.loaded + "' aria-label='Loading book text to search'>" + searchBooksStatusText(stage) + "</span> <button type='button' class='btn tonal' data-books-cancel='1'>Cancel</button></div>"; return; }
+  if (!st) { if (stage.out && typeof stage.out.innerHTML === "string") stage.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + stage.total + "' aria-valuenow='" + stage.loaded + "' aria-label='" + rT("search.loadingBooksAria", "Loading book text to search") + "'>" + searchBooksStatusText(stage) + "</span> <button type='button' class='btn tonal' data-books-cancel='1'>" + rT("action.cancel", "Cancel") + "</button></div>"; return; }
   if (typeof st.setAttribute === "function") { st.setAttribute("aria-valuemin", "0"); st.setAttribute("aria-valuemax", String(stage.total)); st.setAttribute("aria-valuenow", String(stage.loaded)); } st.textContent = searchBooksStatusText(stage); }
 function cancelSearchBooksStage(stage) { stage.cancelled = true;
   if (!stage.out || indexBuildStale(stage.out)) return;
-  try { stage.out.innerHTML = searchInitialHtml(); } catch (e) { stage.out.innerHTML = "<p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28.</p>"; }
+  try { stage.out.innerHTML = searchInitialHtml(); } catch (e) { stage.out.innerHTML = "<p class='muted'>" + rT("search.initial", "No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here.") + "</p>"; }
   if (typeof NTApp !== "undefined" && NTApp.wireOpenChips) NTApp.wireOpenChips(stage.out); }
 function makeSearchBooksStatus(stage) { var doc = typeof document !== "undefined" ? document : null;
   if (!doc || typeof doc.createElement !== "function" || typeof stage.out.appendChild !== "function") return false;
   var wrap = doc.createElement("div"); wrap.setAttribute("class", "row");
   var st = doc.createElement("span"); if (typeof st.setAttribute !== "function" || typeof wrap.appendChild !== "function") return false;
-  st.setAttribute("role", "progressbar"); st.setAttribute("aria-live", "off"); st.setAttribute("aria-valuemin", "0"); st.setAttribute("aria-label", "Loading book text to search"); st.setAttribute("class", "muted");
-  var btn = doc.createElement("button"); btn.setAttribute("type", "button"); btn.setAttribute("class", "btn tonal"); btn.textContent = "Cancel";
+  st.setAttribute("role", "progressbar"); st.setAttribute("aria-live", "off"); st.setAttribute("aria-valuemin", "0"); st.setAttribute("aria-label", rT("search.loadingBooksAria", "Loading book text to search")); st.setAttribute("class", "muted");
+  var btn = doc.createElement("button"); btn.setAttribute("type", "button"); btn.setAttribute("class", "btn tonal"); btn.textContent = rT("action.cancel", "Cancel");
   if (btn.addEventListener) btn.addEventListener("click", function () { cancelSearchBooksStage(stage); });
   else btn.onclick = function () { cancelSearchBooksStage(stage); };
   wrap.appendChild(st); wrap.appendChild(btn); stage.statusWrap = wrap; stage.statusEl = st; stage.cancelBtn = btn; return true; }
 function showSearchBooksHtml(stage) {
-  stage.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + stage.total + "' aria-valuenow='" + stage.loaded + "' aria-label='Loading book text to search'>" + searchBooksStatusText(stage) + "</span> <button type='button' class='btn tonal' data-books-cancel='1'>Cancel</button></div>";
+  stage.out.innerHTML = "<div class='row'><span class='muted' role='progressbar' aria-live='off' aria-valuemin='0' aria-valuemax='" + stage.total + "' aria-valuenow='" + stage.loaded + "' aria-label='" + rT("search.loadingBooksAria", "Loading book text to search") + "'>" + searchBooksStatusText(stage) + "</span> <button type='button' class='btn tonal' data-books-cancel='1'>" + rT("action.cancel", "Cancel") + "</button></div>";
   var q = typeof stage.out.querySelector === "function" ? function (sel) { return stage.out.querySelector(sel); } : function () { return null; };
   stage.statusEl = q("[role='progressbar']"); stage.cancelBtn = q("[data-books-cancel]");
   if (stage.cancelBtn && stage.cancelBtn.addEventListener) stage.cancelBtn.addEventListener("click", function () { cancelSearchBooksStage(stage); });
@@ -467,12 +467,12 @@ function ensureSearchBooks(out, parsed) { var missing = searchMissingBooks(); va
 function showTextResults(out, q, phrase) { var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q), missing = NTApp.loadBookData ? searchMissingBooks() : [];
   if (searchIndex && !missing.length) { renderTextResults(out, parsed, collectFromIndex(parsed)); return; } if (!missing.length && shippedReady()) { var sres = collectFromShipped(parsed); if (sres) { renderTextResults(out, parsed, sres); return; } } if (missing.length) { ensureSearchBooks(out, parsed); return; } searchIndex = null; ensureShippedThen(out, parsed); }
 function searchFetchedNames(extra) { var names = (extra && extra.fetchedNames && extra.fetchedNames.length) ? extra.fetchedNames : (searchFetchedNote ? searchFetchedNote.split(", ").filter(Boolean) : []); searchFetchedNote = ""; return names; }
-function wireFetchButtons(out, parsed) { out.querySelectorAll("[data-fetch-book]").forEach(function (btn) { btn.addEventListener("click", function () { var id = btn.getAttribute("data-fetch-book"); btn.disabled = true; btn.textContent = "Fetching " + searchBookName(id) + "…"; Promise.resolve(searchLoadBook(id)).then(function () { showTextResults(out, parsed); }, function () { btn.disabled = false; btn.textContent = "Fetch " + searchBookName(id) + " again"; if (NTApp.toast) NTApp.toast(searchBookName(id) + " still could not be downloaded — check your connection and try again."); }); }); }); }
+function wireFetchButtons(out, parsed) { out.querySelectorAll("[data-fetch-book]").forEach(function (btn) { btn.addEventListener("click", function () { var id = btn.getAttribute("data-fetch-book"); btn.disabled = true; btn.textContent = rT("search.fetchingPre", "Fetching ") + searchBookName(id) + "…"; Promise.resolve(searchLoadBook(id)).then(function () { showTextResults(out, parsed); }, function () { btn.disabled = false; btn.textContent = rT("search.fetchPre", "Fetch ") + searchBookName(id) + rT("search.fetchAgainSuffix", " again"); if (NTApp.toast) NTApp.toast(searchBookName(id) + rT("search.fetchStillSuffix", " still could not be downloaded — check your connection and try again.")); }); }); }); }
 function renderTextResults(out, parsed, res, failures, extra) {
   var qText = parsed.phrases.length && !parsed.rest ? parsed.phrases.join(" ") : (parsed.rest || parsed.phrases.join(" "));
   var fetchedNames = searchFetchedNames(extra);
-  var fetchedHtml = fetchedNames.length ? "<p class='muted' role='status'>Fetched to search: " + NTApp.esc(fetchedNames.join(", ")) + " (these books were not downloaded before this search; they are now available offline).</p>" : "";
-  var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : ""; var html = (failures > 0 ? searchIncompleteHtml(failures, extra && extra.failedIds) : "") + fetchedHtml + searchHeadHtml(res.length, capNote, parsed, qText);
+  var fetchedHtml = fetchedNames.length ? "<p class='muted' role='status'>" + rT("search.fetchedPre", "Fetched to search: ") + NTApp.esc(fetchedNames.join(", ")) + rT("search.fetchedSuffix", " (these books were not downloaded before this search; they are now available offline).") + "</p>" : "";
+  var capNote = res.length >= 200 ? rT("search.capNote", "+ (cap reached - narrow the words or pick a group)") : ""; var html = (failures > 0 ? searchIncompleteHtml(failures, extra && extra.failedIds) : "") + fetchedHtml + searchHeadHtml(res.length, capNote, parsed, qText);
   res.forEach(function (r) {
     var short = r.t.length > 180 ? r.t.slice(0, 180) + "..." : r.t; html += "<div class='result'><button type='button' data-r='" + r.id + "|" + r.ch + "|" + r.v + "'>" +
       NTApp.esc(NTApp.refText(r.id, +r.ch, +r.v)) + "</button><span>" + highlightQuery(short, parsed) + "</span></div>";
