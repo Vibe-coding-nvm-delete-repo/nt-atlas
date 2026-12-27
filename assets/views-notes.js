@@ -34,6 +34,7 @@ function inlineNoteHtml(book, ch, s, note, contested, difficult, variant) {
   if (contested) h += contestedBlock(contested);
   if (difficult) h += difficultBlock(difficult);
   if (variant) h += variant;
+
   return h + "</div></div>";
 }
 function paulTimelineHtml(book) {
@@ -41,12 +42,21 @@ function paulTimelineHtml(book) {
   if (pauls.indexOf(book) < 0 || !NTApp.chronologyHtml) return "";
   return "<details class='card no-print'><summary><b>Paul's life timeline - where this letter fits</b></summary>" + NTApp.chronologyHtml(book) + "</details>";
 }
+function allusionsDetailsHtml(book) {
+  if (!NTApp.allusionsHtml) return "";
+  var ah = NTApp.allusionsHtml(book);
+  if (!ah) return "";
+  var name = NTApp.bookById ? NTApp.bookById(book).name : book;
+  return "<details class='card no-print'><summary><b>Allusions woven through " + NTApp.esc(name) + "</b></summary>" + ah + "</details>";
+}
 function ch1ExtrasHtml(book, hasChapterGenre) {
   var pre = "";
   if (NTApp.occasionHtml) pre += NTApp.occasionHtml(book);
   if (!hasChapterGenre && NTApp.genreGuideHtml && NTApp.GENRE_FOR_BOOK) pre += NTApp.genreGuideHtml(NTApp.GENRE_FOR_BOOK[book]);
   if (NTApp.outlineHtml) pre += NTApp.outlineHtml(book);
   if (NTApp.uniquesHtml) pre += NTApp.uniquesHtml(book);
+  if (NTApp.itineraryHtml) pre += NTApp.itineraryHtml(book);
+  pre += allusionsDetailsHtml(book);
   pre += paulTimelineHtml(book);
   if (NTApp.biblioHtml) pre += NTApp.biblioHtml(book);
   return pre;
@@ -58,6 +68,7 @@ function chapterPreHtml(book, ch) {
   if (gk && NTApp.genreGuideHtml) pre += NTApp.genreGuideHtml(gk);
   if (NTApp.bgCardsHtml) pre += NTApp.bgCardsHtml(book, ch);
   if (NTApp.excerptsHtml) pre += NTApp.excerptsHtml(book, ch);
+  if (NTApp.genealogyHtml && ((book === "MAT" && ch === 1) || (book === "LUK" && ch === 3))) pre += NTApp.genealogyHtml(book);
   return pre;
 }
 NTApp.verseNotesCard = function () {

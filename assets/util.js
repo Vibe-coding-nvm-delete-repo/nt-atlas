@@ -279,7 +279,8 @@ NTApp.refChip = function (text) {
 NTApp.wireOpenChips = function (root) {
   root.querySelectorAll("[data-open]").forEach(function (b) {
     if (b.dataset.chipWired) return; b.dataset.chipWired = "1";
-    b.addEventListener("click", function () {
+    b.addEventListener("click", function (e) {
+      e.preventDefault(); e.stopPropagation();
       var p = b.dataset.open.split("|");
       NTApp.openBook(p[0], +p[1], p[2] ? +p[2] : undefined); var fv = p[2] ? document.querySelector("#view-read .v[data-v='" + p[2] + "']") : document.querySelector("#view-read .v"); if (fv) fv.focus();
     });

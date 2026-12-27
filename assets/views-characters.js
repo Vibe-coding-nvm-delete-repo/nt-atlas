@@ -96,7 +96,7 @@ function charDetailHtml(c) {
   var tags = (c.t || []).map(function (t) { return "<span class='badge'>" + NTApp.esc(t) + "</span>"; }).join(" ");
   return "<tr><td colspan='6'><b>" + NTApp.esc(c.n) + "</b> <span class='badge'>" + c.r + "/10 · " +
     charTier(c.r) + "</span> " + tags + "<br>" + NTApp.esc(c.w) +
-    "<br><span class='muted'>" + NTApp.esc(c.k) + "</span>" + charConfuseHtml(c) + "</td></tr>";
+    "<br><span class='muted'>" + NTApp.esc(c.k) + "</span>" + charConfuseHtml(c) + (NTApp.arcHtml ? NTApp.arcHtml(c.n) : "") + "</td></tr>";
 }
 function charGroupBannerHtml(list) {
   var groups = charNameGroups();
@@ -168,6 +168,7 @@ function refreshCharBody(el) {
   var built = charRowsHtml();
   var body = el.querySelector("#charBody");
   if (body) body.innerHTML = built.html;
+  if (NTApp.wireOpenChips) NTApp.wireOpenChips(el);
   var count = el.querySelector("#charCount");
   if (count) count.textContent = charCountText(built.shown, built.total);
   var clear = el.querySelector("#charClear");

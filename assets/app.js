@@ -16,12 +16,13 @@ var VIEW_RENDERERS = {
   missing: function () { NTApp.renderMissing(); },
   symbols: function () { NTApp.renderSymbols(); },
   difficult: function () { NTApp.renderDifficult(); },
-  speeches: function () { NTApp.renderSpeeches(); }
+  speeches: function () { NTApp.renderSpeeches(); },
+  map: function () { NTApp.renderMap(); }
 };
 var TAB_ICONS = {
   overview: "overview", read: "read", parallels: "compare", characters: "users",
   teachings: "bulb", places: "pin", doctrines: "sparkle", quotes: "scroll", memorize: "refresh",
-  plans: "calendar", search: "search", missing: "help", symbols: "crown", difficult: "flame", speeches: "text"
+  plans: "calendar", search: "search", missing: "help", symbols: "crown", difficult: "flame", speeches: "text", map: "pin"
 };
 NTApp.updateOverallProgress = function () {
   var el = document.getElementById("overallProgress");

@@ -52,9 +52,9 @@ function bottomBarHtml() {
 function verseSpan(v, text, isFirst) {
   var ref = NTApp.refText(NTApp.state.book, NTApp.state.ch, v);
   var starred = NTApp.isFav(NTApp.state.book, NTApp.state.ch, v);
-  return "<span class='v" + (starred ? " starred" : "") + "' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' role='button' " +
+  return "<span class='v" + (starred ? " starred" : "") + "' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' " +
     "aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "")) + "' title='" + NTApp.esc(ref) + "'>" +
-    "<span class='vnum'>" + v + "</span>" + (NTApp.termWrapHtml ? NTApp.termWrapHtml(text) : NTApp.esc(text)) + " </span>";
+    "<span class='vnum'>" + v + "</span>" + (NTApp.termWrapHtml ? NTApp.termWrapHtml(text) : NTApp.esc(text)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + " </span>";
 }
 function sectionHeadHtml(sec) {
   var id = "sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + sec.start;
@@ -203,19 +203,19 @@ function wireRead(el, book) {
 function wireReadTail(el, book) { wireChNotes(el); if (NTApp.wireTermTap) NTApp.wireTermTap(el);
   if (NTApp.wireContextChips) NTApp.wireContextChips(el); wireStarredButtons(el); wireKeyCard(el, book); }
 function termActivationKey(e) { return e.key === "Enter" || e.key === " "; }
+function wireVerseKeys(textEl) { textEl.addEventListener("keydown", function (e) {
+  var s = e.target.closest(".v");
+  if (!s) return; if ((e.target.closest("[data-term]") || e.target.closest("[data-open]")) && termActivationKey(e)) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); moveVerseFocus(s, 1); }
+  else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); moveVerseFocus(s, -1); }
+  else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); starVerse(+s.dataset.v); } }); }
 function wireReadExtras(el, book) {
   var textEl = el.querySelector("#chapterText");
   textEl.addEventListener("click", function (e) {
     var s = e.target.closest(".v");
     if (s) starVerse(+s.dataset.v);
   });
-  textEl.addEventListener("keydown", function (e) {
-    var s = e.target.closest(".v");
-    if (!s) return; if (e.target.closest("[data-term]") && termActivationKey(e)) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); moveVerseFocus(s, 1); }
-    else if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); moveVerseFocus(s, -1); }
-    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); starVerse(+s.dataset.v); }
-  });
+  wireVerseKeys(textEl);
   textEl.addEventListener("focusin", function (e) {
     var s = e.target.closest(".v");
     if (!s) return;
