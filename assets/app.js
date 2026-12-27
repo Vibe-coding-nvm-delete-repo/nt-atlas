@@ -136,9 +136,13 @@ NTApp.switchView = function (v, opts) {
     if (h) h.focus({ preventScroll: true });
   }
 };
+var THEMES = ["light", "dark", "sepia", "contrast"];
+function themeNext(t) { return THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; }
+NTApp.themeNext = themeNext;
+function themeLabel(t) { return t === "sepia" ? "sepia" : t === "contrast" ? "high contrast" : t; }
 function applyUiPrefs() {
   var ui = NTApp.S.ui || {};
-  var theme = ui.theme || "light";
+  var theme = THEMES.indexOf(ui.theme) >= 0 ? ui.theme : "light";
   var font = ui.font || "serif";
   var size = ui.size || "m";
   document.documentElement.setAttribute("data-theme", theme);
@@ -147,14 +151,14 @@ function applyUiPrefs() {
   var themeBtn = document.getElementById("themeBtn");
   if (themeBtn) {
     themeBtn.innerHTML = NTApp.icon(theme === "dark" ? "sun" : "moon");
-    themeBtn.setAttribute("aria-label", theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
-    themeBtn.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+    themeBtn.setAttribute("aria-label", "Switch to " + themeLabel(themeNext(theme)) + " theme");
   }
   document.querySelectorAll(".fontSelR").forEach(function (s) { s.value = font; });
   document.querySelectorAll(".sizeSelR").forEach(function (s) { s.value = size; });
   document.querySelectorAll(".rateSelR").forEach(function (s) { s.value = String((ui.rate >= 0.5 && ui.rate <= 2) ? ui.rate : 0.95); });
 }
 NTApp.applyUiPrefs = applyUiPrefs;
+NTApp.themeNext = themeNext;
 function wireHeader() {
   var tabs = Array.from(document.querySelectorAll("#tabs button"));
   tabs.forEach(function (b) {
@@ -168,7 +172,7 @@ function wireHeader() {
   var themeBtn = document.getElementById("themeBtn");
   if (themeBtn) themeBtn.addEventListener("click", function () {
     NTApp.S.ui = NTApp.S.ui || {};
-    NTApp.S.ui.theme = NTApp.S.ui.theme === "dark" ? "light" : "dark";
+    NTApp.S.ui.theme = themeNext(NTApp.S.ui.theme);
     applyUiPrefs();
     NTApp.persist();
   });
@@ -314,7 +318,7 @@ function wireServiceWorker() {
 function focusHashVerse(p) {
   if (p && p.v && NTApp.highlightVerse) NTApp.highlightVerse(p.v);
 }
-function wireBootExtras() { if (NTApp.wireShortcuts) NTApp.wireShortcuts(); if (NTApp.wireVerseActionsSheet) NTApp.wireVerseActionsSheet(); if (NTApp.wireVerseRange) NTApp.wireVerseRange(); if (NTApp.wireRuler) NTApp.wireRuler(); }
+function wireBootExtras() { if (NTApp.wireShortcuts) NTApp.wireShortcuts(); if (NTApp.wireVerseActionsSheet) NTApp.wireVerseActionsSheet(); if (NTApp.wireVerseRange) NTApp.wireVerseRange(); if (NTApp.wireRuler) NTApp.wireRuler(); if (NTApp.wireThumbSheet) NTApp.wireThumbSheet(); }
 function init() {
   if (!NTApp.NT || !NTApp.NT.MAT) {
     document.getElementById("view-overview").innerHTML =

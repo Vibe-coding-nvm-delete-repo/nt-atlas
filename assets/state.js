@@ -116,7 +116,7 @@ function pickUi(raw, s) {
   if (isPlainObj(raw.planStart)) s.planStart = raw.planStart;
   if (!isPlainObj(raw.ui)) return;
   if (["serif", "sans", "easy"].indexOf(raw.ui.font) >= 0) s.ui.font = raw.ui.font;
-  if (["light", "dark"].indexOf(raw.ui.theme) >= 0) s.ui.theme = raw.ui.theme;
+  if (["light", "dark", "sepia", "contrast"].indexOf(raw.ui.theme) >= 0) s.ui.theme = raw.ui.theme;
   if (["s", "m", "l", "xl", "xxl"].indexOf(raw.ui.size) >= 0) s.ui.size = raw.ui.size; pickUiReading(raw, s);
   if (typeof raw.ui.voiceURI === "string" && raw.ui.voiceURI.length <= 200) s.ui.voiceURI = raw.ui.voiceURI;
   if (typeof raw.ui.rate === "number" && raw.ui.rate >= 0.5 && raw.ui.rate <= 2) {
@@ -134,7 +134,7 @@ function pickUiReading(raw, s) { var u = raw.ui;
   if (typeof u.bold === "boolean") s.ui.bold = u.bold; if (["default", "relaxed", "maximum", "custom"].indexOf(u.preset) >= 0) s.ui.preset = u.preset; }
 function pickUiProgress(raw, s) {
   pickUiNum(raw.ui, "newLimit", 0, 500, s); pickUiNum(raw.ui, "reviewLimit", 0, 5000, s); pickUiNum(raw.ui, "comebackCap", 1, 500, s); pickUiNum(raw.ui, "weeklyGoal", 1, 7, s);
-  if (typeof raw.ui.comeback === "boolean") s.ui.comeback = raw.ui.comeback; if (validDay(raw.ui.comebackPushedDay)) s.ui.comebackPushedDay = raw.ui.comebackPushedDay; if (["off", "10", "20", "30", "chapter"].indexOf(raw.ui.sleep) >= 0) s.ui.sleep = raw.ui.sleep; if (typeof raw.ui.autoNext === "boolean") s.ui.autoNext = raw.ui.autoNext; pickResume(raw.ui.resume, s); if (typeof raw.ui.focusMode === "boolean") s.ui.focusMode = raw.ui.focusMode; if (typeof raw.ui.ruler === "boolean") s.ui.ruler = raw.ui.ruler;
+  if (typeof raw.ui.comeback === "boolean") s.ui.comeback = raw.ui.comeback; if (validDay(raw.ui.comebackPushedDay)) s.ui.comebackPushedDay = raw.ui.comebackPushedDay; if (["off", "10", "20", "30", "chapter"].indexOf(raw.ui.sleep) >= 0) s.ui.sleep = raw.ui.sleep; if (typeof raw.ui.autoNext === "boolean") s.ui.autoNext = raw.ui.autoNext; pickResume(raw.ui.resume, s); if (typeof raw.ui.focusMode === "boolean") s.ui.focusMode = raw.ui.focusMode; if (typeof raw.ui.ruler === "boolean") s.ui.ruler = raw.ui.ruler; if (typeof raw.ui.printCovers === "boolean") s.ui.printCovers = raw.ui.printCovers;
 }
 function pickResume(r, s) { if (!isPlainObj(r) || !NTApp.BOOK_INDEX[r.book] || !Number.isInteger(r.ch) || r.ch < 1 || r.ch > NTApp.chapterCount(r.book)) return;
   var y = typeof r.y === "number" && isFinite(r.y) && r.y >= 0 ? Math.min(r.y, 10000000) : 0;

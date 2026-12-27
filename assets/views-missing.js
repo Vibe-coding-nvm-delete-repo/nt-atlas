@@ -47,6 +47,7 @@ function dataCard() {
   return section("7. Your data (backup and restore)",
     "<p class='muted'>Cards, stars, read marks, plans, chapter notes and journal live only in this browser. Export a backup file, keep it somewhere safe, and import it on a new device or browser to restore. New exports are checksummed (format 2); older raw backups still import. Tick Merge to combine two backups instead of replacing: progress from both devices is kept, and the stronger flashcard schedule wins per verse. Every import shows a preview first, and undo snapshot keeps the exact pre-import progress until the next import.</p>" +
     "<div class='row'><button type='button' class='btn' id='exportBtn'>Export backup (JSON)</button>" +
+    "<button type='button' class='btn' id='journalBtn'>Export study journal</button>" +
     "<label class='btn' for='importFile' style='display:inline-flex;align-items:center'>Import backup</label>" +
     "<input type='file' id='importFile' accept='application/json,.json' hidden>" +
     "<label class='muted'><input type='checkbox' id='mergeImport'> Merge with current progress (keep both)</label></div>" +
@@ -125,6 +126,11 @@ function wireExport(el, msg) {
     document.body.removeChild(a);
     window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     msg.textContent = "Backup downloaded.";
+  });
+  var journalBtn = el.querySelector("#journalBtn");
+  if (journalBtn) journalBtn.addEventListener("click", function () {
+    if (typeof NTApp.downloadJournalExport !== "function") { msg.textContent = "Study journal export is unavailable. Reload the page and try again."; return; }
+    msg.textContent = NTApp.downloadJournalExport() ? "Study journal downloaded." : "Could not download the study journal.";
   });
 }
 function validBackupShape(parsed) {

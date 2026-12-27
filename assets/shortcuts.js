@@ -120,7 +120,7 @@ NTApp.toggleShortcutsDialog = function () {
 
 function handleEscapeShortcuts(e) {
   if (e.key !== "Escape" || !shortcutsDialogEl()) return false;
-  e.preventDefault();
+  e.preventDefault(); if (e.stopPropagation) e.stopPropagation();
   closeShortcutsDialog(true);
   return true;
 }

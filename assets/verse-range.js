@@ -313,7 +313,7 @@ function vrIsFormTarget(t) {
 }
 function vrEscapeKey(e) {
   if (!vrSel || vrIsFormTarget(e.target)) return;
-  if (document.querySelector && (document.querySelector(".shortcuts-dialog") || document.querySelector("[data-va-sheet]:not([hidden])"))) return;
+  if (document.querySelector && (document.querySelector(".shortcuts-dialog") || document.querySelector("[data-va-sheet]:not([hidden])") || document.querySelector("#thumbSheet:not([hidden])"))) return;
   e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); NTApp.clearVerseRange();
 }
 function vrRangeKeyDir(e) {

@@ -95,7 +95,7 @@ function isTypingTarget(target) {
   return !!(target.closest && target.closest("[contenteditable]"));
 }
 function focusDialogOpen() {
-  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])"];
+  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])"];
   for (var i = 0; i < sels.length; i++) {
     var el = document.querySelector && document.querySelector(sels[i]);
     if (el && !el.hidden) return true;

@@ -61,13 +61,14 @@ function ch1ExtrasHtml(book, hasChapterGenre) {
   if (NTApp.biblioHtml) pre += NTApp.biblioHtml(book);
   return pre;
 }
+function preExtrasHtml(book, ch) { var h = ""; if (NTApp.scaffoldHtml) h += NTApp.scaffoldHtml(book, ch); if (NTApp.excerptsHtml) h += NTApp.excerptsHtml(book, ch); return h; }
 function chapterPreHtml(book, ch) {
   var pre = "";
   var gk = NTApp.GENRE_FOR_CHAPTER ? NTApp.GENRE_FOR_CHAPTER[book + "|" + ch] : null;
   if (ch === 1) pre += ch1ExtrasHtml(book, !!gk);
   if (gk && NTApp.genreGuideHtml) pre += NTApp.genreGuideHtml(gk);
   if (NTApp.bgCardsHtml) pre += NTApp.bgCardsHtml(book, ch);
-  if (NTApp.excerptsHtml) pre += NTApp.excerptsHtml(book, ch);
+  pre += preExtrasHtml(book, ch);
   if (NTApp.genealogyHtml && ((book === "MAT" && ch === 1) || (book === "LUK" && ch === 3))) pre += NTApp.genealogyHtml(book);
   return pre;
 }
