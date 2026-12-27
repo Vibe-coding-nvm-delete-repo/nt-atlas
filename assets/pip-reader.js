@@ -8,8 +8,8 @@
    PiP window's own speechSynthesis, so playback continues in the main tab.
    Guarded throughout: unsupported browsers toast and return false; no path
    throws. Sync: while open, a light poll re-renders when NTApp.state chapter
-   changes and mirrors the opener Listen label. Parent wiring still to do:
-   load this script plus a button carrying [data-pip-open]. */
+   changes and mirrors the opener Listen label. Wired: this script is loaded
+   in index.html and the opener button lives in the Missing view. */
 window.NTApp = window.NTApp || {};
 
 var pipWin = null;

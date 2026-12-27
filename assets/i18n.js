@@ -5,7 +5,11 @@
    dynamically built strings in app.js/views-*.js are untranslated, there is
    no settings UI here (parent wires the toggle: set ui.lang/ui.rtl, then call
    NTApp.setLang(code) / NTApp.applyDir()), and CSS logical-property flipping
-   is parent scope (this file only sets dir/lang attributes).
+   is parent scope (this file only sets dir/lang attributes). US-022
+   notices slice: notices.* keys (en+es) cover the Notices sheet title,
+   Close, intro, section headings and section paragraphs (markup kept in
+   the values, inserted raw by notices.js). The 19 storage-key
+   descriptions in noticesKeysSummaryHtml stay English in both languages.
    Bible text stays BSB English: BSB is the only bundled translation, other
    translations are link-out/user-supplied per US-022, and no hreflang is
    emitted anywhere because no translated URLs ship.
@@ -126,7 +130,35 @@ NTApp.STRINGS = {
     "missing.includeSources": "Include sources",
     "missing.copyCitation": "Copy citation",
     "missing.downloadCitation": "Download citation (.txt)",
-    "missing.citationPreview": "Citation preview"
+    "missing.citationPreview": "Citation preview",
+    "notices.title": "Notices",
+    "notices.close": "Close",
+    "notices.intro": "Plain facts about how this reader handles your reading and your device. Nothing here is a legal promise; where a point is decided elsewhere, it says so.",
+    "notices.privacyTitle": "Privacy",
+    "notices.privacyLead": "<b>No accounts, no analytics, everything local.</b> This reader sends no data anywhere: nothing you read, highlight, bookmark or write leaves this device. Once loaded it works fully offline and makes no requests to outside services.",
+    "notices.privacyBackup": "The only copy of your notes and prayers is on this device unless you export a backup yourself. Treat a downloaded backup like a diary: it can contain your prayers, notes and study data.",
+    "notices.privacyLinks": "Optional publisher links (only if you turn them on) are plain navigation to the publisher's own site, under its own terms. No publisher text is fetched into this app.",
+    "notices.dataTitle": "Your data",
+    "notices.dataIntro": "Everything stored lives in this browser's local storage, under keys beginning <code>nt-atlas</code>. The known keys are:",
+    "notices.dataPanel": "To see what is stored right now, with sizes and counts (never the stored words), open the <b>What am I missing?</b> tab: its privacy panel lists every key live. Its diagnostic bundle is counts, sizes, version and browser facts only.",
+    "notices.dataErase": "<b>Erase:</b> that panel's <b>Erase everything stored by NT Atlas</b> button asks for a second tap to confirm, removes the <code>nt-atlas</code> keys here, then reloads so nothing in memory can restore them. It cannot delete backups you already downloaded, or data of other sites.",
+    "notices.textTitle": "Text &amp; licences",
+    "notices.textBsb": "<b>Reader text — Berean Standard Bible (BSB).</b> The bundled New Testament text is the BSB [BSB-2020 in Sources]. Its own source record describes it as free to copy and share as bundled; for wider reuse, check the publisher's terms.",
+    "notices.textKjv": "<b>Compare pilot verses — King James Version (KJV).</b> A few key verses in the Compare pilot use public-domain KJV wording [KJV-1611]. The full KJV is not bundled and is not the reader text.",
+    "notices.textNotes": "<b>Notes and study data.</b> Verse notes, summaries and study data are original short wording [NTA-2026], informed by the commentaries named per book — credited, not copied. Greek terms use Strong's G-numbers as reference keys only [STR-1890].",
+    "notices.textLinks": "<b>Publisher links.</b> Links to publisher sites (only when you turn them on) are outbound navigation only; no ESV, NRSVue or other publisher text ships in this app.",
+    "notices.textSources": "Full source records with stable citation ids are in <b>Sources &amp; bibliography</b>, opened from the reader's data card.",
+    "notices.accessTitle": "Accessibility",
+    "notices.accessIntro": "Ways to make reading easier that this reader provides:",
+    "notices.accessTextSize": "Adjustable text size, three reading fonts, and themes including sepia, high contrast, and auto (follow system).",
+    "notices.accessFocus": "Focus mode (text-only reading) and a reading ruler that dims every verse except the current one.",
+    "notices.accessListen": "Listen: read-aloud with your device voice, so a chapter can be heard hands-free.",
+    "notices.accessKeys": "Keyboard shortcuts for tab and verse navigation.",
+    "notices.accessArt": "Hide decorative art; it also starts hidden when your device asks for reduced motion, until you choose otherwise.",
+    "notices.accessLite": "Lite mode for slow or metered connections, switch scanning, right-to-left layout, and an English / Español language toggle.",
+    "notices.contactTitle": "Contact &amp; feedback",
+    "notices.contactRoute": "This reader publishes no separate contact address, so none is printed here. To send feedback, raise a licensing objection, or report a suspected security flaw, use the feedback route on <b>the project page where you found this reader</b>.",
+    "notices.contactSafe": "Please do not include your notes or prayers in a report. The diagnostic bundle from the <b>What am I missing?</b> tab (counts and sizes only) is safe to attach. No acknowledgement or resolution time is promised here, because none is stated here."
   },
   es: {
     "brand.title": "Atlas del Nuevo Testamento",
@@ -232,7 +264,35 @@ NTApp.STRINGS = {
     "missing.includeSources": "Incluir fuentes",
     "missing.copyCitation": "Copiar cita",
     "missing.downloadCitation": "Descargar cita (.txt)",
-    "missing.citationPreview": "Vista previa de la cita"
+    "missing.citationPreview": "Vista previa de la cita",
+    "notices.title": "Avisos",
+    "notices.close": "Cerrar",
+    "notices.intro": "Datos sencillos sobre cómo este lector trata tu lectura y tu dispositivo. Nada aquí es una promesa legal; cuando algo se decide en otro lugar, se indica.",
+    "notices.privacyTitle": "Privacidad",
+    "notices.privacyLead": "<b>Sin cuentas, sin analíticas, todo local.</b> Este lector no envía datos a ningún sitio: nada de lo que lees, destacas, marcas o escribes sale de este dispositivo. Una vez cargado, funciona por completo sin conexión y no hace solicitudes a servicios externos.",
+    "notices.privacyBackup": "La única copia de tus notas y oraciones está en este dispositivo, salvo que exportes una copia tú mismo. Trata una copia descargada como un diario: puede contener tus oraciones, notas y datos de estudio.",
+    "notices.privacyLinks": "Los enlaces opcionales a editoriales (solo si los activas) son navegación simple al sitio de la editorial, bajo sus propias condiciones. Ningún texto de editorial se descarga dentro de esta app.",
+    "notices.dataTitle": "Tus datos",
+    "notices.dataIntro": "Todo lo guardado vive en el almacenamiento local de este navegador, bajo claves que empiezan con <code>nt-atlas</code>. Las claves conocidas son:",
+    "notices.dataPanel": "Para ver lo guardado ahora, con tamaños y conteos (nunca las palabras guardadas), abre la pestaña <b>¿Qué me falta?</b>: su panel de privacidad enumera cada clave en vivo. Su paquete de diagnóstico contiene solo conteos, tamaños, versión y datos del navegador.",
+    "notices.dataErase": "<b>Borrar:</b> el botón <b>Borrar todo lo guardado por NT Atlas</b> de ese panel pide un segundo toque para confirmar, elimina las claves <code>nt-atlas</code> aquí y recarga la página para que nada en memoria las restaure. No puede borrar copias ya descargadas ni datos de otros sitios.",
+    "notices.textTitle": "Texto y licencias",
+    "notices.textBsb": "<b>Texto del lector — Berean Standard Bible (BSB).</b> El texto del Nuevo Testamento incluido es la BSB [BSB-2020 en Fuentes]. Su registro de fuente lo describe como libre para copiar y compartir tal como viene incluido; para un uso más amplio, consulta las condiciones de la editorial BSB.",
+    "notices.textKjv": "<b>Versículos piloto de Comparar — King James Version (KJV).</b> Algunos versículos clave del piloto de Comparar usan texto KJV de dominio público [KJV-1611]. El texto completo KJV no viene incluido y no es el texto del lector.",
+    "notices.textNotes": "<b>Notas y datos de estudio.</b> Las notas, resúmenes y datos de estudio son redacción breve y original [NTA-2026], informada por los comentarios citados por libro: se les acredita, no se les copia. Los términos griegos usan los números G de Strong solo como claves de referencia [STR-1890].",
+    "notices.textLinks": "<b>Enlaces a editoriales.</b> Los enlaces a sitios de editoriales (solo cuando los activas) son solo navegación externa; ningún texto ESV, NRSVue ni de otra editorial viene incluido en esta app.",
+    "notices.textSources": "Los registros completos de fuentes, con identificadores de cita estables, están en <b>Fuentes y bibliografía</b>, abierto desde la tarjeta de datos del lector.",
+    "notices.accessTitle": "Accesibilidad",
+    "notices.accessIntro": "Formas de facilitar la lectura que ofrece este lector:",
+    "notices.accessTextSize": "Tamaño de texto ajustable, tres fuentes de lectura y temas como sepia, alto contraste y automático (seguir el sistema).",
+    "notices.accessFocus": "Modo de enfoque (solo texto) y una regla de lectura que atenúa todos los versículos excepto el actual.",
+    "notices.accessListen": "Escuchar: lectura en voz alta con la voz de tu dispositivo, para oír un capítulo sin usar las manos.",
+    "notices.accessKeys": "Atajos de teclado para navegar por pestañas y versículos.",
+    "notices.accessArt": "Ocultar el arte decorativo; también empieza oculto cuando tu dispositivo pide movimiento reducido, hasta que elijas lo contrario.",
+    "notices.accessLite": "Modo lite para conexiones lentas o limitadas, escaneo por interruptor, diseño de derecha a izquierda y un selector de idioma English / Español.",
+    "notices.contactTitle": "Contacto y comentarios",
+    "notices.contactRoute": "Este lector no publica una dirección de contacto propia, por lo que no se imprime ninguna aquí. Para enviar comentarios, plantear una objeción de licencia o informar de un posible fallo de seguridad, usa la vía de contacto de <b>la página del proyecto donde encontraste este lector</b>.",
+    "notices.contactSafe": "Por favor, no incluyas el texto de tus notas u oraciones en un informe. El paquete de diagnóstico de la pestaña <b>¿Qué me falta?</b> (solo conteos y tamaños) es seguro adjuntar. Aquí no se promete tiempo de acuse ni de resolución, porque ninguno se declara aquí."
   }
 };
 
@@ -347,6 +407,7 @@ function setLang(code) {
   if (NTApp.persist) NTApp.persist();
   applyDir();
   applyChromeI18n();
+  try { if (typeof NTApp.onLangChange === "function") NTApp.onLangChange(code); } catch (e) { /* sheet re-render must not break setLang */ }
   return true;
 }
 function initI18n() {

@@ -2,9 +2,9 @@
 :root{
   color-scheme:light dark;
   --paper:#f5f5f7; --card:#ffffff; --card2:#ececef;
-  --ink:#161617; --muted:#5c5c62; --line:#e6e6ea;
+  --ink:#161617; --muted:#5c5c62; --line:#e6e6ea; --line-strong:#6e6e76;
   --accent:#0066cc; --accent-ink:#ffffff; --accent-soft:#e8f0fe;
-  --ok:#248a3d; --mark:#cfe0fa;
+  --ok:#1e6f31; --mark:#cfe0fa;
   --header-bg:rgba(245,245,247,.92);
   --r-card:20px; --r-md:16px; --r-ctl:12px; --r-sm:10px;
   --tap:44px; --readfs:20px; --anchor-offset:150px;
@@ -14,15 +14,15 @@
 }
 [data-theme="dark"]{
   --paper:#111113; --card:#1c1c1e; --card2:#2c2c2e;
-  --ink:#f5f5f7; --muted:#a1a1a6; --line:#2c2c30;
-  --accent:#2997ff; --accent-soft:#1a324d;
+  --ink:#f5f5f7; --muted:#a1a1a6; --line:#2c2c30; --line-strong:#85858c;
+  --accent:#2997ff; --accent-ink:#05203a; --accent-soft:#1a324d;
   --ok:#30c95e; --mark:#1d4e79;
   --header-bg:rgba(17,17,19,.92);
 }
 [data-theme="sepia"]{
   color-scheme:light;
   --paper:#f4ecd8; --card:#fbf5e6; --card2:#eadfc3;
-  --ink:#3b2f2f; --muted:#63503f; --line:#d3bf94;
+  --ink:#3b2f2f; --muted:#63503f; --line:#d3bf94; --line-strong:#77643f;
   --accent:#8a4b12; --accent-ink:#ffffff; --accent-soft:#e8d9b0;
   --ok:#33591a; --mark:#e3cf9a;
   --header-bg:rgba(244,236,216,.92);
@@ -30,7 +30,7 @@
 [data-theme="contrast"]{
   color-scheme:light;
   --paper:#ffffff; --card:#ffffff; --card2:#e8e8e8;
-  --ink:#000000; --muted:#1a1a1a; --line:#404040;
+  --ink:#000000; --muted:#1a1a1a; --line:#404040; --line-strong:#404040;
   --accent:#00449e; --accent-ink:#ffffff; --accent-soft:#d6e4f5;
   --ok:#004d14; --mark:#9ec1f5;
   --header-bg:#ffffff;
@@ -378,6 +378,12 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 #packetSheet .packet-head>span{flex:0 0 auto;max-width:100%}
 #packetSheet [data-packet-act="close"],#migrationSheet [data-migration-act="close"]{flex:0 0 auto}
 svg{max-width:100%}
+/* US-202 audit fixes (docs/a11y-checklist.md): dark accent-ink on accent 3.02->5.47,
+   dark tonal/badge accent on accent-soft 4.33->6.10, light --ok darkened, control
+   borders moved to --line-strong (>=3:1 vs adjacent fills in every theme). */
+[data-theme="dark"] .btn.tonal,[data-theme="dark"] .badge:not(.done){color:#6fb6ff}
+[data-theme="dark"] .chip[aria-pressed="true"],[data-theme="dark"] .tab-badge,[data-theme="dark"] [data-minor-band][aria-pressed="true"]{color:#05203a}
+.btn,.pill,.chip,.iconbtn,.bookcard,select,input[type=text],input[type=number],input[type=date],input[type=checkbox],textarea{border-color:var(--line-strong)}
 }
 @media print{
   :root,[data-theme="dark"],[data-theme="sepia"],[data-theme="contrast"]{--paper:#fff;--card:#fff;--card2:#eee;--ink:#000;--muted:#333;--line:#bbb;--accent:#000;--accent-ink:#fff;--accent-soft:#eee;--mark:#ccc}

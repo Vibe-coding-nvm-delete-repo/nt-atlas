@@ -7,7 +7,7 @@ import vm from "node:vm";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const MAX_LOC = 500;
-const MAX_COMPLEXITY = 12; const BUDGET_KB = 3010; // scripts+style.css ceiling: set from 2734.9 KiB x1.10; measured 2800.3 KB at wave 17 - raise deliberately when a wave needs headroom
+const MAX_COMPLEXITY = 12; const BUDGET_KB = 3300; // scripts+style.css ceiling: set from 2734.9 KiB x1.10; measured 2800.3 KB at wave 17, 2968.7 KB at wave 21 - raised to 3300 (x1.11) at wave 22, raise deliberately when a wave needs headroom
 let failures = 0;
 function fail(msg) { failures++; console.log("FAIL: " + msg); }
 function pass(msg) { console.log("PASS: " + msg); }
@@ -462,7 +462,7 @@ function checkWave14(app) { var bad = 0; if (!Array.isArray(app.FOUNDATIONS_30) 
 function checkWave16(app) { var bad = 0; if (typeof app.t !== "function" || app.t("does.not.exist.key") !== "does.not.exist.key") { fail("wave16 i18n t broken"); bad++; }
   if (!app.CHAPTER_QUIZ || !app.CHAPTER_QUIZ["JHN|1"]) { fail("wave16 chapter quiz missing"); bad++; }
   if (!app.DISCUSSION_QS || !app.DISCUSSION_QS["JHN|3"]) { fail("wave16 discussion missing"); bad++; } if (!bad) pass("wave16 data: i18n registry, chapter quiz, discussion"); return bad; }
-function checkWave18(app) { var bad = 0; if (typeof app.setMinorBand !== "function" || !app.MINOR_BANDS) { fail("wave18 minors missing"); bad++; } if (!app.CHANGELOG || !app.CHANGELOG[0] || app.CHANGELOG[0].id !== "wave-21") { fail("wave18 changelog top not wave-21"); bad++; } if (!bad) pass("wave18 data: minor bands + changelog current"); return bad; }
+function checkWave18(app) { var bad = 0; if (typeof app.setMinorBand !== "function" || !app.MINOR_BANDS) { fail("wave18 minors missing"); bad++; } if (!app.CHANGELOG || !app.CHANGELOG[0] || app.CHANGELOG[0].id !== "wave-22") { fail("wave18 changelog top not wave-22"); bad++; } if (!bad) pass("wave18 data: minor bands + changelog current"); return bad; }
 function checkWave17(app) { var bad = 0; if (!Array.isArray(app.BIBLIOGRAPHY) || app.BIBLIOGRAPHY.length < 6) { fail("wave17 bibliography missing"); bad++; } if (!Array.isArray(app.CHANGELOG) || !app.CHANGELOG.length) { fail("wave17 changelog missing"); bad++; } if (!bad) pass("wave17 data: bibliography ids + changelog"); return bad; }
 function storeEq(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 function checkStore(app) { var N = app.normalizeStore, bad = 0; if (typeof N !== "function") { fail("store normalizeStore missing"); return 1; }

@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-22", version: "Notices in Spanish, contrast fixes & honest audit", date: "Wave 22",
+    bullets: [
+      "The Privacy & notices sheet now translates with the language toggle (headings, controls and body; the storage-key list stays English), re-rendering in place if the language changes while open.",
+      "A documented accessibility checklist now records measured contrast ratios, zoom behaviour and keyboard paths; four low-contrast pairings it found are fixed.",
+      "An honest feasibility audit of every remaining story is published in the repo docs: 125 stories verified complete in code, 91 feasible tails scheduled, 12 waiting on illustration tooling, 25 blocked on decisions outside the codebase. Luna illustration generation was probed twice and is currently unavailable (provider start failure, then usage limit), so the illustration set waits on tooling."
+    ]
+  },
+  {
     id: "wave-21", version: "Word highlight, certificates & floating reader", date: "Wave 21",
     bullets: [
       "While listening, the current word lights up in many browsers so your eyes can follow along word by word (verse highlighting everywhere else, unchanged).",

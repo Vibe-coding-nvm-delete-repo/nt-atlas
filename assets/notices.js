@@ -16,7 +16,14 @@
    API: NTApp.openNotices(), NTApp.closeNotices(), NTApp.isNoticesOpen(),
    NTApp.wireNotices(), NTApp.noticesPanelHtml(). Any element carrying
    [data-notices-open] opens the sheet (delegation wired here; the parent
-   integration adds the button). */
+   integration adds the button). US-022 notices slice: sheet strings render
+   via NTApp.t() notices.* keys (en+es in i18n.js) through nT() below, which
+   falls back to the English literal only when t() returns the key itself
+   (i18n.js exports no hasEn). Remainder, stated honestly: the 19
+   storage-key descriptions in noticesKeysSummaryHtml stay English in both
+   languages; everything else on the sheet is translated. On language
+   change while open, NTApp.onLangChange re-renders innerHTML in place,
+   preserving scrollTop and focus (no close/reopen). */
 window.NTApp = window.NTApp || {};
 
 var NOTICES_CSS = "#noticesBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9100}"
@@ -34,6 +41,11 @@ var noticesBackdropEl = null;
 var noticesReturnEl = null;
 var noticesWired = false;
 
+function nT(key, fallback) {
+  if (typeof NTApp.t !== "function") return fallback;
+  var v = NTApp.t(key);
+  return v && v !== key ? v : fallback;
+}
 function noticesEsc(s) {
   if (typeof NTApp.esc === "function") return NTApp.esc(s);
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -66,44 +78,44 @@ function noticesKeysSummaryHtml() {
 }
 function noticesPanelHtml() {
   return "<div class='row' style='align-items:center;justify-content:space-between'>" +
-    "<h2 id='noticesSheetTitle' style='margin:0'>Notices</h2>" +
-    "<button type='button' class='btn tonal notices-act' data-notices-act='close'>Close</button></div>" +
-    "<p class='muted'>Plain facts about how this reader handles your reading and your device. Nothing on this page is a legal promise; where a point is decided elsewhere in the project, it says so.</p>" +
+    "<h2 id='noticesSheetTitle' style='margin:0'>" + nT("notices.title", "Notices") + "</h2>" +
+    "<button type='button' class='btn tonal notices-act' data-notices-act='close'>" + nT("notices.close", "Close") + "</button></div>" +
+    "<p class='muted'>" + nT("notices.intro", "Plain facts about how this reader handles your reading and your device. Nothing here is a legal promise; where a point is decided elsewhere, it says so.") + "</p>" +
 
-    "<section class='notices-sec'><h3>Privacy</h3>" +
-    "<p><b>No accounts, no analytics, everything local.</b> This reader sends no data anywhere: no analytics and no account are involved, and nothing you read, highlight, bookmark or write leaves this device. Once the app has loaded it works fully offline, and the reader itself makes no requests to outside services.</p>" +
-    "<p>The only copy of your notes and prayers is on this device unless you export a backup yourself. A backup file you download can contain your prayers, notes and other study data, so treat it like a diary.</p>" +
-    "<p>Optional publisher links (in verse actions, only if you turn them on) are plain navigation: tapping one takes your browser to that publisher's own site, and that site then handles the visit under its own terms. No publisher text is fetched into this app.</p></section>" +
+    "<section class='notices-sec'><h3>" + nT("notices.privacyTitle", "Privacy") + "</h3>" +
+    "<p>" + nT("notices.privacyLead", "<b>No accounts, no analytics, everything local.</b> This reader sends no data anywhere: nothing you read, highlight, bookmark or write leaves this device. Once loaded it works fully offline and makes no requests to outside services.") + "</p>" +
+    "<p>" + nT("notices.privacyBackup", "The only copy of your notes and prayers is on this device unless you export a backup yourself. Treat a downloaded backup like a diary: it can contain your prayers, notes and study data.") + "</p>" +
+    "<p>" + nT("notices.privacyLinks", "Optional publisher links (only if you turn them on) are plain navigation to the publisher's own site, under its own terms. No publisher text is fetched into this app.") + "</p></section>" +
 
-    "<section class='notices-sec'><h3>Your data</h3>" +
-    "<p>Everything this reader stores lives in this browser's local storage, under keys beginning <code>nt-atlas</code>. The known keys are:</p>" +
+    "<section class='notices-sec'><h3>" + nT("notices.dataTitle", "Your data") + "</h3>" +
+    "<p>" + nT("notices.dataIntro", "Everything stored lives in this browser's local storage, under keys beginning <code>nt-atlas</code>. The known keys are:") + "</p>" +
     noticesKeysSummaryHtml() +
-    "<p>To see what is stored here right now, with sizes and entry counts (never the stored words), open the <b>What am I missing?</b> tab: its privacy panel lists every key live. The diagnostic bundle there is counts, sizes, version and browser facts only — no notes, prayers or journal text.</p>" +
-    "<p><b>Erase:</b> that same privacy panel has an <b>Erase everything stored by NT Atlas</b> button. It asks you to tap twice to confirm, removes the <code>nt-atlas</code> keys from this browser, then reloads the page so nothing held in memory can bring the data back. Erasing here cannot delete backup files you already downloaded, and it removes nothing belonging to other sites or apps.</p></section>" +
+    "<p>" + nT("notices.dataPanel", "To see what is stored right now, with sizes and counts (never the stored words), open the <b>What am I missing?</b> tab: its privacy panel lists every key live. Its diagnostic bundle is counts, sizes, version and browser facts only.") + "</p>" +
+    "<p>" + nT("notices.dataErase", "<b>Erase:</b> that panel's <b>Erase everything stored by NT Atlas</b> button asks for a second tap to confirm, removes the <code>nt-atlas</code> keys here, then reloads so nothing in memory can restore them. It cannot delete backups you already downloaded, or data of other sites.") + "</p></section>" +
 
-    "<section class='notices-sec'><h3>Text &amp; licences</h3>" +
+    "<section class='notices-sec'><h3>" + nT("notices.textTitle", "Text &amp; licences") + "</h3>" +
     "<ul>" +
-    "<li><b>Reader text — Berean Standard Bible (BSB).</b> The bundled New Testament text is the Berean Standard Bible [BSB-2020 in Sources]. The app's own source record describes that bundled text as free to copy and share as bundled; for any wider reuse, check the BSB publisher's own terms.</li>" +
-    "<li><b>Compare pilot verses — King James Version (KJV).</b> A handful of key verses in the Compare pilot use public-domain KJV wording [KJV-1611]. The full KJV text is not bundled and is not the reader text.</li>" +
-    "<li><b>Notes and study data.</b> Verse notes, chapter summaries and study data in this app are its own original short wording [NTA-2026], informed by the commentaries named per book — those named works are credited, not copied. Greek terms use Strong's G-numbers as reference keys only [STR-1890].</li>" +
-    "<li><b>Publisher links.</b> Links to publisher sites (shown only when you turn publisher links on) are outbound navigation only; no ESV, NRSVue or other publisher text ships in this app.</li>" +
+    "<li>" + nT("notices.textBsb", "<b>Reader text — Berean Standard Bible (BSB).</b> The bundled New Testament text is the BSB [BSB-2020 in Sources]. Its own source record describes it as free to copy and share as bundled; for wider reuse, check the publisher's terms.") + "</li>" +
+    "<li>" + nT("notices.textKjv", "<b>Compare pilot verses — King James Version (KJV).</b> A few key verses in the Compare pilot use public-domain KJV wording [KJV-1611]. The full KJV is not bundled and is not the reader text.") + "</li>" +
+    "<li>" + nT("notices.textNotes", "<b>Notes and study data.</b> Verse notes, summaries and study data are original short wording [NTA-2026], informed by the commentaries named per book — credited, not copied. Greek terms use Strong's G-numbers as reference keys only [STR-1890].") + "</li>" +
+    "<li>" + nT("notices.textLinks", "<b>Publisher links.</b> Links to publisher sites (only when you turn them on) are outbound navigation only; no ESV, NRSVue or other publisher text ships in this app.") + "</li>" +
     "</ul>" +
-    "<p>Full source records with stable citation ids are in <b>Sources &amp; bibliography</b>, opened from the reader's data card.</p></section>" +
+    "<p>" + nT("notices.textSources", "Full source records with stable citation ids are in <b>Sources &amp; bibliography</b>, opened from the reader's data card.") + "</p></section>" +
 
-    "<section class='notices-sec'><h3>Accessibility</h3>" +
-    "<p>Ways to make reading easier that this reader provides:</p>" +
+    "<section class='notices-sec'><h3>" + nT("notices.accessTitle", "Accessibility") + "</h3>" +
+    "<p>" + nT("notices.accessIntro", "Ways to make reading easier that this reader provides:") + "</p>" +
     "<ul>" +
-    "<li>Adjustable text size, three reading fonts, and themes including sepia, high contrast, and auto (follow system).</li>" +
-    "<li>Focus mode (text-only reading) and a reading ruler that dims every verse except the current one.</li>" +
-    "<li>Listen: read-aloud with your device voice, so a chapter can be heard hands-free.</li>" +
-    "<li>Keyboard shortcuts for tab and verse navigation.</li>" +
-    "<li>Hide decorative art; decorative art also starts hidden when your device asks for reduced motion, until you choose otherwise.</li>" +
-    "<li>Lite mode for slow or metered connections, switch scanning, right-to-left layout, and an English / Español language toggle.</li>" +
+    "<li>" + nT("notices.accessTextSize", "Adjustable text size, three reading fonts, and themes including sepia, high contrast, and auto (follow system).") + "</li>" +
+    "<li>" + nT("notices.accessFocus", "Focus mode (text-only reading) and a reading ruler that dims every verse except the current one.") + "</li>" +
+    "<li>" + nT("notices.accessListen", "Listen: read-aloud with your device voice, so a chapter can be heard hands-free.") + "</li>" +
+    "<li>" + nT("notices.accessKeys", "Keyboard shortcuts for tab and verse navigation.") + "</li>" +
+    "<li>" + nT("notices.accessArt", "Hide decorative art; it also starts hidden when your device asks for reduced motion, until you choose otherwise.") + "</li>" +
+    "<li>" + nT("notices.accessLite", "Lite mode for slow or metered connections, switch scanning, right-to-left layout, and an English / Español language toggle.") + "</li>" +
     "</ul></section>" +
 
-    "<section class='notices-sec'><h3>Contact &amp; feedback</h3>" +
-    "<p>This reader publishes no separate contact address of its own, so none is printed here. To send feedback, raise a licensing objection to any bundled text or excerpt, or report a problem you suspect is a security flaw, use the feedback route on <b>the project page where you found this reader</b>.</p>" +
-    "<p>Please do not include the text of your notes or prayers in a report. If you are helping with a problem, the diagnostic bundle from the <b>What am I missing?</b> tab (counts and sizes only) is the safe thing to attach. No acknowledgement or resolution time is promised on this page, because none is stated here; any such commitment would have to be published by the project itself.</p></section>";
+    "<section class='notices-sec'><h3>" + nT("notices.contactTitle", "Contact &amp; feedback") + "</h3>" +
+    "<p>" + nT("notices.contactRoute", "This reader publishes no separate contact address, so none is printed here. To send feedback, raise a licensing objection, or report a suspected security flaw, use the feedback route on <b>the project page where you found this reader</b>.") + "</p>" +
+    "<p>" + nT("notices.contactSafe", "Please do not include your notes or prayers in a report. The diagnostic bundle from the <b>What am I missing?</b> tab (counts and sizes only) is safe to attach. No acknowledgement or resolution time is promised here, because none is stated here.") + "</p></section>";
 }
 function noticesIsOpen() { return !!(noticesSheetEl && !noticesSheetEl.hidden); }
 function noticesClose(returnFocus) {
@@ -120,6 +132,15 @@ function noticesOpen() {
   noticesSheetEl.hidden = false;
   var btns = noticesSheetEl.querySelectorAll ? noticesSheetEl.querySelectorAll("button") : [];
   if (btns[0] && btns[0].focus) btns[0].focus();
+  return true;
+}
+function noticesRerenderForLang() {
+  if (!noticesIsOpen() || !noticesSheetEl) return false;
+  var top = noticesSheetEl.scrollTop || 0;
+  var act = document.activeElement && document.activeElement.getAttribute ? document.activeElement.getAttribute("data-notices-act") : null;
+  noticesSheetEl.innerHTML = noticesPanelHtml();
+  noticesSheetEl.scrollTop = top;
+  if (act) { var nb = noticesSheetEl.querySelector("[data-notices-act='" + act + "']"); if (nb && nb.focus) nb.focus(); }
   return true;
 }
 function noticesTrapTab(e) {
@@ -217,6 +238,12 @@ function noticesWire() {
   document.addEventListener("keydown", noticesOnKeydown, false);
   return true;
 }
+NTApp.onLangChange = (function (prev) {
+  return function (code) {
+    if (typeof prev === "function") prev(code);
+    noticesRerenderForLang();
+  };
+})(typeof NTApp.onLangChange === "function" ? NTApp.onLangChange : null);
 NTApp.noticesPanelHtml = noticesPanelHtml;
 NTApp.openNotices = noticesOpen;
 NTApp.closeNotices = function () { noticesClose(true); };
