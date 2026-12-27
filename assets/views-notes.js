@@ -24,22 +24,30 @@ function difficultBlock(d) {
   return "<div class='vnote-difficult'><p><b>Hard passage: " + NTApp.esc(d.t) + ".</b></p>" +
     "<p>" + NTApp.esc(d.w) + "</p><p>" + NTApp.esc(d.h) + "</p></div>";
 }
-function inlineNoteHtml(book, ch, s, note, contested, difficult) {
+function inlineNoteHtml(book, ch, s, note, contested, difficult, variant) {
   var bodyId = noteBodyId(book, ch, s.start);
-  var label = "Note: " + noteRange(s) + (s.title ? " · " + s.title : "") + (contested ? " · Readings differ here" : "") + (difficult ? " · Hard passage" : "");
+  var label = "Note: " + noteRange(s) + (s.title ? " · " + s.title : "") + (contested ? " · Readings differ here" : "") + (difficult ? " · Hard passage" : "") + (variant ? " · Textual variant" : "");
   var h = "<div class='vnote vnote-inline' data-note-start='" + s.start + "' data-note-end='" + s.end + "'>" +
     "<p><button type='button' class='chip vnote-toggle' data-note-toggle='" + s.start + "' aria-expanded='false' aria-controls='" +
     bodyId + "'>▸ " + NTApp.esc(label) + "</button></p><div class='vnote-body' id='" + bodyId + "' hidden>";
   if (note) h += "<p><span class='vr'>" + noteRange(s) + "</span> " + (s.title ? "<b>" + NTApp.esc(s.title) + ".</b> " : "") + NTApp.esc(note) + "</p>";
   if (contested) h += contestedBlock(contested);
   if (difficult) h += difficultBlock(difficult);
+  if (variant) h += variant;
   return h + "</div></div>";
+}
+function paulTimelineHtml(book) {
+  var pauls = ["ROM", "1CO", "2CO", "GAL", "EPH", "PHP", "COL", "1TH", "2TH", "1TI", "2TI", "TIT", "PHM"];
+  if (pauls.indexOf(book) < 0 || !NTApp.chronologyHtml) return "";
+  return "<details class='card no-print'><summary><b>Paul's life timeline - where this letter fits</b></summary>" + NTApp.chronologyHtml(book) + "</details>";
 }
 function ch1ExtrasHtml(book, hasChapterGenre) {
   var pre = "";
   if (NTApp.occasionHtml) pre += NTApp.occasionHtml(book);
   if (!hasChapterGenre && NTApp.genreGuideHtml && NTApp.GENRE_FOR_BOOK) pre += NTApp.genreGuideHtml(NTApp.GENRE_FOR_BOOK[book]);
   if (NTApp.outlineHtml) pre += NTApp.outlineHtml(book);
+  if (NTApp.uniquesHtml) pre += NTApp.uniquesHtml(book);
+  pre += paulTimelineHtml(book);
   if (NTApp.biblioHtml) pre += NTApp.biblioHtml(book);
   return pre;
 }
@@ -61,8 +69,9 @@ NTApp.verseNotesCard = function () {
   NTApp.sections(book, ch).forEach(function (s) {
     var key = book + "|" + ch + "|" + s.start;
     var note = notes[key], contested = contestedAll[key], difficult = difficultAll[key];
-    if (!note && !contested && !difficult) return;
-    rows += inlineNoteHtml(book, ch, s, note, contested, difficult);
+    var variant = NTApp.variantHtml ? NTApp.variantHtml(book, ch, s.start) : "";
+    if (!note && !contested && !difficult && !variant) return;
+    rows += inlineNoteHtml(book, ch, s, note, contested, difficult, variant);
     ids.push(noteBodyId(book, ch, s.start));
   });
   var pre = chapterPreHtml(book, ch);
@@ -127,6 +136,7 @@ function wrapRenderRead() {
     origRenderRead();
     NTApp.placeInlineNotes();
     NTApp.wireInlineNotes(document.getElementById("view-read"));
+    NTApp.wireOpenChips(document.getElementById("view-read"));
   };
 }
 /* views-read.js loads before this file, so renderRead already exists; the listener covers a

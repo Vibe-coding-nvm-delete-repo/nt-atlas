@@ -72,12 +72,12 @@ function loadAppData() {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   for (const rel of ["assets\\util.js", "assets\\meta.js", "assets\\chapter-summaries.js", "assets\\characters.js",
-    "assets\\teachings.js", "assets\\places.js", "assets\\doctrines.js", "assets\\glossary-terms.js", "assets\\ot-quotes.js", "assets\\icons.js",
+    "assets\\teachings.js", "assets\\places.js", "assets\\doctrines.js", "assets\\glossary-terms.js", "assets\\ot-quotes.js", "assets\\quote-tiers.js", "assets\\icons.js",
     "assets\\illustrations.js", "assets\\nt-data.js", "assets\\state.js",
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-difficult.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\argument-outlines.js", "assets\\background-cards.js", "assets\\bibliography.js", "assets\\greek-occurrences.js", "assets\\ancient-excerpts.js", "assets\\difficult-passages.js", "assets\\views-notes.js"]) {
+    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-difficult.js", "assets\\views-speeches.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\argument-outlines.js", "assets\\background-cards.js", "assets\\bibliography.js", "assets\\greek-occurrences.js", "assets\\ancient-excerpts.js", "assets\\difficult-passages.js", "assets\\textual-variants.js", "assets\\theme-trails.js", "assets\\evangelist-uniques.js", "assets\\paul-chronology.js", "assets\\acts-speeches.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -128,11 +128,11 @@ function checkIndex() {
   const html = readFileSync(join(ROOT, "index.html"), "utf8");
   const scripts = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
-    "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
+    "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/quote-tiers.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
-    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/textual-variants.js", "assets/theme-trails.js", "assets/evangelist-uniques.js", "assets/paul-chronology.js", "assets/acts-speeches.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
-    "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-difficult.js", "assets/views-terms.js", "assets/app.js"];
+    "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-difficult.js", "assets/views-speeches.js", "assets/views-terms.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
   else fail(`script order/set mismatch: ${scripts.join(", ")}`);
   for (const s of scripts) if (!existsSync(join(ROOT, s))) fail(`missing asset: ${s}`);
@@ -309,6 +309,42 @@ function checkWave4(app) {
   if (dfBad.length) { fail("wave4 difficult keys not verse starts: " + dfBad.slice(0, 5).join(", ")); bad++; }
   if (!bad) pass("wave4 data: bg/excerpts/biblio/greek/difficult/outlines counts + all refs resolve (endpoint policy)");
 }
+function w5Arr(x) { return x || []; }
+function w5Counts(app) {
+  var bad = 0;
+  bad += w4CountEq("textual variants", Object.keys(app.TEXT_VARIANTS || {}).length, 23);
+  bad += w4CountEq("quote tiers", w5Arr(app.QUOTE_TIERS).length, w5Arr(app.OT_QUOTES).length);
+  bad += w4CountEq("theme trails", w5Arr(app.THEME_TRAILS).length, 10);
+  bad += w4CountEq("acts speeches", w5Arr(app.ACT_SPEECHES).length, 15);
+  bad += w4CountEq("paul chronology", w5Arr(app.PAUL_CHRONOLOGY).length, 24);
+  var uniq = app.EVANGELIST_UNIQUES || {};
+  var uniqN = Object.keys(uniq).reduce(function (a, k) { return a + (uniq[k] || []).length; }, 0);
+  bad += w4CountEq("evangelist uniques", uniqN, 50);
+  var tierBad = w5Arr(app.QUOTE_TIERS).filter(function (t) { return !(t && t.tier >= 1 && t.tier <= 3); }).length;
+  if (tierBad) { fail("wave5 quote tiers invalid: " + tierBad); bad++; }
+  return bad;
+}
+function w5Collect(list, getRefs, out) { w5Arr(list).forEach(function (e) { var rs = getRefs(e); if (rs) for (var i = 0; i < rs.length; i++) out.push(rs[i]); }); }
+function w5Refs(app) {
+  var uniq = app.EVANGELIST_UNIQUES || {};
+  var refs = [];
+  Object.keys(app.TEXT_VARIANTS || {}).forEach(function (k) { refs = refs.concat(app.TEXT_VARIANTS[k].r || []); });
+  Object.keys(uniq).forEach(function (k) { w5Collect(uniq[k], function (e) { return e.r ? [e.r] : null; }, refs); });
+  w5Collect(app.ACT_SPEECHES, function (e) { return e.r ? [e.r] : null; }, refs);
+  w5Collect(app.PAUL_CHRONOLOGY, function (e) { return e.r; }, refs);
+  w5Collect(app.THEME_TRAILS, function (t) { return w5Arr(t.stops).filter(function (s) { return !s.ot; }).map(function (s) { return s.r; }); }, refs);
+  return w4RefsBad(app, refs, "wave5 refs");
+}
+function w5Keys(app) {
+  var starts = sectionKeySet(app, Object.keys(app.NT || {}));
+  var keyBad = Object.keys(app.TEXT_VARIANTS || {}).filter(function (k) { return !starts.has(k); });
+  if (keyBad.length) { fail("wave5 variant keys not section starts: " + keyBad.slice(0, 5).join(", ")); return 1; }
+  return 0;
+}
+function checkWave5(app) {
+  var bad = w5Counts(app) + w5Refs(app) + w5Keys(app);
+  if (!bad) pass("wave5 data: variants/tiers/trails/uniques/speeches/chronology counts + all refs resolve (endpoint policy)");
+}
 function checkNewData(app) {
   checkSummaries(app);
   checkCharacters(app);
@@ -318,6 +354,7 @@ function checkNewData(app) {
   checkDoctrines(app);
   checkVerseNotes(app);
   checkWave4(app);
+  checkWave5(app);
   checkHeadings(app);
 }
 console.log("== References ==");

@@ -306,7 +306,7 @@ function termChipJump(e, t) {
   if (!chip || !panel || !panel.contains(chip)) return false;
   e.preventDefault(); e.stopPropagation();
   closeTermPopover(false);
-  if (NTApp.openBook) { var p = chip.getAttribute("data-open").split("|"); NTApp.openBook(p[0], +p[1], p[2] ? +p[2] : undefined); var fv = document.querySelector("#view-read .v"); if (fv) fv.focus(); }
+  if (NTApp.openBook) { var p = chip.getAttribute("data-open").split("|"); NTApp.openBook(p[0], +p[1], p[2] ? +p[2] : undefined); var fv = p[2] ? document.querySelector("#view-read .v[data-v='" + p[2] + "']") : document.querySelector("#view-read .v"); if (fv) fv.focus(); }
   return true;
 }
 function handleTermClick(e, el) {
