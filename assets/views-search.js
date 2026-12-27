@@ -399,13 +399,13 @@ function searchRun(el, out) {
 }
 NTApp.renderSearch = function () {
   var el = document.getElementById("view-search");
-  el.innerHTML = "<h2 tabindex='-1'>Search every verse</h2>" +
+  el.innerHTML = "<h2 tabindex='-1'>Search every verse</h2>" + (NTApp.topicChipsHtml ? NTApp.topicChipsHtml() : "") +
     "<p class='muted'>Try a word (love, faith, kingdom, grace, shepherd) or a reference (John 3, Romans 8:28 opens that chapter). Wrap words in &quot;double quotes&quot; for the exact phrase (&quot;born again&quot;). References can be abbreviated (Phil 4:13), slightly misspelled (Mathew 5), spoken (john three sixteen), or in Spanish or Arabic (Juan 3:16). Word forms count too: loved finds love, and faith also finds believe. Results cap at 200 - narrow your words or pick a group if you hit the cap.</p>" +
     "<p class='row'><input type='text' id='sq' style='width:min(480px,100%)' placeholder='Word, phrase, or reference...' value='" +
     NTApp.esc(NTApp.state.searchQ) + "' aria-label='Search text' aria-describedby='searchQuoteHint'> " +
     "<button type='button' class='btn primary' id='sbtn'>Search</button></p>" +
     "<p class='muted' id='searchQuoteHint'>Tip: put words in &quot;double quotes&quot; for an exact phrase — &quot;born again&quot; finds only those words together, in order. Add words outside the quotes, like &quot;born again&quot; Jesus, to require them too.</p>" +
-    filterChipsHtml() + "<div id='sout' aria-live='polite'><p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here.</p></div>";
+    filterChipsHtml() + "<div id='topicPanel'></div><div id='sout' aria-live='polite'><p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28. Press / anywhere to jump here.</p></div>";
   var out = el.querySelector("#sout");
   function run() { searchRun(el, out); }
   el.querySelector("#sbtn").addEventListener("click", run);
@@ -421,6 +421,7 @@ NTApp.renderSearch = function () {
       }
     });
   });
+  if (NTApp.wireTopicPaths) NTApp.wireTopicPaths(el);
   if (NTApp.state.searchQ) run();
 };
 function searchAmbiguousHtml(r) {

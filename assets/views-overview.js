@@ -31,6 +31,110 @@ function clickSpeakGuarded(left) {
   } catch (e) { return; }
   if (left > 0) window.setTimeout(function () { clickSpeakGuarded(left - 1); }, 50); else if (NTApp.toast) NTApp.toast("Listen is not available right now — open a chapter and tap Listen.");
 }
+/* US-125 welcome back: after an absence of 14+ days, the overview opens
+   with last position, streak, and a single one-day catch-up step. The
+   absence is measured from the last overview visit day stored in
+   localStorage ("nt-atlas-lastvisit", updated on every overview render
+   after the card is computed); when no stored day exists yet, the most
+   recent activityDays entry before today is the fallback. The stored
+   day wins when present so the card shows once, not on every render. */
+var WB_KEY = "nt-atlas-lastvisit", WB_MIN_GAP = 14;
+function wbTodayKey() {
+  if (typeof NTApp.todayKey === "function") { try { return NTApp.todayKey(); } catch (e) { /* fall through */ } }
+  var d = new Date();
+  function p2(n) { return n < 10 ? "0" + n : String(n); }
+  return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate());
+}
+function wbDayNumber(key) {
+  if (typeof key !== "string") return null;
+  var parts = key.split("-");
+  if (parts.length !== 3) return null;
+  var y = +parts[0], m = +parts[1], d = +parts[2];
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return null;
+  var dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return Math.round(dt.getTime() / 86400000);
+}
+function wbStoredDay() {
+  try { return typeof localStorage !== "undefined" ? localStorage.getItem(WB_KEY) : null; } catch (e) { return null; }
+}
+function wbTouchLastVisit() {
+  NTApp._wbTouchedDay = wbTodayKey();
+  try { if (typeof localStorage !== "undefined") localStorage.setItem(WB_KEY, NTApp._wbTouchedDay); } catch (e) { /* in-memory day still suppresses repeats this session */ }
+}
+function wbLastActivityDay() {
+  var days = (NTApp.S && NTApp.S.activityDays) || [], todayNum = wbDayNumber(wbTodayKey()), best = null, bestNum = null;
+  days.forEach(function (d) {
+    var n = wbDayNumber(d);
+    if (n !== null && todayNum !== null && n < todayNum && (bestNum === null || n > bestNum)) { bestNum = n; best = d; }
+  });
+  return best;
+}
+function wbGapDays() {
+  var todayNum = wbDayNumber(wbTodayKey());
+  if (todayNum === null) return null;
+  if (NTApp._wbTouchedDay === wbTodayKey()) return 0;
+  var sd = wbDayNumber(wbStoredDay()), ad = wbDayNumber(wbLastActivityDay());
+  var ref = (sd !== null && ad !== null) ? (sd >= ad ? wbStoredDay() : wbLastActivityDay()) : (sd !== null ? wbStoredDay() : wbLastActivityDay());
+  var refNum = wbDayNumber(ref);
+  if (refNum === null) return null;
+  var gap = todayNum - refNum;
+  return gap >= 0 ? gap : null;
+}
+function wbLeftOff() {
+  var l = NTApp.S && NTApp.S.last;
+  if (!l || !Number.isInteger(+l.ch) || +l.ch < 1 || !NTApp.bookById || !NTApp.bookById(l.book)) return null;
+  return { book: l.book, ch: +l.ch, label: NTApp.bookById(l.book).name + " " + (+l.ch) };
+}
+function wbStreak() {
+  try { return typeof NTApp.streakDays === "function" ? NTApp.streakDays() : 0; } catch (e) { return 0; }
+}
+function wbDueCount() {
+  try { return typeof NTApp.dueInfo === "function" ? (NTApp.dueInfo().due || 0) : 0; } catch (e) { return 0; }
+}
+function wbCatchUpText(info) {
+  var tail = " — missed days do not need doubling up.";
+  if (info.due > 0) return "Review today's " + info.due + " due card" + (info.due === 1 ? "" : "s") + " — one short session is the whole catch-up" + tail;
+  if (NTApp.S.planStart && NTApp.S.planStart["90"]) return "Pick up today's reading in the plan card below" + tail;
+  if (info.leftOff) return "Read one chapter from where you left off (" + NTApp.esc(info.leftOff.label) + ")" + tail;
+  return "Start with one short chapter" + tail;
+}
+function welcomeBackInfo() {
+  var gap = wbGapDays();
+  if (gap === null || gap < WB_MIN_GAP) return { show: false, gap: gap };
+  return { show: true, gap: gap, leftOff: wbLeftOff(), streak: wbStreak(), due: wbDueCount() };
+}
+NTApp.welcomeBackInfo = welcomeBackInfo;
+function welcomeBackHtml() {
+  var info = welcomeBackInfo();
+  if (!info.show) return "";
+  var leftTxt = info.leftOff ? " You left off at <b>" + NTApp.esc(info.leftOff.label) + "</b>." : " You had not started a chapter yet.";
+  var streakTxt = info.streak > 0
+    ? " Your <b>" + info.streak + "-day streak</b> is still going — one chapter or review today keeps it alive."
+    : " Your streak has reset — no penalty, just start again today.";
+  var contLabel = info.leftOff ? "Continue: " + info.leftOff.label : "Start reading";
+  var memoBtn = info.due > 0 ? " <button type='button' class='btn tonal' id='welcomeMemoBtn'>" + NTApp.icon("refresh") + "Review due cards</button>" : "";
+  return "<div class='card welcome-back' id='welcomeBackCard'><h3>Welcome back</h3>" +
+    "<p>You've been away <b>" + info.gap + " day" + (info.gap === 1 ? "" : "s") + "</b>." + leftTxt + streakTxt + "</p>" +
+    "<p><b>One missed-day catch-up:</b> " + wbCatchUpText(info) + "</p>" +
+    "<div class='row'><button type='button' class='btn primary' id='welcomeContinueBtn'>" + NTApp.icon("read") + NTApp.esc(contLabel) + "</button>" +
+    memoBtn + " <button type='button' class='btn' id='welcomeDismissBtn'>Dismiss</button></div></div>";
+}
+NTApp.welcomeBackHtml = welcomeBackHtml;
+function wireWelcomeBackButtons(el) {
+  var cont = el.querySelector("#welcomeContinueBtn");
+  if (cont) cont.addEventListener("click", function () {
+    var l = wbLeftOff();
+    NTApp.openBook(l ? l.book : "MAT", l ? l.ch : 1);
+  });
+  var memo = el.querySelector("#welcomeMemoBtn");
+  if (memo) memo.addEventListener("click", function () { NTApp.switchView("memorize"); });
+  var dismiss = el.querySelector("#welcomeDismissBtn");
+  if (dismiss) dismiss.addEventListener("click", function () {
+    var card = el.querySelector("#welcomeBackCard");
+    if (card && card.parentNode && card.parentNode.removeChild) card.parentNode.removeChild(card);
+  });
+}
 function simpleHomeHtml() {
   var on = simpleHomeOn(), t = lastChapter();
   var book = NTApp.bookById ? NTApp.bookById(t.book) : null;
@@ -193,6 +297,7 @@ function listCard() {
     "<button type='button' class='btn primary ov-start'>Start reading: Matthew 1</button></div></div>";
 }
 function wireOverviewButtons(el) {
+  wireWelcomeBackButtons(el);
   wireSimpleHomeButtons(el);
   wireResumeAndDailyButtons(el);
   el.querySelectorAll(".ov-start").forEach(function (b) { b.addEventListener("click", function () { NTApp.openBook("MAT", 1); }); });
@@ -248,7 +353,10 @@ function wireOverviewButtons(el) {
 }
 NTApp.renderOverview = function () {
   var el = document.getElementById("view-overview");
-  el.innerHTML = simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
+  var wbHtml = "";
+  try { wbHtml = welcomeBackHtml(); } catch (e) { wbHtml = ""; }
+  wbTouchLastVisit();
+  el.innerHTML = wbHtml + simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
   el.querySelectorAll("[data-open]").forEach(function (b) {
     if (b.dataset.open.indexOf("|") >= 0) return; /* chapter chips are wired by wireOpenChips below */
     b.dataset.chipWired = "1"; b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });

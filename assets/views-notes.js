@@ -24,13 +24,14 @@ function difficultBlock(d) {
   return "<div class='vnote-difficult'><p><b>Hard passage: " + NTApp.esc(d.t) + ".</b></p>" +
     "<p>" + NTApp.esc(d.w) + "</p><p>" + NTApp.esc(d.h) + "</p></div>";
 }
+function nnB(t) { return NTApp.brailleActive && NTApp.brailleActive() && NTApp.brailleText ? NTApp.brailleText(t) : t; }
 function inlineNoteHtml(book, ch, s, note, contested, difficult, variant) {
   var bodyId = noteBodyId(book, ch, s.start);
-  var label = "Note: " + noteRange(s) + (s.title ? " · " + s.title : "") + (contested ? " · Readings differ here" : "") + (difficult ? " · Hard passage" : "") + (variant ? " · Textual variant" : "");
+  var label = "Note: " + noteRange(s) + (s.title ? " · " + s.title : "") + (contested ? " · Readings differ here" : "") + (difficult ? " · Hard passage" : "") + (variant ? " · Textual variant" : ""); label = nnB(label);
   var h = "<div class='vnote vnote-inline' data-note-start='" + s.start + "' data-note-end='" + s.end + "'>" +
     "<p><button type='button' class='chip vnote-toggle' data-note-toggle='" + s.start + "' aria-expanded='false' aria-controls='" +
     bodyId + "'>▸ " + NTApp.esc(label) + "</button></p><div class='vnote-body' id='" + bodyId + "' hidden>";
-  if (note) h += "<p><span class='vr'>" + noteRange(s) + "</span> " + (s.title ? "<b>" + NTApp.esc(s.title) + ".</b> " : "") + NTApp.esc(note) + "</p>";
+  if (note) h += "<p><span class='vr'>" + nnB(noteRange(s)) + "</span> " + (s.title ? "<b>" + NTApp.esc(nnB(s.title)) + ".</b> " : "") + NTApp.esc(nnB(note)) + "</p>";
   if (contested) h += contestedBlock(contested);
   if (difficult) h += difficultBlock(difficult);
   if (variant) h += variant;

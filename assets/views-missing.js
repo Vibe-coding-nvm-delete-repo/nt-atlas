@@ -53,7 +53,7 @@ function dataCard() {
     "<button type='button' class='btn' id='journalBtn'>Export study journal</button>" +
     "<button type='button' class='btn' id='icsBtn'>Tomorrow verse (.ics)</button>" +
     "<button type='button' class='btn' id='csvBtn'>Progress CSV</button>" +
-    "<button type='button' class='btn' id='ankiBtn'>Anki deck</button><button type='button' class='btn' id='deckBtn'>Export deck file</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
+    "<button type='button' class='btn' id='ankiBtn'>Anki deck</button><button type='button' class='btn' id='deckBtn'>Export deck file</button><button type='button' class='btn' id='verseCardBtn'>Verse card image (uses citation below)</button><button type='button' class='btn' id='progressCardBtn'>Progress card image</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
     "<label class='btn' for='importFile' style='display:inline-flex;align-items:center'>Import backup</label>" +
     "<input type='file' id='importFile' accept='application/json,.json' hidden>" +
     "<label class='muted'><input type='checkbox' id='mergeImport'> Merge with current progress (keep both)</label></div>" +
