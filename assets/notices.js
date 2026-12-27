@@ -19,9 +19,10 @@
    integration adds the button). US-022 notices slice: sheet strings render
    via NTApp.t() notices.* keys (en+es in i18n.js) through nT() below, which
    falls back to the English literal only when t() returns the key itself
-   (i18n.js exports no hasEn). Remainder, stated honestly: the 19
-   storage-key descriptions in noticesKeysSummaryHtml stay English in both
-   languages; everything else on the sheet is translated. On language
+   (i18n.js exports no hasEn). Storage-key descriptions likewise render
+   via notices.key.<slug> (slug is the second field of each entry below,
+   matching the i18n dict suffix), falling back to the entry's English
+   literal when a translation is missing. On language
    change while open, NTApp.onLangChange re-renders innerHTML in place,
    preserving scrollTop and focus (no close/reopen). */
 window.NTApp = window.NTApp || {};
@@ -52,29 +53,29 @@ function noticesEsc(s) {
 }
 function noticesKeysSummaryHtml() {
   var known = [
-    ["nt-atlas-v2", "main store: cards, favourites, reading progress, plans, prayers, notes, display preferences"],
-    ["nt-atlas-v1", "earlier main store, kept only for migration"],
-    ["nt-atlas-bookmarks-v1", "bookmarked verses"],
-    ["nt-atlas-highlights-v1", "highlight colour per verse"],
-    ["nt-atlas-prayers-v1", "the prayer tracker's copy of your prayers"],
-    ["nt-atlas-mnemonics", "your memory hooks for verses"],
-    ["nt-atlas-leech", "hard-card flags per verse"],
-    ["nt-atlas-cloze", "your chosen cloze phrases per verse"],
-    ["nt-atlas-mem-prefs", "memorize mode preference"],
-    ["nt-atlas-preimport", "temporary snapshot held while an import is applied"],
-    ["nt-atlas-care-checks", "care & visiting checklist ticks"],
-    ["nt-atlas-changelog-seen", "which What's new entry you last saw"],
-    ["nt-atlas-kids-checks", "kids printable checklist ticks"],
-    ["nt-atlas-lastbackup", "day you last exported a backup"],
-    ["nt-atlas-lastvisit", "day you last opened the reader"],
-    ["nt-atlas-lite-hinted", "whether the lite-mode suggestion was shown"],
-    ["nt-atlas-welcomed", "whether the welcome-back note was shown"],
-    ["nt-atlas-lite-battery-hinted", "whether the low-battery lite suggestion was shown"],
-    ["nt-atlas-backup-snooze", "day until the next backup reminder"],
-    ["nt-atlas-examen-seen", "whether the examen introduction was shown"]
+    ["nt-atlas-v2", "v2", "main store: cards, favourites, reading progress, plans, prayers, notes, display preferences"],
+    ["nt-atlas-v1", "v1", "earlier main store, kept only for migration"],
+    ["nt-atlas-bookmarks-v1", "bookmarks-v1", "bookmarked verses"],
+    ["nt-atlas-highlights-v1", "highlights-v1", "highlight colour per verse"],
+    ["nt-atlas-prayers-v1", "prayers-v1", "the prayer tracker's copy of your prayers"],
+    ["nt-atlas-mnemonics", "mnemonics", "your memory hooks for verses"],
+    ["nt-atlas-leech", "leech", "hard-card flags per verse"],
+    ["nt-atlas-cloze", "cloze", "your chosen cloze phrases per verse"],
+    ["nt-atlas-mem-prefs", "mem-prefs", "memorize mode preference"],
+    ["nt-atlas-preimport", "preimport", "temporary snapshot held while an import is applied"],
+    ["nt-atlas-care-checks", "care-checks", "care & visiting checklist ticks"],
+    ["nt-atlas-changelog-seen", "changelog-seen", "which What's new entry you last saw"],
+    ["nt-atlas-kids-checks", "kids-checks", "kids printable checklist ticks"],
+    ["nt-atlas-lastbackup", "lastbackup", "day you last exported a backup"],
+    ["nt-atlas-lastvisit", "lastvisit", "day you last opened the reader"],
+    ["nt-atlas-lite-hinted", "lite-hinted", "whether the lite-mode suggestion was shown"],
+    ["nt-atlas-welcomed", "welcomed", "whether the welcome-back note was shown"],
+    ["nt-atlas-lite-battery-hinted", "lite-battery-hinted", "whether the low-battery lite suggestion was shown"],
+    ["nt-atlas-backup-snooze", "backup-snooze", "day until the next backup reminder"],
+    ["nt-atlas-examen-seen", "examen-seen", "whether the examen introduction was shown"]
   ];
   return "<ul>" + known.map(function (k) {
-    return "<li><code>" + noticesEsc(k[0]) + "</code> — " + noticesEsc(k[1]) + "</li>";
+    return "<li><code>" + noticesEsc(k[0]) + "</code> — " + noticesEsc(nT("notices.key." + k[1], k[2])) + "</li>";
   }).join("") + "</ul>";
 }
 function noticesPanelHtml() {

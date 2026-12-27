@@ -8,8 +8,8 @@
    is parent scope (this file only sets dir/lang attributes). US-022
    notices slice: notices.* keys (en+es) cover the Notices sheet title,
    Close, intro, section headings and section paragraphs (markup kept in
-   the values, inserted raw by notices.js). The 19 storage-key
-   descriptions in noticesKeysSummaryHtml stay English in both languages.
+   the values, inserted raw by notices.js). Storage-key descriptions
+   use notices.key.<slug> (en+es), slug-matched to notices.js entries.
    Bible text stays BSB English: BSB is the only bundled translation, other
    translations are link-out/user-supplied per US-022, and no hreflang is
    emitted anywhere because no translated URLs ship.
@@ -158,7 +158,27 @@ NTApp.STRINGS = {
     "notices.accessLite": "Lite mode for slow or metered connections, switch scanning, right-to-left layout, and an English / Español language toggle.",
     "notices.contactTitle": "Contact &amp; feedback",
     "notices.contactRoute": "This reader publishes no separate contact address, so none is printed here. To send feedback, raise a licensing objection, or report a suspected security flaw, use the feedback route on <b>the project page where you found this reader</b>.",
-    "notices.contactSafe": "Please do not include your notes or prayers in a report. The diagnostic bundle from the <b>What am I missing?</b> tab (counts and sizes only) is safe to attach. No acknowledgement or resolution time is promised here, because none is stated here."
+    "notices.contactSafe": "Please do not include your notes or prayers in a report. The diagnostic bundle from the <b>What am I missing?</b> tab (counts and sizes only) is safe to attach. No acknowledgement or resolution time is promised here, because none is stated here.",
+    "notices.key.v2": "main store: cards, favourites, reading progress, plans, prayers, notes, display preferences",
+    "notices.key.v1": "earlier main store, kept only for migration",
+    "notices.key.bookmarks-v1": "bookmarked verses",
+    "notices.key.highlights-v1": "highlight colour per verse",
+    "notices.key.prayers-v1": "the prayer tracker's copy of your prayers",
+    "notices.key.mnemonics": "your memory hooks for verses",
+    "notices.key.leech": "hard-card flags per verse",
+    "notices.key.cloze": "your chosen cloze phrases per verse",
+    "notices.key.mem-prefs": "memorize mode preference",
+    "notices.key.preimport": "temporary snapshot held while an import is applied",
+    "notices.key.care-checks": "care & visiting checklist ticks",
+    "notices.key.changelog-seen": "which What's new entry you last saw",
+    "notices.key.kids-checks": "kids printable checklist ticks",
+    "notices.key.lastbackup": "day you last exported a backup",
+    "notices.key.lastvisit": "day you last opened the reader",
+    "notices.key.lite-hinted": "whether the lite-mode suggestion was shown",
+    "notices.key.welcomed": "whether the welcome-back note was shown",
+    "notices.key.lite-battery-hinted": "whether the low-battery lite suggestion was shown",
+    "notices.key.backup-snooze": "day until the next backup reminder",
+    "notices.key.examen-seen": "whether the examen introduction was shown"
   },
   es: {
     "brand.title": "Atlas del Nuevo Testamento",
@@ -292,7 +312,27 @@ NTApp.STRINGS = {
     "notices.accessLite": "Modo lite para conexiones lentas o limitadas, escaneo por interruptor, diseño de derecha a izquierda y un selector de idioma English / Español.",
     "notices.contactTitle": "Contacto y comentarios",
     "notices.contactRoute": "Este lector no publica una dirección de contacto propia, por lo que no se imprime ninguna aquí. Para enviar comentarios, plantear una objeción de licencia o informar de un posible fallo de seguridad, usa la vía de contacto de <b>la página del proyecto donde encontraste este lector</b>.",
-    "notices.contactSafe": "Por favor, no incluyas el texto de tus notas u oraciones en un informe. El paquete de diagnóstico de la pestaña <b>¿Qué me falta?</b> (solo conteos y tamaños) es seguro adjuntar. Aquí no se promete tiempo de acuse ni de resolución, porque ninguno se declara aquí."
+    "notices.contactSafe": "Por favor, no incluyas el texto de tus notas u oraciones en un informe. El paquete de diagnóstico de la pestaña <b>¿Qué me falta?</b> (solo conteos y tamaños) es seguro adjuntar. Aquí no se promete tiempo de acuse ni de resolución, porque ninguno se declara aquí.",
+    "notices.key.v2": "almacén principal: tarjetas, favoritos, progreso de lectura, planes, oraciones, notas, preferencias de pantalla",
+    "notices.key.v1": "almacén principal anterior, conservado solo para la migración",
+    "notices.key.bookmarks-v1": "versículos marcados",
+    "notices.key.highlights-v1": "color de destacado por versículo",
+    "notices.key.prayers-v1": "copia de tus oraciones en el rastreador de oraciones",
+    "notices.key.mnemonics": "tus trucos de memoria para los versículos",
+    "notices.key.leech": "marcas de tarjetas difíciles por versículo",
+    "notices.key.cloze": "tus frases de tipo cloze elegidas por versículo",
+    "notices.key.mem-prefs": "preferencia del modo de memorización",
+    "notices.key.preimport": "instantánea temporal retenida mientras se aplica una importación",
+    "notices.key.care-checks": "marcas de la lista de cuidado y visitas",
+    "notices.key.changelog-seen": "qué entrada de Novedades viste por última vez",
+    "notices.key.kids-checks": "marcas de la lista imprimible para niños",
+    "notices.key.lastbackup": "día en que exportaste tu última copia de seguridad",
+    "notices.key.lastvisit": "día en que abriste el lector por última vez",
+    "notices.key.lite-hinted": "si se mostró la sugerencia del modo lite",
+    "notices.key.welcomed": "si se mostró la nota de bienvenida",
+    "notices.key.lite-battery-hinted": "si se mostró la sugerencia de modo lite por batería baja",
+    "notices.key.backup-snooze": "día hasta el próximo recordatorio de copia de seguridad",
+    "notices.key.examen-seen": "si se mostró la introducción del examen"
   }
 };
 

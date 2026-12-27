@@ -56,7 +56,7 @@ function dataCard() {
     "<button type='button' class='btn' id='ankiBtn' data-i18n='missing.ankiDeck'>Anki deck</button><button type='button' class='btn' id='deckBtn' data-i18n='missing.exportDeck'>Export deck file</button><button type='button' class='btn' id='verseCardBtn' data-i18n='missing.verseCard'>Verse card image (uses citation below)</button><button type='button' class='btn' id='progressCardBtn' data-i18n='missing.progressCard'>Progress card image</button><button type='button' class='btn' data-welcome-replay data-i18n='missing.tourAgain'>Take the tour again</button><button type='button' class='btn' data-kids-print data-i18n='missing.kidsChecklist'>Kids checklist (printable)</button><button type='button' class='btn' data-lang-toggle data-i18n='missing.languageToggle'>Language: English / Español</button><button type='button' class='btn' data-rtl-toggle data-i18n='missing.rtlLayout'>Right-to-left layout</button><button type='button' class='btn' data-care-open data-i18n='missing.visiting'>Visiting someone</button><button type='button' class='btn' data-biblio data-i18n='missing.sources'>Sources &amp; citations</button><button type='button' class='btn' data-changelog data-i18n='missing.whatsNew'>What's new</button><button type='button' class='btn' data-lite-toggle aria-pressed='false' data-i18n='missing.liteMode'>Lite mode (less data)</button><button type='button' class='btn' data-switch-toggle aria-pressed='false' data-i18n='missing.switchScanning'>Switch scanning</button><button type='button' class='btn' data-packet-open data-i18n='missing.studyPacket'>Study packet (printable)</button><span role='group' aria-label='Reader age profile' data-i18n-aria='missing.readerAgeGroup'><span class='muted' data-i18n='missing.readerAge'>Reader age (comfort preset, not parental controls):</span><button type='button' class='btn' data-minor-band='6-9' data-i18n='missing.age69'>Ages 6-9</button><button type='button' class='btn' data-minor-band='10-12' data-i18n='missing.age1012'>Ages 10-12</button><button type='button' class='btn' data-minor-band='13-17' data-i18n='missing.age1317'>Ages 13-17</button><button type='button' class='btn' data-minor-band='none' data-i18n='missing.ageOff'>Age: off</button></span><button type='button' class='btn' data-migration-import aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.importReferences'>Import references</button><button type='button' class='btn' data-notices-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.privacyNotices'>Privacy &amp; notices</button><button type='button' class='btn' data-us101-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.certificates'>Certificates</button><button type='button' class='btn' data-us102-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.resetBook'>Reset one book</button><button type='button' class='btn' data-pip-open data-i18n='missing.pipReader'>Floating reader (picture-in-picture)</button><button type='button' class='btn' data-qr-open aria-haspopup='dialog' aria-expanded='false'>QR code for this passage</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center' data-i18n='missing.importDeck'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
     "<label class='btn' for='importFile' style='display:inline-flex;align-items:center' data-i18n='missing.importBackup'>Import backup</label><input type='file' id='importFile' accept='application/json,.json' hidden><label class='muted'>Import passphrase (encrypted backups) <input type='password' id='encPassImport' autocomplete='off' aria-label='Encrypted backup import passphrase'></label>" +
     "<label class='muted'><input type='checkbox' id='mergeImport'> <span data-i18n='missing.mergeProgress'>Merge with current progress (keep both)</span></label></div>" +
-    "<div id='importPreview' hidden><p id='importPreviewText' style='white-space:pre-line'></p><div class='row'><button type='button' class='btn' id='importConfirm' data-i18n='missing.confirmImport'>Confirm import</button><button type='button' class='btn' id='importCancel' data-i18n='action.cancel'>Cancel</button></div></div>" +
+    "<div id='importPreview' hidden><p id='importPreviewText' style='white-space:pre-line'></p><div id='importChoices' class='row'><label><input type='checkbox' id='impChapters' checked> Chapters (read marks)</label><label><input type='checkbox' id='impFavs' checked> Starred verses</label><label><input type='checkbox' id='impCards' checked> Cards progress</label><label><input type='checkbox' id='impNotes' checked> Notes &amp; journal</label><label>Notes when both differ: <select id='impNotesMode'><option value='both'>Keep both</option><option value='mine'>Keep mine</option><option value='theirs'>Keep theirs</option></select> <span class='muted' id='impNotesModeHint'></span></label></div><div class='row'><button type='button' class='btn' id='importConfirm' data-i18n='missing.confirmImport'>Confirm import</button><button type='button' class='btn' id='importCancel' data-i18n='action.cancel'>Cancel</button></div></div>" +
     "<p class='muted' id='dataMsg' aria-live='polite'></p>" +
     "<div id='privacyMount'>" + (NTApp.privacyPanelHtml ? NTApp.privacyPanelHtml() : "") + "</div>" + "<h4>Compare progress files</h4><p class='muted'>Pick two progress-share or backup files and compare them side by side. Files never leave your device, and comparing does not import or change anything.</p><div class='row'><label>File A <input type='file' id='cmpA' accept='application/json,.json'></label> <label>File B <input type='file' id='cmpB' accept='application/json,.json'></label></div><p class='muted' id='cmpError' role='alert'></p><div id='cmpResult' aria-live='polite'><p class='muted'>Choose two progress files to compare.</p></div>" +
     "<p><button type='button' class='btn' id='importUndo' hidden data-i18n='missing.undoImport'>Undo last import</button></p>" +
@@ -73,11 +73,18 @@ function dataCard() {
     "<button type='button' class='btn' id='citDownload' data-i18n='missing.downloadCitation'>Download citation (.txt)</button></div>" +
     "<p><textarea id='citPreview' readonly rows='10' style='width:100%' aria-label='Citation preview' data-i18n-aria='missing.citationPreview' placeholder='Choose a passage above to preview the citation.'></textarea></p>");
 }
+function profilesCard() { if (!NTApp.profilesList || !NTApp.S) return ""; var list = NTApp.profilesList(), active = NTApp.S.activeProfileId || "main";
+  var opts = list.map(function (p) { return "<option value='" + NTApp.esc(p.id) + "'" + (p.id === active ? " selected" : "") + ">" + NTApp.esc(p.name) + "</option>"; }).join("");
+  return "<div class='card' id='profilesCard'><h3>Profiles</h3><p class='muted'>Separate progress for each person using this device. Switching swaps cards, reading progress, notes and prayers; settings stay shared. Visited chapters and daily counts are per profile too; the free journal text is shared.</p>" + "<p><label for='profileSwitch'>Active profile</label> <select id='profileSwitch' style='min-height:44px'>" + opts + "</select></p>" + "<p><label for='profileName'>New profile name</label> <input type='text' id='profileName' style='min-height:44px' maxlength='40'> <button type='button' class='btn' id='profileCreate' style='min-height:44px'>Create profile</button></p></div>"; }
+function wireProfilesCard(el) { var sw = el.querySelector("#profileSwitch");
+  if (sw) sw.addEventListener("change", function () { if (NTApp.switchProfile(sw.value)) { NTApp.toast("Profile switched"); NTApp.renderMissing(); } else sw.value = (NTApp.S && NTApp.S.activeProfileId) || "main"; });
+  var btn = el.querySelector("#profileCreate"), inp = el.querySelector("#profileName");
+  if (btn) btn.addEventListener("click", function () { var name = inp ? inp.value.trim() : ""; if (!name) { NTApp.toast("Name the profile first"); if (inp) inp.focus(); return; } var p = NTApp.createProfile(name); if (p) { NTApp.switchProfile(p.id); NTApp.toast("Profile created: " + p.name); NTApp.renderMissing(); } }); }
 NTApp.renderMissing = function () {
   var el = document.getElementById("view-missing");
   el.innerHTML = "<h2 tabindex='-1'><span data-i18n='missing.title'>What else am I missing?</span></h2>" +
-    translationCard() + verseCountCard() + lettersCard() + placesCard() + resourcesCard() + habitsCard() + "<div id='prMount'></div>" + dataCard();
-  wireData(el); if (NTApp.applyChromeI18n) NTApp.applyChromeI18n();
+    translationCard() + verseCountCard() + lettersCard() + placesCard() + resourcesCard() + habitsCard() + "<div id='prMount'></div>" + dataCard() + profilesCard();
+  wireData(el); wireProfilesCard(el); if (NTApp.applyChromeI18n) NTApp.applyChromeI18n();
 };
 var PREIMPORT_KEY = "nt-atlas-preimport";
 /* FNV-1a 32-bit over the string, 8 hex chars. Integrity check only, not security. */
@@ -134,18 +141,9 @@ function wireDeckDiagButtons(el, msg) {
   var deckImp = el.querySelector("#deckImport"); if (deckImp) deckImp.addEventListener("change", function () { var f = deckImp.files && deckImp.files[0]; if (!f || typeof NTApp.importDeckFile !== "function") return; NTApp.importDeckFile(f).then(function (r) { msg.textContent = "Deck imported: " + r.added + " added, " + r.skipped + " skipped."; }).catch(function () { msg.textContent = "That deck file could not be read."; }); deckImp.value = ""; });
   [["#ntCopyDiagBtn", "copyDiagnostics"], ["#ntDownloadDiagBtn", "downloadDiagnostics"], ["#ntEraseAllBtn", "eraseAllData"]].forEach(function (t) { var b = el.querySelector(t[0]); if (b) b.addEventListener("click", function () { if (typeof NTApp[t[1]] === "function") NTApp[t[1]](); }); });
 }
-function validBackupShape(parsed) {
-  return !!parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
-    !!parsed.cards && typeof parsed.cards === "object" && !Array.isArray(parsed.cards);
-}
-function parseBackupText(text) {
-  try {
-    return JSON.parse(text);
-  } catch (e) {
-    throw new Error("corrupt or truncated JSON (" + e.message + ")");
-  }
-}
-function finishPrepare(data, merge) { if (!validBackupShape(data)) throw new Error("not an NT Atlas backup - no cards object found"); var incoming = NTApp.normalizeStore(data), stats = importStats(incoming, merge); stats.snapshotOk = saveUndoSnapshot(); return { data: data, merge: merge, stats: stats }; }
+function validBackupShape(parsed) { return !!parsed && typeof parsed === "object" && !Array.isArray(parsed) && !!parsed.cards && typeof parsed.cards === "object" && !Array.isArray(parsed.cards); }
+function parseBackupText(text) { try { return JSON.parse(text); } catch (e) { throw new Error("corrupt or truncated JSON (" + e.message + ")"); } }
+function finishPrepare(data, merge) { if (!validBackupShape(data)) throw new Error("not an NT Atlas backup - no cards object found"); var incoming = NTApp.normalizeStore(data), stats = importStats(incoming, merge); stats.diff = impDiff(NTApp.S, incoming); stats.snapshotOk = saveUndoSnapshot(); return { data: data, merge: merge, stats: stats }; }
 function prepareImport(text, merge) { return finishPrepare(unwrapBackup(parseBackupText(text)).data, merge); }
 async function prepareImportAsync(text, merge, pass) { return finishPrepare((await unwrapBackupAsync(parseBackupText(text), pass)).data, merge); }
 function isChecksumError(err) {
@@ -231,37 +229,52 @@ function importStats(inc, merge) {
     chConflicts: merge ? chNoteConflicts(cur.chNotes || {}, inc.chNotes || {}) : []
   };
 }
-function modeLine(merge) {
-  if (!merge) return "Mode: replace current progress with this backup.";
-  return "Mode: merge with current progress (keep both).";
-}
-function countsLine(stats, merge) {
-  if (!merge) return "Cards: " + stats.cardsAdded + " in backup (replace).";
-  return "Cards: " + stats.cardsAdded + " new, " + stats.cardsMerged + " merged.";
-}
+function impClone(x) { return x === undefined ? undefined : JSON.parse(JSON.stringify(x)); }
+function cardShort(c) { c = c || {}; return { due: c.due, rep: c.rep, ef: c.ef, gap: c.gap }; }
+function impReadDiff(cur, inc) { var readConflicts = [], chaptersAdded = 0;
+  Object.keys(inc.read || {}).forEach(function (k) { if (cur.read && cur.read[k]) { if (String(cur.read[k]) !== String(inc.read[k])) readConflicts.push(k); } else chaptersAdded++; });
+  return { chaptersAdded: chaptersAdded, readConflicts: readConflicts }; }
+function impFavsAdded(cur, inc) { var favSeen = favKeys(cur.favs); return (inc.favs || []).filter(function (f) { return !favSeen[favKey(f)]; }).length; }
+function impCardDiffList(cur, inc) { return cardConflicts(cur.cards || {}, inc.cards || {}).map(function (k) { return { ref: k, cur: cardShort((cur.cards || {})[k]), inc: cardShort((inc.cards || {})[k]) }; }); }
+function impJournalConflict(cur, inc) { return !!(cur.notes && inc.notes && cur.notes !== inc.notes); }
+function impDiff(cur, inc) { cur = cur || {}; inc = inc || {}; var rd = impReadDiff(cur, inc);
+  return { chaptersAdded: rd.chaptersAdded, readConflicts: rd.readConflicts, favsAdded: impFavsAdded(cur, inc), cardsAdded: cardsAdded(cur.cards, inc.cards, true), cardsMerged: cardsMerged(cur.cards, inc.cards, true), cardConflicts: impCardDiffList(cur, inc), chNoteConflicts: chNoteConflicts(cur.chNotes || {}, inc.chNotes || {}), chNotesAdded: newNotesCount(cur, inc, true), journalConflict: impJournalConflict(cur, inc), journalAdded: !!inc.notes }; }
+var IMP_SECTIONS = { chapters: ["read", "visited"], favs: ["favs"], cards: ["cards"], notes: ["chNotes", "notes", "prayers"] };
+function impSuffix(x) { return (String(x).length > 1988 ? String(x).slice(0, 1988) : String(x)) + " (imported)"; }
+function impNotesMine(out, cur, merge) { chNoteConflicts(cur.chNotes || {}, out.chNotes || {}).forEach(function (k) { if (merge) delete out.chNotes[k]; else out.chNotes[k] = impClone((cur.chNotes || {})[k]); }); if (cur.notes && out.notes && cur.notes !== out.notes) { if (merge) delete out.notes; else out.notes = cur.notes; } }
+function impSuffixDupNotes(out, cur) { var curTexts = {}; Object.keys(cur.chNotes || {}).forEach(function (k) { curTexts[k] = {}; (cur.chNotes[k] || []).forEach(function (e) { curTexts[k][e.x] = true; }); });
+  Object.keys(out.chNotes || {}).forEach(function (k) { (out.chNotes[k] || []).forEach(function (e) { if (curTexts[k] && curTexts[k][e.x]) e.x = impSuffix(e.x); }); }); }
+function impBothJournal(out, cur, merge) { if (!merge && cur.notes && out.notes) out.notes = cur.notes + "\n\n--- imported backup ---\n" + out.notes; else if (merge && cur.notes && out.notes && cur.notes === out.notes) delete out.notes; }
+function impAppendCurNotes(out, cur, merge) { if (!merge && out.chNotes) Object.keys(cur.chNotes || {}).forEach(function (k) { out.chNotes[k] = (cur.chNotes[k] || []).concat(out.chNotes[k] || []).filter(function (e, i, a) { return a.findIndex(function (o) { return o.t === e.t && o.x === e.x; }) === i; }); }); }
+function impNotesBoth(out, cur, merge) { impSuffixDupNotes(out, cur); impBothJournal(out, cur, merge); impAppendCurNotes(out, cur, merge); }
+function impApplySectionChoices(out, choices, cur0, merge) { Object.keys(IMP_SECTIONS).forEach(function (sec) { if (choices[sec] === false) { IMP_SECTIONS[sec].forEach(function (k) { delete out[k]; }); if (!merge) IMP_SECTIONS[sec].forEach(function (k) { if (cur0[k] !== undefined) out[k] = impClone(cur0[k]); }); } }); }
+function impApplyNotesMode(out, choices, cur0, merge) { if (choices.notes !== false) { if ((choices.notesMode || "both") === "mine") impNotesMine(out, cur0, merge); else if ((choices.notesMode || "both") === "both") impNotesBoth(out, cur0, merge); } }
+function impFilterPartitions(out, choices, cur0, merge) { if (!out.partitions || typeof out.partitions !== "object") return; var active = cur0.activeProfileId || "main"; Object.keys(out.partitions).forEach(function (pid) { var part = out.partitions[pid]; if (!part || typeof part !== "object" || Array.isArray(part)) return; var hadNotes = Object.prototype.hasOwnProperty.call(part, "notes"), curPart = (cur0.partitions && cur0.partitions[pid]) || (pid === active || pid === "main" ? cur0 : {}); impApplySectionChoices(part, choices, curPart, merge); impApplyNotesMode(part, choices, curPart, merge); if (!hadNotes) delete part.notes; }); }
+function impFilter(data, choices, cur, merge) { var out = impClone(data || {}), cur0 = cur || NTApp.S || {}; choices = choices || {}; impApplySectionChoices(out, choices, cur0, merge); impApplyNotesMode(out, choices, cur0, merge); impFilterPartitions(out, choices, cur0, merge); return out; }
+NTApp.diffImport = impDiff; NTApp.filterImportData = impFilter;
+function modeLine(merge) { if (!merge) return "Mode: replace current progress with this backup."; return "Mode: merge with current progress (keep both)."; }
+function countsLine(stats, merge) { if (!merge) return "Cards: " + stats.cardsAdded + " in backup (replace)."; return "Cards: " + stats.cardsAdded + " new, " + stats.cardsMerged + " merged."; }
 function pushConflict(lines, label, list) {
   if (!list.length) return;
   var extra = list.length > 20 ? " (+" + (list.length - 20) + " more)" : "";
   lines.push(label + " (" + list.length + "): " + list.slice(0, 20).join(", ") + extra);
 }
-function previewTextFor(stats, merge) {
-  var lines = [];
-  lines.push("Import preview");
-  lines.push(modeLine(merge));
-  lines.push(countsLine(stats, merge));
+function cardConflictLine(c) { return c.ref + " (mine due " + c.cur.due + "/rep " + c.cur.rep + " vs backup due " + c.inc.due + "/rep " + c.inc.rep + ")"; }
+function previewDiffLines(lines, d) { lines.push("Chapters: " + d.chaptersAdded + " new read mark(s)" + (d.readConflicts.length ? "; " + d.readConflicts.length + " read mark(s) differ (" + d.readConflicts.slice(0, 20).join(", ") + ")" : "")); lines.push("Starred verses: " + d.favsAdded + " new");
+  lines.push("Cards: " + d.cardsAdded + " new, " + d.cardsMerged + " already present" + (d.cardConflicts.length ? "; " + d.cardConflicts.length + " scheduling conflict(s)" : "")); d.cardConflicts.slice(0, 20).forEach(function (c) { lines.push("  Card conflict: " + cardConflictLine(c)); });
+  if (d.cardConflicts.length > 20) lines.push("  (+" + (d.cardConflicts.length - 20) + " more card conflicts)");
+  lines.push("Notes: " + d.chNotesAdded + " new chapter note(s)" + (d.chNoteConflicts.length ? "; " + d.chNoteConflicts.length + " chapter(s) with differing notes (" + d.chNoteConflicts.slice(0, 20).join(", ") + ")" : "") + (d.journalConflict ? "; journal text differs on both sides" : (d.journalAdded ? "; journal included" : "")));
+  lines.push("Conflicts needing a choice: " + (d.cardConflicts.length + d.chNoteConflicts.length + d.readConflicts.length + (d.journalConflict ? 1 : 0)) + ". Untick a section above to skip it (keeps yours); notes choices apply where both sides differ."); }
+function previewMergeLines(lines, stats, merge) { if (merge) { pushConflict(lines, "Card scheduling conflicts", stats.cardConflicts); pushConflict(lines, "Chapter-note conflicts", stats.chConflicts); lines.push("Merge keeps the stronger flashcard schedule per verse; notes from both sides are kept (duplicate note text is appended with an (imported) suffix)."); } }
+function previewTextFor(stats, merge) { var lines = [], d = stats.diff; lines.push("Import preview"); lines.push(modeLine(merge)); lines.push(countsLine(stats, merge));
   lines.push("Chapters marked: " + stats.chapters + " | Chapter notes: " + stats.notes + " | Favourites: " + stats.favs + " | Journal notes: " + (stats.journal ? "yes" : "none"));
-  if (!merge) lines.push("Current progress that will be replaced: " + stats.curCards + " cards | " + stats.curChapters + " chapters marked | " + stats.curNotes + " chapter notes.");
-  if (merge) {
-    lines.push("Conflicts: " + (stats.cardConflicts.length + stats.chConflicts.length));
-    pushConflict(lines, "Card scheduling conflicts", stats.cardConflicts);
-    pushConflict(lines, "Chapter-note conflicts", stats.chConflicts);
-    lines.push("Merge keeps the stronger flashcard schedule per verse; notes from both sides are kept.");
-  }
-  if (stats.snapshotOk === false) lines.push("Warning: an undo snapshot could not be saved (storage full or blocked), so this import cannot be undone.");
-  return lines.join("\n");
-}
+  if (d) previewDiffLines(lines, d);
+  if (!merge) lines.push("Current progress that will be replaced: " + stats.curCards + " cards | " + stats.curChapters + " chapters marked | " + stats.curNotes + " chapter notes. Skipped sections keep yours.");
+  previewMergeLines(lines, stats, merge);
+  if (stats.snapshotOk === false) lines.push("Warning: an undo snapshot could not be saved (storage full or blocked), so this import cannot be undone."); return lines.join("\n"); }
+NTApp.importPreviewText = previewTextFor;
 function saveUndoSnapshot() {
-  try { localStorage.setItem(PREIMPORT_KEY, JSON.stringify(NTApp.S)); return true; } catch (e) { return false; }
+  try { if (typeof NTApp.syncActivePartition === "function") NTApp.syncActivePartition(); localStorage.setItem(PREIMPORT_KEY, JSON.stringify(NTApp.S)); return true; } catch (e) { return false; }
 }
 function readUndoSnapshot() {
   try {
@@ -324,6 +337,7 @@ function doUndo(el, msg) {
   refreshUndoBtn(el);
   NTApp.toast("Import undone");
 }
+function syncImpNotesMode(el, merge) { var modeEl = el.querySelector("#impNotesMode"); if (!modeEl) return; var theirs = modeEl.querySelector("option[value='theirs']"); if (theirs) theirs.disabled = !!merge; if (merge && modeEl.value === "theirs") modeEl.value = "both"; var hint = el.querySelector("#impNotesModeHint"); if (hint) hint.textContent = merge ? "Merge mode keeps both sides' notes, so keep-theirs is unavailable." : ""; }
 function wireImport(el, msg) {
   var pending = null;
   var preview = el.querySelector("#importPreview");
@@ -336,11 +350,16 @@ function wireImport(el, msg) {
     if (mergeBox) mergeBox.disabled = false;
     if (fileInput) { fileInput.value = ""; fileInput.focus(); }
   }
-  refreshUndoBtn(el);
+  function readChoices() { function on(sel) { var n = el.querySelector(sel); return !n || n.checked; } var modeEl = el.querySelector("#impNotesMode"); return { chapters: on("#impChapters"), favs: on("#impFavs"), cards: on("#impCards"), notes: on("#impNotes"), notesMode: modeEl ? modeEl.value : "both" }; }
+  function resetChoices() { ["#impChapters", "#impFavs", "#impCards", "#impNotes"].forEach(function (sel) { var n = el.querySelector(sel); if (n) n.checked = true; }); var modeEl = el.querySelector("#impNotesMode"); if (modeEl) modeEl.value = "both"; syncImpNotesMode(el, !!(mergeBox && mergeBox.checked)); }
+  function refreshPreview() { if (!pending) return; var filtered = impFilter(pending.data, readChoices(), NTApp.S, pending.merge), stats = refreshedPreviewStats(filtered, pending); previewTextEl.textContent = previewTextFor(stats, pending.merge); }
+  function refreshedPreviewStats(filtered, pend) { var stats = importStats(NTApp.normalizeStore(filtered), pend.merge); stats.diff = impDiff(NTApp.S, NTApp.normalizeStore(filtered)); stats.snapshotOk = pend.stats.snapshotOk; return stats; }
+  ["#impChapters", "#impFavs", "#impCards", "#impNotes", "#impNotesMode"].forEach(function (sel) { var n = el.querySelector(sel); if (n) n.addEventListener("change", refreshPreview); });
+  refreshUndoBtn(el); if (mergeBox) mergeBox.addEventListener("change", function () { syncImpNotesMode(el, mergeBox.checked); refreshPreview(); }); syncImpNotesMode(el, !!(mergeBox && mergeBox.checked));
   el.querySelector("#importConfirm").addEventListener("click", function () {
     if (!pending) return;
-    /* normalizeStore drops malformed fields and invalid favorites, so a corrupt or crafted backup cannot crash the app or inject markup. */
-    applyImport(pending.data, msg, pending.merge);
+    /* normalizeStore drops malformed fields and invalid favorites, so a corrupt or crafted backup cannot crash the app or inject markup. Section choices feed a deep-cloned filtered payload; the parsed original is never mutated. */
+    applyImport(impFilter(pending.data, readChoices(), NTApp.S, pending.merge), msg, pending.merge);
     closePreview();
     refreshUndoBtn(el);
   });
@@ -359,7 +378,7 @@ function wireImport(el, msg) {
       return;
     }
     var impEl = el.querySelector("#encPassImport"), impPass = impEl ? impEl.value : "", mergeFlag = !!(mergeBox && mergeBox.checked);
-    file.text().then(function (text) { return prepareImportAsync(text, mergeFlag, impPass); }).then(function (p) { pending = p; previewTextEl.textContent = previewTextFor(pending.stats, pending.merge); setHidden(preview, false); if (mergeBox) mergeBox.disabled = true; previewTextEl.setAttribute("tabindex", "-1"); previewTextEl.focus(); msg.textContent = "Review the import preview, then Confirm or Cancel. Nothing has changed yet."; }).catch(function (err) { closePreview(); reportImportError(msg, err); });
+    file.text().then(function (text) { return prepareImportAsync(text, mergeFlag, impPass); }).then(function (p) { pending = p; resetChoices(); previewTextEl.textContent = previewTextFor(pending.stats, pending.merge); setHidden(preview, false); if (mergeBox) mergeBox.disabled = true; previewTextEl.setAttribute("tabindex", "-1"); previewTextEl.focus(); msg.textContent = "Review the import preview, then Confirm or Cancel. Nothing has changed yet."; }).catch(function (err) { closePreview(); reportImportError(msg, err); });
   });
 }
 function citBookOptions() {

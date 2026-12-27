@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-28", version: "Profiles, full lectionary & import choices", date: "Wave 28",
+    bullets: [
+      "Separate profiles per person (switch or create in What am I missing?) keep each reader's cards, progress, notes and prayers apart while settings stay shared.",
+      "The lectionary now covers a full 52-Sunday year with Old Testament and psalm references (see your Bible for those texts), original collects, and a daily morning/evening office cycle.",
+      "Backup import previews per-section differences (chapters, starred verses, card conflicts with mine/backup values, notes) with keep/skip choices and a keep-both mode for notes; notices storage-key descriptions now read in Spanish too, and the next book's first chapter page prefetches quietly on idle when your connection allows."
+    ]
+  },
+  {
     id: "wave-27", version: "Prerendered pages, encrypted backups & anchors", date: "Wave 27",
     bullets: [
       "A prerender build now generates a crawlable page per chapter and per book (287 pages with canonical URLs, structured data, breadcrumbs and verse lists) that search engines can index while still opening the full app; every verse also has a stable anchor id like john-1-14.",

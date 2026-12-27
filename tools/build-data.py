@@ -3,7 +3,14 @@
 Parser contract: walk <p>-like paragraphs once, in document order; append each text node exactly once
 (node.text when entering a node, child.tail exactly once by its parent); skip footnote subtrees entirely.
 The previous walk appended ancestors' tails repeatedly, doubling words like "This This" (Matt 1:1). Assertions below guard against regression.
+
+Also writes assets/verse-hashes.json, the US-195 per-verse hash manifest: a JSON sidecar next to
+nt-data.js, deliberately not a .js and not loaded by index.html (the app never reads it; the verify
+gate hashes the live NT text and compares). Keys are "BOOK ch:v" in canonical order; values are the
+full sha256 hex digest of the normalized verse text, UTF-8 encoded. An intentional text change
+regenerates it as a reviewable diff: one line per changed verse, plus the manifestHash.
 """
+import hashlib
 import json
 import os
 import re
@@ -17,6 +24,7 @@ NT_CODES = ["MAT", "MRK", "LUK", "JHN", "ACT", "ROM", "1CO", "2CO", "GAL", "EPH"
 PARA_TAGS = {"p", "q", "li", "pm", "pmo", "m"}
 SKIP_TAGS = {"f", "fr", "ft"}
 SRC_URL = "https://raw.githubusercontent.com/seven1m/open-bibles/master/eng-bsb.usfx.xml"
+EXPECTED_VERSES = 7941  # BSB NA28-based count; sanity assert and verse-hashes manifest both fail on any other count
 
 
 def find_source():
@@ -110,12 +118,49 @@ def parse_book(book_el):
     return {"chapters": chapters, "headings": headings, "paras": paras}
 
 
+def normalize_verse(text):
+    # Canonical hashed form: the clean() every verse already went through in parse_book
+    # (collapse whitespace runs, trim, un-join [a-z][A-Z] boundaries). Idempotent, so the
+    # verify gate can re-clean the live nt-data.js text in JS and get the same digest.
+    return clean(text)
+
+
+def build_verse_hashes(data):
+    # {"BOOK ch:v": sha256-hex} in canonical NT_CODES / numeric chapter / numeric verse
+    # order (passage order, not lexicographic). manifestHash = sha256 of the canonical
+    # lines "BOOK ch:v<space><hash>\n" (UTF-8) in that order; it is stored in the file's
+    # meta rather than computed over the file bytes, which would be self-referential.
+    verses = {}
+    for code in NT_CODES:
+        chapters = data[code]["chapters"]
+        for ch in sorted(chapters, key=int):
+            for v in sorted(chapters[ch], key=int):
+                verses[f"{code} {ch}:{v}"] = hashlib.sha256(
+                    normalize_verse(chapters[ch][v]).encode("utf-8")
+                ).hexdigest()
+    assert len(verses) == EXPECTED_VERSES, (
+        f"verse-hashes: {len(verses)} verses != {EXPECTED_VERSES} expected (refusing to write manifest)"
+    )
+    canonical = "".join(f"{k} {h}\n" for k, h in verses.items())
+    manifest_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    manifest = {
+        "format": "nt-atlas/verse-hashes@1",
+        "generatedBy": "python tools/build-data.py",
+        "source": SRC_URL,
+        "algorithm": "sha256(normalize_verse(text) as UTF-8); normalize_verse = clean(): collapse whitespace runs to one space, trim, insert space at [a-z][A-Z] boundaries in one global pass",
+        "verseCount": len(verses),
+        "manifestHash": manifest_hash,
+        "verses": verses,
+    }
+    return manifest, manifest_hash
+
+
 def assert_sanity(data):
     total_ch = sum(len(b["chapters"]) for b in data.values())
     total_v = sum(len(vs) for b in data.values() for vs in b["chapters"].values())
     assert len(data) == 27, f"books={len(data)}"
     assert total_ch == 260, f"chapters={total_ch}"
-    assert total_v == 7941, f"verses={total_v} (BSB NA28-based count; KJV/TR prints 7957)"
+    assert total_v == EXPECTED_VERSES, f"verses={total_v} (BSB NA28-based count; KJV/TR prints 7957)"
     matt11 = data["MAT"]["chapters"]["1"]["1"]
     assert matt11.startswith("This is the record"), matt11[:80]
     assert "Abraham was the father of Isaac" in data["MAT"]["chapters"]["1"]["2"]
@@ -151,6 +196,7 @@ def main():
     missing = [c for c in NT_CODES if c not in data]
     assert not missing, f"missing books {missing}"
     verses, words = assert_sanity(data)
+    manifest, manifest_hash = build_verse_hashes(data)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     here = os.path.dirname(os.path.abspath(__file__))
     dest = os.path.join(here, "..", "assets", "nt-data.js")
@@ -165,7 +211,12 @@ def main():
         fh.write(header)
         fh.write("NTApp.NT = " + payload + ";\n")
         fh.write("NTApp.WORDCOUNT = " + str(words) + ";\n")
+    hashes_dest = os.path.join(here, "..", "assets", "verse-hashes.json")
+    with open(hashes_dest, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(manifest, fh, ensure_ascii=False, indent=2)
+        fh.write("\n")
     print(f"wrote {dest}: {verses} verses, {words} words, {os.path.getsize(dest)} bytes")
+    print(f"wrote assets/verse-hashes.json: {manifest['verseCount']} verse hashes, manifestHash={manifest_hash}, {os.path.getsize(hashes_dest)} bytes")
 
 
 if __name__ == "__main__":
