@@ -187,9 +187,9 @@ NTApp.downloadAnkiDeck = function () {
 };
 /* US-219 deployment bundle + US-220 cohort report. This export/CSV owner (loaded after state.js) hosts both.
    US-219: buildDeploymentBundle(opts?) -> {app,kind:"deployment-bundle",format:1,bundle:{name,version,exportedAt},defaults:{startPassage?,startPlan?,offlinePacks?,display?,startView?},checksum} (FNV-1a/stableStringify, as views-missing backups; integrity only).
-   validateDeploymentBundle(input) is pure; applyDeploymentBundle(input,target?) validates+sanitises before any assignment, so corrupt/checksum-mismatched input returns false changing nothing. On success sets display, ui.offlinePacks/startView/startPlan, last, deploymentBundle{name,version,exportedAt} (NTApp.S default, then persist()); deploymentBundleInfo(store?) reads it for settings. opts inject {store,defaults,name,version,exportedAt}.
+   validateDeploymentBundle(input) is pure; applyDeploymentBundle(input,target?) validates+sanitises before any assignment, so corrupt/checksum-mismatched input returns false changing nothing. On success sets display, ui.offlinePacks/startView/startPlan, last, deploymentBundle{name,version,exportedAt} (NTApp.S default, then persist()); absent startView/startPlan clear stale ui values so a later bundle cannot inherit an earlier bundle's start; deploymentBundleInfo(store?) reads it for settings; a live apply then dxAfterBundleApply()->NTApp.consumeBundleStart() (app.js). opts inject {store,defaults,name,version,exportedAt}.
    US-220: parseLearnerRoster(array|JSON|CSV id,name) -> [{id,name}]; parseProgressShare -> whitelisted counts only (chapters/read count, plans, mastered) + identity, never journal/note text; buildCohortReport(roster,shares) -> {rows,unmatched,totals} (first share wins); buildCohortReportCsv/cohortReportHtml -> CSV/print HTML.
-   Remainders (parent wiring): settings display, app.js consuming ui.startView/startPlan at boot; offlinePacks records selection only. Bundle/roster buttons self-wire at end of file. */
+   Done (US-219 remainder): app.js consumes ui.startView/startPlan at boot (explicit hash/search/assignment still win) and a live apply lands it via NTApp.consumeBundleStart(); the bundle name/version/date line self-wires into the Missing data card below from S.deploymentBundle. offlinePacks records selection only. Bundle/roster buttons self-wire at end of file. */
 function dxObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
 function dxStr(v, max) { return typeof v !== "string" ? "" : v.trim().slice(0, max || 80); }
 function dxStable(x) {
@@ -257,11 +257,11 @@ NTApp.applyDeploymentBundle = function (input, target) {
   var d = v.defaults; if (!dxObj(t.ui)) t.ui = {};
   if (d.display) Object.keys(d.display).forEach(function (k) { t.ui[k] = d.display[k]; });
   if (d.offlinePacks) t.ui.offlinePacks = d.offlinePacks.slice();
-  if (d.startView) t.ui.startView = d.startView;
-  if (d.startPlan) t.ui.startPlan = d.startPlan;
+  if (d.startView) t.ui.startView = d.startView; else delete t.ui.startView;
+  if (d.startPlan) t.ui.startPlan = d.startPlan; else delete t.ui.startPlan;
   if (d.startPassage) t.last = { book: d.startPassage.book, ch: d.startPassage.ch };
   t.deploymentBundle = { name: v.bundle.name, version: v.bundle.version, exportedAt: v.bundle.exportedAt };
-  if (t === NTApp.S && typeof NTApp.persist === "function") NTApp.persist();
+  if (t === NTApp.S && typeof NTApp.persist === "function") NTApp.persist(); dxAfterBundleApply(t);
   return true;
 };
 NTApp.deploymentBundleInfo = function (store) {
@@ -270,6 +270,12 @@ NTApp.deploymentBundleInfo = function (store) {
   var name = dxStr(b.name, 80), version = dxStr(b.version, 40);
   return (name && version) ? { name: name, version: version, exportedAt: dxStr(b.exportedAt, 40) } : null;
 };
+function dxAfterBundleApply(t) {
+  if (t !== NTApp.S || !dxObj(t)) return null;
+  if (typeof document !== "undefined" && document.getElementById) { var bb = document.getElementById("studyBundleBtn"); if (bb) peWireBundleInfo(bb.parentNode); }
+  if (typeof NTApp.consumeBundleStart !== "function") return null;
+  try { return NTApp.consumeBundleStart(); } catch (e) { return null; }
+}
 NTApp.downloadDeploymentBundle = function (opts) {
   var text = JSON.stringify(NTApp.buildDeploymentBundle(opts), null, 2) + "\n";
   if (!peDownload(text, "application/json;charset=utf-8", "nt-atlas-deployment-bundle", ".json")) return false;
@@ -458,15 +464,24 @@ function peExportAnchor() {
   var card = document.getElementById("dataCard");
   return card ? { parent: card, before: null } : null;
 }
+function peBundleInfoText(info) { return "Deployment bundle: " + info.name + " · version " + info.version + (info.exportedAt ? " · " + info.exportedAt : ""); }
+function peWireBundleInfo(parent) {
+  var el = document.getElementById("bundleInfo"), info = typeof NTApp.deploymentBundleInfo === "function" ? NTApp.deploymentBundleInfo() : null;
+  if (!info) { if (el && el.parentNode && el.parentNode.removeChild) el.parentNode.removeChild(el); return false; }
+  if (!el) { if (!parent || !parent.appendChild) return false; el = document.createElement("p"); el.className = "muted"; el.id = "bundleInfo"; parent.appendChild(el); }
+  el.textContent = peBundleInfoText(info); return true;
+}
 function peWireProgressExportButtons() {
   if (typeof document === "undefined" || !document.getElementById || !document.createElement) return false;
-  if (document.getElementById("studyBundleBtn")) return true;
+  var existingBundleBtn = document.getElementById("studyBundleBtn");
+  if (existingBundleBtn) { peWireBundleInfo(existingBundleBtn.parentNode); return true; }
   var anchor = peExportAnchor();
   if (!anchor || !anchor.parent) return false;
   var bundle = peMakeExportButton("studyBundleBtn", "Export study bundle", peBundleClick);
   var roster = peMakeExportButton("cohortRosterBtn", "Export cohort roster", peRosterClick);
   if (anchor.before && anchor.parent.insertBefore) { anchor.parent.insertBefore(bundle, anchor.before); anchor.parent.insertBefore(roster, anchor.before); }
   else { anchor.parent.appendChild(bundle); anchor.parent.appendChild(roster); }
+  peWireBundleInfo(anchor.parent);
   return true;
 }
 NTApp.wireProgressExportButtons = peWireProgressExportButtons;

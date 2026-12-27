@@ -1,6 +1,6 @@
 "use strict";
 /* App bootstrap: view dispatch, tab icons + due badge, theme/font/size prefs, deep-link hash, keyboard shortcuts. */
-window.NTApp = window.NTApp || {};
+window.NTApp = window.NTApp || {}; NTApp.BUILD_ID = "v46"; /* US-221: mirror sw.js BUILD_ID, bump both together each wave so evidence packs stamp the live build. */
 var VIEW_RENDERERS = {
   overview: function () { NTApp.renderOverview(); },
   read: function () { NTApp.renderRead(); },
@@ -138,8 +138,7 @@ NTApp.switchView = function (v, opts) {
   }
 };
 var THEMES = ["light", "dark", "sepia", "contrast", "auto"];
-function themeNext(t) { return THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; }
-NTApp.themeNext = themeNext;
+function themeNext(t) { return THEMES[(THEMES.indexOf(t) + 1) % THEMES.length]; } NTApp.themeNext = themeNext;
 function resolveTheme(stored, prefersDark) {
   if (stored === "auto") return prefersDark ? "dark" : "light";
   return THEMES.indexOf(stored) >= 0 ? stored : "light";
@@ -165,15 +164,12 @@ function applyUiPrefs() {
   document.querySelectorAll(".fontSelR").forEach(function (s) { s.value = font; });
   document.querySelectorAll(".sizeSelR").forEach(function (s) { s.value = size; });
   document.querySelectorAll(".rateSelR").forEach(function (s) { s.value = String((ui.rate >= 0.5 && ui.rate <= 2) ? ui.rate : 0.95); });
-}
-NTApp.applyUiPrefs = applyUiPrefs;
-NTApp.themeNext = themeNext;
+} NTApp.applyUiPrefs = applyUiPrefs; NTApp.themeNext = themeNext;
 function wireSystemTheme() { if (!window.matchMedia) return;
   var mq = window.matchMedia("(prefers-color-scheme: dark)"); var onChange = function () { if (NTApp.S && NTApp.S.ui && NTApp.S.ui.theme === "auto") applyUiPrefs(); };
   if (mq.addEventListener) mq.addEventListener("change", onChange);
   else if (mq.addListener) mq.addListener(onChange);
-}
-NTApp.wireSystemTheme = wireSystemTheme;
+} NTApp.wireSystemTheme = wireSystemTheme;
 function wireHeader() {
   var tabs = Array.from(document.querySelectorAll("#tabs button")); tabs.forEach(function (b) {
     b.addEventListener("click", function () { NTApp.switchView(b.dataset.view); });
@@ -314,8 +310,7 @@ function fmtStorageBytes(n) { if (typeof n !== "number" || !isFinite(n)) return 
 function storageStatusLine(st) { if (!st || !st.supported) return "Persistent storage: not supported here (for example, when opening from a local file). Export a backup from \"What am I missing?\" to keep your progress safe.";
   var est = st.estimate ? " Storage used: " + fmtStorageBytes(st.estimate.usage) + " of " + fmtStorageBytes(st.estimate.quota) + "." : " Storage usage unavailable."; return "Persistent storage: " + (st.persisted === true ? "granted" : st.persisted === false ? "not granted" : "unknown") + "." + est; }
 function refreshSaveWarnStorage() { var line = document.getElementById("saveWarnPersistStatus"); if (!line || !NTApp.storageStatus) return; line.textContent = "Persistent storage: checking…";
-  NTApp.storageStatus().then(function (st) { line.textContent = storageStatusLine(st); }, function () { line.textContent = storageStatusLine(null); }); }
-NTApp.refreshSaveWarnStorage = refreshSaveWarnStorage;
+  NTApp.storageStatus().then(function (st) { line.textContent = storageStatusLine(st); }, function () { line.textContent = storageStatusLine(null); }); } NTApp.refreshSaveWarnStorage = refreshSaveWarnStorage;
 function wireSaveWarnPersistence() {
   var el = document.getElementById("saveWarn"); if (!el || document.getElementById("saveWarnPersistBtn")) return;
   var line = document.createElement("span"); line.id = "saveWarnPersistStatus"; line.style.cssText = "display:block;margin-top:6px"; var denied = "Persistent storage was not granted. Export a backup from \"What am I missing?\" to keep your progress safe.";
@@ -471,8 +466,13 @@ function wireBootExtras() { if (NTApp.wireIdlePrefetch) NTApp.wireIdlePrefetch()
 function wireLazyBoot() { if (NTApp.wireLazyScripts) NTApp.wireLazyScripts(); } var LAZY_SCRIPTS = ["assets/kids-print.js", "assets/changelog.js", "assets/backup-reminder.js", "assets/migration-import.js", "assets/notices.js", "assets/pip-reader.js", "assets/qr-presenter.js", "assets/welcome.js", "assets/translation-links.js", "assets/print-covers.js", "assets/journal-export.js", "assets/calendar-export.js", "assets/progress-export.js", "assets/deck-share.js", "assets/audio-extras.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js"]; var lazyFailedToasted = false; var lazySeen = {}; var lazyPending = {}; function lazyLoadFailed() { if (lazyFailedToasted) return; lazyFailedToasted = true; if (NTApp.toast) NTApp.toast("Some optional features failed to load — reload to retry"); } function lazyDrain(src, ok) { var q = lazyPending[src]; delete lazyPending[src]; q.forEach(function (cb) { cb(ok); }); } function lazyStart(src, attempt) { lazySeen[src] = true; var e = document.createElement("script"); e.async = false; e.src = src; e.onload = function () { lazyDrain(src, true); }; e.onerror = function () { if (attempt < 1) { lazySeen[src] = false; setTimeout(function () { lazyStart(src, attempt + 1); }, 1000); } else { delete lazySeen[src]; lazyDrain(src, false); lazyLoadFailed(); } }; if (document.body) document.body.appendChild(e); } function loadLazyScript(src, attempt, onReady) { onReady = onReady || function () { /* idle loader needs no callback */ }; if (lazyPending[src]) { lazyPending[src].push(onReady); return; } if (lazySeen[src]) { onReady(false); return; } lazyPending[src] = [onReady]; lazyStart(src, attempt); } function loadLazyScripts() { LAZY_SCRIPTS.forEach(function (s) { loadLazyScript(s, 0); }); } NTApp.loadLazyScripts = loadLazyScripts; function wireLazyScripts() { if (NTApp._lazyWired) return; NTApp._lazyWired = true; var run = loadLazyScripts; if (typeof window.requestIdleCallback === "function") window.requestIdleCallback(run, { timeout: 3000 }); else (window.setTimeout || setTimeout)(run, 3000); } NTApp.wireLazyScripts = wireLazyScripts;
 function ensureVerseNotesFor(book) { var src = VERSE_NOTE_FILE[book]; if (!src) return; loadLazyScript(src, 0, function (loaded) { if (!loaded || NTApp.state.view !== "read" || NTApp.state.book !== book || !NTApp.renderRead) return; var ae = document.activeElement; var cap = ae.id || ae.getAttribute("data-v") + "|" + ae.getAttribute("data-ch"); var y = window.scrollY || 0; NTApp.renderRead(); try { window.scrollTo(0, y); } catch (e) { /* scroll restore is best-effort */ } var p = cap.split("|"); var t = document.getElementById(cap) || (document.querySelector && document.querySelector("[data-v=\"" + p[0] + "\"]" + "[data-ch=\"" + p[1] + "\"]")); if (t) t.focus(); }); } var VERSE_NOTE_FILE = { ACT: "assets/verse-notes-acts.js", REV: "assets/verse-notes-revelation.js", HEB: "assets/verse-notes-hebrews.js", JAS: "assets/verse-notes-hebrews.js", "1PE": "assets/verse-notes-hebrews.js", "2PE": "assets/verse-notes-hebrews.js", "1JN": "assets/verse-notes-hebrews.js", "2JN": "assets/verse-notes-hebrews.js", "3JN": "assets/verse-notes-hebrews.js", JUD: "assets/verse-notes-hebrews.js", "2CO": "assets/verse-notes-paul2.js", EPH: "assets/verse-notes-paul2.js", PHP: "assets/verse-notes-paul2.js", COL: "assets/verse-notes-paul2.js", "1TH": "assets/verse-notes-paul2.js", "2TH": "assets/verse-notes-paul2.js", "1TI": "assets/verse-notes-paul2.js", "2TI": "assets/verse-notes-paul2.js", TIT: "assets/verse-notes-paul2.js", PHM: "assets/verse-notes-paul2.js" }; NTApp.ensureVerseNotesFor = ensureVerseNotesFor;
 function assignmentStartState(fromHash) { var assign = parseAssignmentHash(window.location.hash || ""), ok = !!(assign && !assign.invalid); if (ok) { pendingAssignment = assign; NTApp._pendingAssignment = assign; NTApp.state.book = assign.book; NTApp.state.ch = assign.ch; } if (!fromHash && !ok && NTApp.S.last && NTApp.bookById(NTApp.S.last.book)) { NTApp.state.book = NTApp.S.last.book; NTApp.state.ch = NTApp.S.last.ch || 1; } return assign; }
-function startViewFor(fromHash, assign) { var ok = !!(assign && !assign.invalid), v = (fromHash || ok) ? "read" : (viewFromHash() || "overview"), q = null; try { q = new URLSearchParams(window.location.search).get("q"); } catch (e) { q = null; } if (q) { NTApp.state.searchQ = q; v = "search"; } return v; }
-function assignmentAfterStart(fromHash, assign, startView) { focusHashVerse(fromHash || (assign && !assign.invalid ? assign : null)); if (assign && assign.invalid && startView === "overview" && NTApp.toast) NTApp.toast("Invalid assignment code"); else if (assign && startView === "read" && NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(assign)); }
+function startViewFor(fromHash, assign) { var ok = !!(assign && !assign.invalid), v = (fromHash || ok) ? "read" : (viewFromHash() || bundleBootView() || "overview"), q = null; try { q = new URLSearchParams(window.location.search).get("q"); } catch (e) { q = null; } if (q) { NTApp.state.searchQ = q; v = "search"; } return v; }
+function assignmentAfterStart(fromHash, assign, startView) { focusHashVerse(fromHash || (assign && !assign.invalid ? assign : null)); if (assign && assign.invalid && startView === "overview" && NTApp.toast) NTApp.toast("Invalid assignment code"); else if (assign && startView === "read" && NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(assign)); } /* US-219 bundle boot: ui.startPlan (legacy/preset/custom id) lands on Plans, else a valid ui.startView; unknown values ignored. Explicit hash/search/assignment still win. */
+function bundlePresetKey(id) { if (id.indexOf("preset-") !== 0) return null; var pid = id.slice(7), presets = typeof NTApp.planPresets === "function" ? NTApp.planPresets() : null; if (presets) return presets.some(function (p) { return p && p.id === pid; }) ? id : null; return /^[a-z0-9]+$/.test(pid) ? id : null; }
+function bundlePlanKey(id) { if (typeof id !== "string" || !id) return null; if (/^plan(7|30|90)$/.test(id) || id.indexOf("preset-") === 0) return /^plan(7|30|90)$/.test(id) ? id : bundlePresetKey(id); var cid = id.indexOf("custom-") === 0 ? id.slice(7) : id, plans = (NTApp.S && NTApp.S.customPlans) || []; return plans.some(function (p) { return p && p.id === cid; }) ? "custom-" + cid : null; }
+function bundleBootView() { var ui = (NTApp.S && NTApp.S.ui) || {}; if (bundlePlanKey(ui.startPlan)) return "plans"; return Object.prototype.hasOwnProperty.call(VIEW_RENDERERS, ui.startView) ? ui.startView : null; } NTApp.bundleBootView = bundleBootView;
+function focusBundlePlan() { var ui = (NTApp.S && NTApp.S.ui) || {}, key = bundlePlanKey(ui.startPlan); if (!key || (NTApp.state || {}).view !== "plans" || typeof document === "undefined" || !document.querySelector) return false; var el = document.querySelector("[data-pkey='" + key + "'], [data-plan^='" + key + "-']"); if (!el) return false; if (el.scrollIntoView) el.scrollIntoView(); if (el.focus) el.focus({ preventScroll: true }); return true; } NTApp.focusBundlePlan = focusBundlePlan;
+NTApp.consumeBundleStart = function () { var v = bundleBootView(); if (!v || typeof NTApp.switchView !== "function") return null; NTApp.switchView(v, { focusPanel: false }); if (v === "plans") focusBundlePlan(); var ui = (NTApp.S && NTApp.S.ui) || null; if (ui) { delete ui.startView; delete ui.startPlan; if (typeof NTApp.persist === "function") NTApp.persist(); } return v; };
 function prerenderRoute() {
   var art = document.querySelector ? document.querySelector("article.prerender") : null;
   if (!art) return null;
@@ -494,7 +494,7 @@ function init() {
   var preRoute = prerenderRoute(); if (preRoute && !fromHash && !assign) { NTApp.state.book = preRoute.book; NTApp.state.ch = preRoute.ch; fromHash = preRoute; }
   applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireInstallAfterFirstChapter(); wireSrNavigation(); wireSaveWarnPersistence();
   var startView = startViewFor(fromHash, assign);
-  NTApp.switchView(startView, { focusPanel: false });
+  NTApp.switchView(startView, { focusPanel: false }); NTApp.focusBundlePlan();
   assignmentAfterStart(fromHash, assign, startView); NTApp.updateBadges(); wireServiceWorker();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();

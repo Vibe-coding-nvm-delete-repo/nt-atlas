@@ -42,7 +42,7 @@
    - US-229 slice (this file): NTApp.queueGrownUpSignal(ref, note?) +
      NTApp.minorSignals()/guardianSignalCount() + tellGrownUpHtml(ref, opts?)
      (opts.tabbable renders tabindex="0" instead of "-1"; shown for any
-     minor band incl. "13-17", unlike shareBlockedForMinor) +
+     minor band incl. "13-17") +
      wireTellGrownUp(el). FLAG - NEW STORAGE KEY: verified read-only that
      state.js normalizeStore() builds the store from emptyStore() plus
      pick* whitelists and DROPS unknown top-level keys on load, so
@@ -53,14 +53,23 @@
      minorSignals in normalizeStore/backup so signals travel with the
      main store. NOT enforced here: minorSignals() is callable by any
      code in the page; callers must gate showing the queue behind
-     checkGuardianPin() (US-228 slice below).
-   - US-230 API slice (this file): NTApp.shareBlockedForMinor() consults
-     the existing minor band only (true for the kids bands "6-9"/"10-12";
-     no PIN is invented or consulted). NOT implemented here: no share
-     sheet or external link is actually blocked by this file - callers
-     (share actions, outbound-link rendering) must check
-     shareBlockedForMinor() and abort/prompt. hideAdultSurfaces only hides
-     the three in-app surfaces listed in MINOR_CSS.
+     checkGuardianPin() (US-228 slice below). Acknowledgement:
+     NTApp.acknowledgeMinorSignal(signalOrRef, t?) (sync boolean;
+     false on wrong shape, and false writing nothing when no live
+     (unacked) signal matches or a ref-only/string match is ambiguous
+     (>1 live match); a unique match acks exactly that signal with
+     its live t/note) records {ref, ackAt ISO} (+t/note) under own
+     key "nt-atlas-minor-acks" (guest: memory only, cleared when the
+     guest session ends), and acked signals leave minorSignals()/count;
+     the API itself is not PIN-gated (the queue UI PIN-unlocks first).
+   - US-230 (this file + views-read.js): NTApp.shareBlockedForMinor() is
+     true for EVERY minor band ("6-9"/"10-12"/"13-17") — outward sharing
+     stays sync-blocked until the guardian PIN gate passes (adult "none"
+     is false). NTApp.minorShareGateState() is "off" | "no-pin" |
+     "pin-required"; NTApp.authorizeMinorSharePin(pin) Promise<boolean>
+     uses guarded checkGuardianPin (adult true; no-PIN/wrong/unavailable
+     false; no caching, one call = one share). views-read.js prompts and
+     aborts on cancel/wrong/no-PIN. MINOR_CSS hiding is unchanged.
    - US-108 remainder (this file): NTApp.KIDS_MAX_VERSE_WORDS (12; EPIC names
      no number, so <=12 words is the labelled limit),
      NTApp.kidsNewCardBlock(textOrRef)/kidsVerseTooLong() for new-card
@@ -85,7 +94,7 @@
    [data-tell-item] ancestor if present, else the button itself). */
 window.NTApp = window.NTApp || {};
 
-var MINOR_GUARDIAN_NOTE = "Reading-comfort profile: this setting only simplifies the home screen and hides a few adult-oriented buttons (discussion, visiting-someone care, and publisher links) for younger readers. It is not parental controls and it does not filter, hide, or edit any Scripture text, and it does not block sharing or links outside the app. Only the age band below is stored on this device; no birthdate is stored.";
+var MINOR_GUARDIAN_NOTE = "Reading-comfort profile: this setting only simplifies the home screen and hides a few adult-oriented buttons (discussion, visiting-someone care, and publisher links) for younger readers. It is not parental controls and it does not filter, hide, or edit any Scripture text, and sharing/copying out of the app in a minor band needs the guardian PIN (blocked when no PIN is set). Only the age band below is stored on this device; no birthdate is stored.";
 var MINOR_CSS = "@media screen{"
   + "html[data-minor=\"6-9\"] #discussionBtn,html[data-minor=\"10-12\"] #discussionBtn,"
   + "html[data-minor=\"6-9\"] [data-care-open],html[data-minor=\"10-12\"] [data-care-open],"
@@ -136,37 +145,14 @@ NTApp.flaggedPassages = function () {
 var MINOR_DEFERRED_KEY = "nt-atlas-minor-flagged-deferred";
 var MINOR_DEFERRED_MAX = 500;
 var minorDeferredMem = [];
-function minorNormalizeDeferredKey(key) {
-  if (typeof key !== "string") return null;
-  var m = /^([A-Za-z0-9]{2,4})\|(\d{1,3})\|(\d{1,3})$/.exec(key.trim().slice(0, 40));
-  if (!m) return null;
-  return m[1].toUpperCase() + "|" + (+m[2]) + "|" + (+m[3]);
-}
+function minorNormalizeDeferredKey(key) { if (typeof key !== "string") return null; var m = /^([A-Za-z0-9]{2,4})\|(\d{1,3})\|(\d{1,3})$/.exec(key.trim().slice(0, 40)); if (!m) return null; return m[1].toUpperCase() + "|" + (+m[2]) + "|" + (+m[3]); }
 function minorNormalizeDeferred(raw) { var seen = {}, out = []; (Array.isArray(raw) ? raw : []).forEach(function (e) { var k = minorNormalizeDeferredKey(e); if (k && !seen[k]) { seen[k] = 1; out.push(k); } }); return out.slice(-MINOR_DEFERRED_MAX); }
 function minorDeferredKeys() { if (minorIsGuest()) return minorDeferredMem.slice(); var st = minorSignalsStorage(), raw = null; if (st && st.getItem) { try { raw = st.getItem(MINOR_DEFERRED_KEY); } catch (e) { raw = null; } } if (raw === null || raw === undefined) return minorDeferredMem.slice(); var parsed = null; try { parsed = JSON.parse(raw); } catch (e) { return []; } return minorNormalizeDeferred(parsed); }
 function minorWriteDeferred(list) { var out = minorNormalizeDeferred(list); minorDeferredMem = out.slice(); var st = minorSignalsStorage(); if (st && st.setItem && !minorIsGuest()) { try { st.setItem(MINOR_DEFERRED_KEY, JSON.stringify(out)); } catch (e) { /* mem copy still holds the set */ } } return out; }
 function minorEmitDeferred(keys) { if (typeof document === "undefined" || !document.dispatchEvent) return; var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null); if (!Ctor) return; try { document.dispatchEvent(new Ctor("nt-minor-flagged-deferred-changed", { detail: { keys: keys.slice(), count: keys.length } })); } catch (e) { /* no event surface */ } }
-function minorDeferFlagged(key) {
-  var k = minorNormalizeDeferredKey(key);
-  if (!k) return minorDeferredKeys();
-  var list = minorDeferredKeys();
-  if (list.indexOf(k) === -1) list.push(k);
-  var out = minorWriteDeferred(list);
-  minorEmitDeferred(out);
-  return out.slice();
-}
-function minorUndeferFlagged(key) {
-  var k = minorNormalizeDeferredKey(key);
-  if (!k) return minorDeferredKeys();
-  var out = minorWriteDeferred(minorDeferredKeys().filter(function (e) { return e !== k; }));
-  minorEmitDeferred(out);
-  return out.slice();
-}
-function minorClearDeferred() {
-  minorDeferredMem = [];
-  minorRemoveOwn(MINOR_DEFERRED_KEY);
-  minorEmitDeferred([]);
-}
+function minorDeferFlagged(key) { var k = minorNormalizeDeferredKey(key); if (!k) return minorDeferredKeys(); var list = minorDeferredKeys(); if (list.indexOf(k) === -1) list.push(k); var out = minorWriteDeferred(list); minorEmitDeferred(out); return out.slice(); }
+function minorUndeferFlagged(key) { var k = minorNormalizeDeferredKey(key); if (!k) return minorDeferredKeys(); var out = minorWriteDeferred(minorDeferredKeys().filter(function (e) { return e !== k; })); minorEmitDeferred(out); return out.slice(); }
+function minorClearDeferred() { minorDeferredMem = []; minorRemoveOwn(MINOR_DEFERRED_KEY); minorEmitDeferred([]); }
 function minorBandActiveForDeferred() { try { if (typeof NTApp.minorBandActive === "function" && NTApp.minorBandActive()) return true; } catch (e) { /* fall through to band */ } var b = minorBand(); return b !== "none" && b !== "off"; }
 function minorRefTextTry(book, ch, v) { try { if (typeof NTApp.refText !== "function") return ""; var t = String(NTApp.refText(book, ch, v) || "").trim(); if (!t) return ""; if (t === book + " " + ch + ":" + v) return ""; return t; } catch (e) { return ""; } }
 function minorBookNameTry(key, book, ch, v) { try { if (typeof NTApp.bookById !== "function") return key; var b = NTApp.bookById(book); if (!b) return key; if (!b.name) return key; return b.name + " " + ch + ":" + v; } catch (e) { return key; } }
@@ -216,9 +202,10 @@ function minorNormalizeSignal(e) { if (!e || typeof e !== "object" || Array.isAr
 function minorNormalizeSignals(raw) { if (!Array.isArray(raw)) return []; var out = []; raw.forEach(function (e) { var s = minorNormalizeSignal(e); if (s) out.push(s); }); return out.slice(-MINOR_SIGNALS_MAX); }
 function minorReadStoredSignals() { var st = minorSignalsStorage(); if (!st || !st.getItem) return []; var raw = null; try { raw = st.getItem(MINOR_SIGNALS_KEY); } catch (e) { return []; } if (!raw) return []; try { return minorNormalizeSignals(JSON.parse(raw)); } catch (e) { return []; } }
 function minorSignalsList() {
-  var seen = {}, out = [];
+  var seen = {}, out = [], acks = minorReadAcks();
   function add(list) {
     list.forEach(function (e) {
+      if (minorSignalIsAcked(e, acks)) return;
       var k = e.t + "\u0000" + e.ref + "\u0000" + e.note;
       if (!seen[k]) { seen[k] = 1; out.push({ t: e.t, ref: e.ref, note: e.note }); }
     });
@@ -238,6 +225,23 @@ function minorWriteSignals(list) {
   minorPersist();
   return copies;
 }
+var MINOR_ACKS_KEY = "nt-atlas-minor-acks";
+var MINOR_ACKS_MAX = 200;
+var minorAcksMem = [];
+var minorAcksLastGuest = false;
+function minorAckT(v) { return (typeof v === "number" && isFinite(v)) ? v : null; }
+function minorNormalizeAck(e) { if (!e || typeof e !== "object" || Array.isArray(e)) return null; var ref = (typeof e.ref === "string") ? e.ref.trim().slice(0, 200) : ""; if (!ref || typeof e.ackAt !== "string" || !e.ackAt) return null; var out = { ref: ref, ackAt: e.ackAt.slice(0, 40) }; var t = minorAckT(e.t); if (t !== null) out.t = t; if (typeof e.note === "string" && e.note.trim()) out.note = e.note.trim().slice(0, 280); return out; }
+function minorNormalizeAcks(raw) { var out = []; (Array.isArray(raw) ? raw : []).forEach(function (e) { var a = minorNormalizeAck(e); if (a) out.push(a); }); return out.slice(-MINOR_ACKS_MAX); }
+function minorReadAcks() { var guest = minorIsGuest(); if (!guest && minorAcksLastGuest) minorAcksMem = []; minorAcksLastGuest = guest; if (guest) return minorNormalizeAcks(minorAcksMem); var st = minorSignalsStorage(), raw = null; if (st && st.getItem) { try { raw = st.getItem(MINOR_ACKS_KEY); } catch (e) { raw = null; } } if (raw === null || raw === undefined) return minorNormalizeAcks(minorAcksMem); try { return minorNormalizeAcks(JSON.parse(raw)); } catch (e) { return []; } }
+function minorWriteAcks(list) { var out = minorNormalizeAcks(list); minorAcksMem = out.slice(); var st = minorSignalsStorage(); if (st && st.setItem && !minorIsGuest()) { try { st.setItem(MINOR_ACKS_KEY, JSON.stringify(out)); } catch (e) { /* mem copy still holds acks */ } } return out; }
+function minorSignalIsAcked(sig, acks) { if (!sig) return false; for (var i = 0; i < acks.length; i++) { var a = acks[i]; var at = minorAckT(a.t); if (a.ref === sig.ref && (at === null || at === sig.t) && (!a.note || a.note === (sig.note || ""))) return true; } return false; }
+function minorAckExists(acks, target) { for (var i = 0; i < acks.length; i++) { var a = acks[i]; if (a.ref === target.ref && minorAckT(a.t) === target.t && (a.note || "") === target.note) return true; } return false; }
+function minorAckFromObject(o, tArg) { var ref = (typeof o.ref === "string") ? o.ref.trim().slice(0, 200) : ""; if (!ref) return null; if (o.note !== undefined && typeof o.note !== "string") return null; var t = null; if (o.t !== undefined) { t = minorAckT(o.t); if (t === null) return null; } if (tArg !== undefined) { var t2 = minorAckT(tArg); if (t2 === null || (t !== null && t !== t2)) return null; t = t2; } return { ref: ref, t: t, note: (typeof o.note === "string") ? o.note.trim().slice(0, 280) : "", hasT: t !== null, hasNote: o.note !== undefined }; }
+function minorAckTarget(src, tArg) { if (typeof src === "string") { var ref = src.trim().slice(0, 200), t = null; if (!ref) return null; if (tArg !== undefined) { t = minorAckT(tArg); if (t === null) return null; } return { ref: ref, t: t, note: "", hasT: t !== null, hasNote: false }; } if (!src || typeof src !== "object" || Array.isArray(src)) return null; return minorAckFromObject(src, tArg); }
+function minorAckLiveMatches(live, target) { var out = []; for (var i = 0; i < live.length; i++) { var s = live[i]; if (s.ref !== target.ref) continue; if (target.hasT && s.t !== target.t) continue; if (target.hasNote && (s.note || "") !== target.note) continue; out.push(s); } return out; }
+function minorAckRecord(target) { var r = { ref: target.ref, ackAt: new Date().toISOString() }; if (target.t !== null) r.t = target.t; if (target.note) r.note = target.note; return r; }
+function minorClearAcks() { minorAcksMem = []; minorRemoveOwn(MINOR_ACKS_KEY); }
+function acknowledgeMinorSignal(signalOrRef, tArg) { var target = minorAckTarget(signalOrRef, tArg); if (!target) return false; var matches = minorAckLiveMatches(minorSignalsList(), target); if (matches.length !== 1) return false; var sig = matches[0]; var resolved = { ref: sig.ref, t: sig.t, note: sig.note || "" }; var acks = minorReadAcks(); if (!minorAckExists(acks, resolved)) minorWriteAcks(acks.concat([minorAckRecord(resolved)])); if (minorIsGuest()) { NTApp.S = NTApp.S || {}; NTApp.S.minorSignals = minorSignalsList(); } else { minorWriteSignals(minorSignalsList()); } return true; }
 function minorEmitSignal(sig) {
   if (typeof document === "undefined" || !document.dispatchEvent) return;
   var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null);
@@ -328,10 +332,9 @@ function wireTellGrownUp(el) {
   el.addEventListener("click", function (e) { minorTellClick(el, e); });
   return true;
 }
-function shareBlockedForMinor() {
-  var b = minorBand();
-  return b === "6-9" || b === "10-12";
-}
+function shareBlockedForMinor() { var b = minorBand(); return b === "6-9" || b === "10-12" || b === "13-17"; }
+function minorShareGateState() { if (!shareBlockedForMinor()) return "off"; if (!hasGuardianPin()) return "no-pin"; return "pin-required"; }
+function authorizeMinorSharePin(pin) { if (!shareBlockedForMinor()) return Promise.resolve(true); if (!hasGuardianPin()) return Promise.resolve(false); if (typeof NTApp.checkGuardianPin !== "function") return Promise.resolve(false); var attempt = null; try { attempt = NTApp.checkGuardianPin(pin); } catch (e) { return Promise.resolve(false); } return Promise.resolve(attempt).then(function (ok) { return !!ok; }, function () { return false; }); }
 /* US-108 remainder: kids modes (bands "6-9"/"10-12") limit NEW cards to short
    verses and suppress broken-streak display. EPIC US-108 names no word limit,
    so the labelled limit here is <=12 words (KIDS_MAX_VERSE_WORDS). Existing
@@ -377,7 +380,7 @@ function minorRemoveOwn(key) { var st = minorSignalsStorage(); if (st && st.remo
 function minorNormalizeConsent(raw) { if (!raw || raw.given !== true) return { given: false, by: null, at: null }; return { given: true, by: (typeof raw.by === "string" && raw.by.trim()) ? raw.by.trim().slice(0, 80) : null, at: (typeof raw.at === "number" && isFinite(raw.at)) ? raw.at : null }; }
 function minorConsent() { return minorNormalizeConsent(minorReadOwn(MINOR_CONSENT_KEY) || minorConsentMem); }
 function minorEmitConsent(c) { if (typeof document === "undefined" || !document.dispatchEvent) return; var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null); if (!Ctor) return; try { document.dispatchEvent(new Ctor("nt-minor-consent-changed", { detail: { given: c.given, by: c.by, at: c.at } })); } catch (e) { /* no event surface */ } }
-function minorClearSignals() { NTApp.S = NTApp.S || {}; NTApp.S.minorSignals = []; minorRemoveOwn(MINOR_SIGNALS_KEY); minorPersist(); }
+function minorClearSignals() { NTApp.S = NTApp.S || {}; NTApp.S.minorSignals = []; minorRemoveOwn(MINOR_SIGNALS_KEY); minorClearAcks(); minorPersist(); }
 function minorClearConsent() { minorClearSignals(); minorConsentMem = null; minorRemoveOwn(MINOR_CONSENT_KEY); var withdrawn = { given: false, by: null, at: null }; minorEmitConsent(withdrawn); return { given: false, by: null, at: null }; }
 function setMinorConsent(given, by) { if (minorIsGuest()) return minorConsent(); if (given !== true) { if (hasGuardianPin()) return false; return minorClearConsent(); } var rec = { given: true, by: (typeof by === "string" && by.trim()) ? by.trim().slice(0, 80) : null, at: Date.now() }; minorConsentMem = rec; minorWriteOwn(MINOR_CONSENT_KEY, rec); minorEmitConsent(rec); return { given: rec.given, by: rec.by, at: rec.at }; }
 function minorCrypto() { try { if (typeof crypto !== "undefined" && crypto) return crypto; } catch (e) { /* fall through */ } try { return (typeof window !== "undefined" && window.crypto) || null; } catch (e) { return null; } }
@@ -466,9 +469,11 @@ NTApp.childProfileId = childProfileId;
 NTApp.queueGrownUpSignal = queueGrownUpSignal;
 NTApp.minorSignals = minorSignalsList;
 NTApp.guardianSignalCount = function () { return minorSignalsList().length; };
+NTApp.MINOR_ACKS_KEY = MINOR_ACKS_KEY;
+NTApp.acknowledgeMinorSignal = acknowledgeMinorSignal;
 NTApp.tellGrownUpHtml = tellGrownUpHtml;
 NTApp.wireTellGrownUp = wireTellGrownUp;
-NTApp.shareBlockedForMinor = shareBlockedForMinor;
+NTApp.shareBlockedForMinor = shareBlockedForMinor; NTApp.minorShareBlockedForMinor = shareBlockedForMinor; NTApp.minorShareGateState = minorShareGateState; NTApp.authorizeMinorSharePin = authorizeMinorSharePin; NTApp.gateMinorSharePin = authorizeMinorSharePin;
 NTApp.KIDS_MAX_VERSE_WORDS = KIDS_MAX_VERSE_WORDS;
 NTApp.isKidsMinorBand = kidsIsMinorBand;
 NTApp.brokenStreakSuppressedForMinor = brokenStreakSuppressedForMinor;

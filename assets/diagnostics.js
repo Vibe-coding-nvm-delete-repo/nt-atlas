@@ -5,7 +5,7 @@
    and wire buttons (ids ntCopyDiagBtn, ntDownloadDiagBtn, ntEraseAllBtn are
    already in the panel HTML; data-card buttons elsewhere may call
    NTApp.copyDiagnostics() / NTApp.downloadDiagnostics() / NTApp.eraseAllData()).
-   US-221 evidence pack: NTApp.buildEvidencePack() / NTApp.downloadEvidencePack()
+   US-221 evidence pack: NTApp.buildEvidencePack() / NTApp.buildEvidencePackWithHash() / NTApp.downloadEvidencePack()
    and button #ntEvidencePackBtn. That button self-wires by delegation at the
    bottom of this file, so do NOT also add it to the views-missing.js wiring
    list (downloadEvidencePack also ignores repeat calls within 800ms).
@@ -234,13 +234,8 @@ NTApp.downloadDiagnostics = function () {
   }
 };
 
-/* US-221: downloadable evidence pack for an IT/procurement reviewer.
-   JSON shape: generatedAt, app (name/version/buildId/dataPack), storageKeys
-   (every known or present nt-atlas key with purpose, size in chars and entry
-   count), storeSummary (counts only), settings (ui snapshot only), checks
-   (diagnostics-checks API result when one exists, else null), network,
-   updateMechanism and licence. Counts, sizes and device facts ONLY: note,
-   prayer, journal and mnemonic text is never read out, exactly as US-199. */
+/* US-221 evidence pack: build/version, storage inventory, counts, ui settings, checks, network, update mechanism, licence — counts/sizes ONLY, as US-199.
+   Hash: buildEvidencePackWithHash()/downloadEvidencePack() stamp packHash {algorithm,value,status} + manifest (filename+hash+buildId) over canonicalEvidenceJson (sorted keys, packHash/manifest excluded) via crypto.subtle, else status "unavailable". */
 function dgBuildInfo() {
   if (typeof NTApp.BUILD_ID === "string" && NTApp.BUILD_ID) return { buildId: NTApp.BUILD_ID, source: "NTApp.BUILD_ID" };
   try {
@@ -287,6 +282,12 @@ function dgChecksResult() {
   }
   return null;
 }
+function dgCanon(v) { if (v === undefined) return "null"; if (Array.isArray(v)) return "[" + v.map(dgCanon).join(",") + "]"; if (v && typeof v === "object") return "{" + Object.keys(v).sort().map(function (k) { return JSON.stringify(k) + ":" + dgCanon(v[k]); }).join(",") + "}"; return JSON.stringify(v); }
+NTApp.canonicalEvidenceJson = function (pack) { var c = {}; Object.keys(pack || {}).forEach(function (k) { if (k !== "packHash" && k !== "manifest") c[k] = pack[k]; }); return dgCanon(c); };
+NTApp.evidencePackHash = function (pack) { if (!dgCryptoOk()) return Promise.resolve({ algorithm: "sha256", value: null, status: "unavailable" }); return dgSha256Hex(NTApp.canonicalEvidenceJson(pack)).then(function (hex) { return { algorithm: "sha256", value: hex, status: "ok" }; }, function () { return { algorithm: "sha256", value: null, status: "unavailable" }; }); };
+function dgStampEvidencePack(pack, hash) { pack.packHash = hash; pack.manifest = "filename: nt-atlas-evidence-pack-" + (hash && hash.value ? hash.value.slice(0, 12) : "unavailable") + ".json\nsha256: " + (hash && hash.value ? hash.value : "unavailable") + "\nbuildId: " + (pack.app && pack.app.buildId ? pack.app.buildId : "unknown") + "\ncanonical: sorted-keys JSON excluding packHash and manifest"; return pack; }
+NTApp.buildEvidencePackWithHash = function () { var pack = NTApp.buildEvidencePack(); return NTApp.evidencePackHash(pack).then(function (h) { return dgStampEvidencePack(pack, h); }); };
+NTApp.evidencePackStale = function (pack, buildId) { var packId = pack && pack.app ? pack.app.buildId : null, current = buildId || NTApp.BUILD_ID; if (!packId || packId === "unknown" || !current || current === "unknown") return false; return packId !== current; }; /* US-221: null/unknown buildId on either side is NOT stale (unknown != stale); current defaults to NTApp.BUILD_ID when present. */
 NTApp.buildEvidencePack = function () {
   var build = dgBuildInfo(), cnt = dgStoreCounts(), pack = NTApp.DATA_PACK || {};
   return {
@@ -323,7 +324,7 @@ NTApp.buildEvidencePack = function () {
       subprocessors: "none"
     },
     updateMechanism: "Service-worker BUILD_ID cache versioning (sw.js): a new worker waits until the reader accepts the in-app update prompt, then activates and deletes old caches.",
-    licence: dgLicenceInfo()
+    licence: dgLicenceInfo(), packHash: { algorithm: "sha256", value: null, status: "unavailable", note: "sync builder; stamped via buildEvidencePackWithHash/downloadEvidencePack when WebCrypto is available" }, manifest: "unstamped sync pack (see packHash)"
   };
 };
 var dgLastEvidenceAt = 0;
@@ -336,15 +337,17 @@ NTApp.downloadEvidencePack = function () {
       return false;
     }
     dgLastEvidenceAt = now;
-    var blob = new Blob([JSON.stringify(NTApp.buildEvidencePack(), null, 2)], { type: "application/json;charset=utf-8" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "nt-atlas-evidence-pack.json";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    dgToast("Evidence pack downloaded (no notes or prayers in it).");
+    NTApp.buildEvidencePackWithHash().then(function (pack) {
+      try {
+        var blob = new Blob([JSON.stringify(pack, null, 2)], { type: "application/json;charset=utf-8" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "nt-atlas-evidence-pack-" + (pack.packHash && pack.packHash.value ? pack.packHash.value.slice(0, 12) : "unavailable") + ".json";
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+        dgToast("Evidence pack downloaded (no notes or prayers in it).");
+      } catch (e2) { dgToast("Download failed in this browser."); }
+    });
     return true;
   } catch (e) {
     dgToast("Download failed in this browser.");
@@ -485,7 +488,7 @@ NTApp.privacyPanelHtml = function () {
     "<p><button type='button' id='ntCopyDiagBtn' data-action='copy-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.copyDiagnostics", "Copy diagnostics") + "</button> " +
     "<button type='button' id='ntDownloadDiagBtn' data-action='download-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.downloadDiagnostics", "Download diagnostics") + "</button></p>" +
     "<h4>Evidence pack (US-221)</h4>" +
-    "<p>For an IT or procurement reviewer: a JSON pack with the build/version, every storage key and its size, store counts, ui settings, network/account status, update mechanism and content licences. Counts and sizes only — no notes, prayers or journal text.</p>" +
+    "<p>For an IT or procurement reviewer: a JSON pack with the build/version, every storage key and its size, store counts, ui settings, network/account status, update mechanism and content licences. Counts and sizes only — no notes, prayers or journal text. The downloaded pack is stamped with a SHA-256 pack hash (labelled unavailable where WebCrypto is absent) in the pack, its filename and its manifest text.</p>" +
     "<p><button type='button' id='ntEvidencePackBtn' data-action='download-evidence-pack' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.downloadEvidence", "Download evidence pack") + "</button></p>" +
     "<h4>Data pack &amp; bundled-text integrity (US-169)</h4><p>Dataset: " + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.name) || "unknown") + " v" + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.version) || "unknown") + " · " + (dgPackVerses == null ? "verse count unknown" : dgFmtNum(dgPackVerses) + " verses") + " · Manifest (<code>assets/verse-hashes.json</code>): <span id='ntDataPackManifest'>checking…</span> · Storage: <span id='ntDataPackStorage'>checking…</span></p>" +
     "<p><button type='button' id='ntVerifyTextBtn' data-action='verify-bundled-text' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.verifyBundledText", "Verify bundled text") + "</button></p><p id='ntVerifyStatus' role='status' aria-live='polite'>Not verified yet in this visit. Verification recomputes the SHA-256 of every bundled verse in this browser and compares it with the manifest; nothing is sent anywhere.</p>" +

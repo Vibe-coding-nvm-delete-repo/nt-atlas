@@ -12,9 +12,15 @@
      buttons that open the chapter, invalid refs fall back to text.
    - Old Testament and psalm readings are REFERENCE STRINGS ONLY
      (e.g. "Isaiah 2:1-5"). No OT or psalm text is bundled or quoted,
-     and they render as plain text labelled
-     "Old Testament reading (see your Bible)" - never as buttons,
-     because this reader contains only the New Testament.
+     and there are no external links (offline rule). Where the
+     bundled OT-quotes index (NTApp.OT_QUOTES) records an NT passage
+     quoting a verse inside the reading's range, the reference is
+     followed by a chip opening that NT passage in this reader
+     (same data-lectionary-open wiring as gospel/epistle); every
+     other OT/psalm reference stays plain text labelled
+     "(see your Bible)", because this reader contains only the
+     New Testament. NTApp.lectionaryOtTarget(ref) returns that
+     first valid {book,ch,start,end} NT target, or null.
    - Collects are SHORT ORIGINAL prayers written for this file in
      collect style and labelled "Collect (original)". No Revised
      Common Lectionary collect text is reproduced anywhere here.
@@ -152,11 +158,66 @@ function lecChip(r) {
   var label = NTApp.esc(lecLabel(r));
   return lecValid(r) ? "<button type='button' class='chip' data-lectionary-open='" + r.book + "|" + r.ch + "|" + r.start + "'>" + label + "</button>" : label;
 }
+function lecRefRange(m, ch) {
+  var hasV = m[2] !== undefined;
+  var vs = hasV ? +m[2] : 1;
+  if (m[4] !== undefined) return { hasV: hasV, vs: vs, chEnd: +m[3], ve: +m[4] };
+  if (m[3] !== undefined) return { hasV: hasV, vs: vs, chEnd: ch, ve: +m[3] };
+  return { hasV: hasV, vs: vs, chEnd: ch, ve: hasV ? vs : 999 };
+}
+function lecParseRef(s) {
+  var t = String(s || "").trim().split(/\s+/);
+  var tail = t.pop() || "";
+  var m = /^(\d+)(?::(\d+)(?:-(\d+)(?::(\d+))?)?)?$/.exec(tail);
+  if (!m) return null;
+  var ch = +m[1];
+  if (!ch) return null;
+  var r = lecRefRange(m, ch);
+  var lo = ch * 1000 + r.vs;
+  var hi = r.chEnd * 1000 + r.ve;
+  if (hi < lo) return null;
+  return { name: t.join(" "), book: t.join(" ").toLowerCase().replace(/s$/, ""), ch: ch, chEnd: r.chEnd, vs: r.vs, ve: r.ve, hasV: r.hasV, lo: lo, hi: hi };
+}
+function lecOverlaps(a, b) {
+  return !!(a && b && a.book === b.book && a.lo <= b.hi && b.lo <= a.hi);
+}
+function lecNtId(ntRef, q) {
+  var p = NTApp.parseRef ? NTApp.parseRef(ntRef) : null;
+  if (p) return p.book;
+  var books = NTApp.BOOKS || [];
+  for (var i = 0; i < books.length; i++) if (books[i].name.toLowerCase() === q.name.toLowerCase()) return books[i].id;
+  return null;
+}
+function lecNtTarget(ntRef) {
+  var q = lecParseRef(ntRef);
+  if (!q || !q.hasV) return null;
+  var id = lecNtId(ntRef, q);
+  if (!id) return null;
+  var r = { book: id, ch: q.ch, start: q.vs, end: q.chEnd === q.ch ? q.ve : q.vs };
+  return lecValid(r) ? r : null;
+}
+NTApp.lectionaryOtTarget = function (refStr) {
+  var want = lecParseRef(refStr), rows = NTApp.OT_QUOTES || [];
+  if (!want) return null;
+  for (var i = 0; i < rows.length; i++) {
+    var parts = String(rows[i][1] || "").split(";");
+    for (var j = 0; j < parts.length; j++) {
+      if (lecOverlaps(want, lecParseRef(parts[j]))) { var t = lecNtTarget(rows[i][0]); if (t) return t; }
+    }
+  }
+  return null;
+};
+function lecOtHtml(refStr) {
+  var t = NTApp.lectionaryOtTarget(refStr);
+  var safe = NTApp.esc(refStr || "");
+  if (!t) return safe + " <span class='muted'>(see your Bible)</span>";
+  return safe + " " + lecChip(t) + " <span class='muted'>(NT passage quoting it; OT text in your Bible)</span>";
+}
 function lecRow(entry, current) {
   var title = NTApp.esc(entry.season) + " - " + NTApp.esc(entry.name || entry.theme) + " (Week " + entry.week + ")";
   return "<div class='kv'><span><b>" + title + "</b>" + (current ? " <span class='muted'>(this week)</span>" : "") +
-    "<br><span class='muted'>OT</span> " + NTApp.esc(entry.ot || "") + " <span class='muted'>(Old Testament reading (see your Bible))</span>" +
-    " <span class='muted'>Psalm</span> " + NTApp.esc(entry.psalm || "") + " <span class='muted'>(see your Bible)</span>" +
+    "<br><span class='muted'>OT</span> " + lecOtHtml(entry.ot) +
+    " <span class='muted'>Psalm</span> " + lecOtHtml(entry.psalm) +
     "<br><span class='muted'>Gospel</span> " + lecChip(entry.gospel) + " <span class='muted'>Epistle</span> " + lecChip(entry.epistle) +
     "<br><span class='muted'>Theme:</span> " + NTApp.esc(entry.theme || "") +
     "<br><span class='muted'>Collect (original):</span> " + NTApp.esc(entry.collect || "") + "</span></div>";
@@ -168,9 +229,9 @@ function lecOfficeRow(entry, current) {
 NTApp.lectionaryHtml = function () {
   var cur = NTApp.lectionaryForDate(), office = NTApp.dailyOfficeForDate();
   return "<div class='card' id='lectionaryCard'><h3>Sunday lectionary - this week</h3>" +
-    "<p class='muted'>A single-year 52-Sunday cycle (Advent, Christmas, Epiphany, Lent, Easter, Ordinary Time) following the Revised Common Lectionary pattern, not the full three-year Lectionary. Gospel and epistle readings open in this reader; Old Testament and psalm readings are references only - see your Bible. Collects are original prayers written for this app, not RCL collect text.</p>" +
+    "<p class='muted'>A single-year 52-Sunday cycle (Advent, Christmas, Epiphany, Lent, Easter, Ordinary Time) following the Revised Common Lectionary pattern, not the full three-year Lectionary. Gospel and epistle readings open in this reader. Old Testament and psalm readings are references only (no OT text is bundled and there are no external links): where a New Testament passage quotes a verse inside the reading, a chip opens that NT passage; every other OT or psalm reading is marked (see your Bible). Collects are original prayers written for this app, not RCL collect text.</p>" +
     lecRow(cur, true) +
-    "<p class='muted'>The week shown follows the calendar and cycles every 52 weeks. Tap a New Testament reading to open its chapter at the passage.</p>" +
+    "<p class='muted'>The week shown follows the calendar and cycles every 52 weeks. Tap a New Testament reading, or an Old Testament/psalm NT-quote chip, to open its chapter at the passage.</p>" +
     "<details><summary>All 52 Sundays</summary>" + NTApp.LECTIONARY.map(function (e) { return lecRow(e, e === cur); }).join("") + "</details>" +
     "<h4>Daily office - today</h4>" + lecOfficeRow(office, true) +
     "<details><summary>Daily office - weekly cycle</summary>" + NTApp.DAILY_OFFICE.map(function (e) { return lecOfficeRow(e, e === office); }).join("") + "</details></div>";

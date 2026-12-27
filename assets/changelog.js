@@ -38,6 +38,12 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
 /* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
+  { id: "wave-39", version: "Guardian queue & care scopes", date: "Wave 39",
+    bullets: [
+      "Guardians can now acknowledge a child's signals from the PIN-unlocked queue (recorded on this device, guest-safe), and sharing in any younger-reader band asks for the guardian PIN first — one share per correct PIN, nothing copies on cancel or a wrong PIN.",
+      "Care requests carry a scope (anonymous, first-name, named, follow-up) that controls exactly what share summaries and handover sheets reveal; older entries migrate to anonymous until upgraded.",
+      "Deployment bundles land you where they intended (start view/plan honoured, bundle name and date shown in Missing), evidence packs carry a SHA-256 hash with a stale-build gate, and lectionary rows link Old Testament references to the New Testament passages quoting them."
+    ] },
   { id: "wave-38", version: "Continue, pseudonyms & OG images", date: "Wave 38",
     bullets: [
       "Flagged passages gain a grown-up-gated Continue (PIN or recorded consent opens that one verse; refusals queue a signal for a grown-up), and Skip-for-now deferrals now persist across reloads with a guardian reset.",
@@ -49,12 +55,10 @@ var CHANGELOG_ENTRIES = [
       "Kids modes gain short-verse limits for new cards (12 words or fewer in the younger bands) and a calmer streak experience, and a co-read mode lets a grown-up and a child take turns reading verse by verse with a typed discussion prompt and PIN-gated exit.",
       "New arrivals get a dismissible orientation bar when they land mid-chapter, and if saving is blocked by the browser the app says so plainly instead of pretending.",
       "Guardians get consent recording, PIN setting and PIN-gated withdrawal in Missing; shared verse links use clean book/chapter URLs on prerender pages, and import previews note where the bundled wording differs from familiar KJV phrasing (John 3:16 and friends)." ]
-  }, {
-    id: "wave-36", version: "Auto-advance, templates & install prompt", date: "Wave 36",
+  }, { id: "wave-36", version: "Auto-advance, templates & install prompt", date: "Wave 36",
     bullets: [
       "Memorize gains an optional auto-advance pause (3, 5 or 8 seconds after the first-words cue; off by default), deck exports can carry your memory hooks and image cues, and study packets can be saved as reusable templates.", "Every stored preference now says whether it applies to this profile or the whole device, the favourites empty state gets its illustration, and the install offer appears once after your first finished chapter — dismissing it pauses offers for 30 days."
-    ]
-  },
+    ] },
   { id: "wave-35", version: "Missing & Memorize in Spanish", date: "Wave 35",
     bullets: [
       "The Missing view and Memorize now follow your language setting in Spanish too — their cards, controls and dialogs, not just the Reader.",
@@ -212,24 +216,17 @@ var CHANGELOG_ENTRIES = [
       "Keyboard shortcuts gained a help dialog and fuller arrow, Home and Page key support for long chapters."
     ]
   },
-  {
-    id: "wave-9", version: "Plans & memorization", date: "Wave 9",
+  { id: "wave-9", version: "Plans & memorization", date: "Wave 9",
     bullets: [
       "Reading plans became easier to start, follow and finish, with gentle weekly goals instead of all-or-nothing streaks.",
       "Memorization decks grew up: starred verses turn into flashcards you can review a few at a time.",
       "Chapter quizzes and a flexible weekly rhythm help spaced review fit around a real week."
-    ]
-  },
-  {
-    id: "wave-8", version: "Offline reading", date: "Wave 8",
+    ] }, { id: "wave-8", version: "Offline reading", date: "Wave 8",
     bullets: [
       "The atlas now works offline: once loaded, chapters and tools stay available without a connection.",
       "When a newer version is ready the app says so and lets you reload, instead of swapping pages under you.",
       "The app can be added to your home screen and opens like a regular app."
-    ]
-  },
-  {
-    id: "wave-7", version: "Themes & display", date: "Wave 7",
+    ] }, { id: "wave-7", version: "Themes & display", date: "Wave 7",
     bullets: [
       "Reading themes and text sizes expanded, including larger sizes, bolder text and wider spacing choices.",
       "An Auto theme follows your device light or dark setting, and sepia and high-contrast options cover bright light.",
