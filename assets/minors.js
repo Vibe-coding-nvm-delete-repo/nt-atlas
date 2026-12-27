@@ -3,13 +3,37 @@
    HONEST SCOPE: this file delivers only a single device-level age-band preset
    (no accounts, no per-child profiles). It does NOT implement the full epic
    acceptance for these stories:
-   - US-227 flagged-passage preview cards / skip-for-now / guardian-editable
-     flag list: NOT implemented (no passage gating in the reader).
-   - US-228 consent step, guardian PIN, withdraw-consent data deletion:
-     NOT implemented. No date of birth is stored (only the band string in
-     ui.minorBand), but there is no PIN and no per-child data partition.
+   - US-227 flagged preview cards/skip live in views-read.js; this file
+     exposes NTApp.flaggedPassages() (guardian-editable list: deduped union
+     of own key "nt-atlas-minor-flagged" when present and well-formed and
+     S.minorFlagged; an absent/malformed own key contributes nothing and
+     never hides S entries). state.js does not yet whitelist
+     S.minorFlagged, so the own key is the durable store.
+   - US-228 slice (this file): NTApp.minorConsent()/setMinorConsent(given, by?)
+     under own key "nt-atlas-minor-consent" ({given, by, at}; only the band
+     string lives in ui.minorBand, never a birthdate) and async
+     setGuardianPin(pin)/checkGuardianPin(pin) + hasGuardianPin() under own
+     key "nt-atlas-guardian-pin" ({salt, hash, algo}). PIN = local deterrent
+     only (SHA-256+salt via crypto.subtle when present, else labelled
+     "fallback-fnv1a"): NOT security vs the device owner/storage reader.
+     checkGuardianPin() is false when unset or wrong. setMinorConsent(false)
+     refuses (returns false, consent kept) while a guardian PIN is set;
+     NTApp.withdrawMinorConsent(pin) (async) verifies checkGuardianPin(pin),
+     then clears the signals queue + consent record and deletes tracked
+     child partitions/profiles (ids recorded by childProfileId under own
+     key "nt-atlas-minor-children"; "main" is never deleted; state.js has
+     no deleteProfile, so deletion edits S.partitions/S.profiles directly,
+     guarded and guest-refused, and persists when NTApp.persist exists).
+     With no PIN set, withdraw needs no PIN. Still NOT here: any PIN or
+     consent prompt UI (callers render it and pass the pin). Also:
+     NTApp.childProfileId(name) get-or-creates-and-selects a profile via
+     guarded NTApp.createProfile()/switchProfile() (null when
+     absent/refused, incl. when S.activeProfileId does not match the id
+     after switching, e.g. guest-refused switches).
    - US-229 slice (this file): NTApp.queueGrownUpSignal(ref, note?) +
-     NTApp.minorSignals()/guardianSignalCount() + tellGrownUpHtml(ref) +
+     NTApp.minorSignals()/guardianSignalCount() + tellGrownUpHtml(ref, opts?)
+     (opts.tabbable renders tabindex="0" instead of "-1"; shown for any
+     minor band incl. "13-17", unlike shareBlockedForMinor) +
      wireTellGrownUp(el). FLAG - NEW STORAGE KEY: verified read-only that
      state.js normalizeStore() builds the store from emptyStore() plus
      pick* whitelists and DROPS unknown top-level keys on load, so
@@ -18,9 +42,9 @@
      (NTApp.MINOR_SIGNALS_KEY); S.minorSignals is kept only as an
      in-memory mirror. Parent/state follow-up still needed: whitelist
      minorSignals in normalizeStore/backup so signals travel with the
-     main store. NOT enforced here: no guardian PIN exists (US-228), so
-     "shown only after PIN" is not gated - minorSignals() is callable by
-     any code in the page until US-228 lands.
+     main store. NOT enforced here: minorSignals() is callable by any
+     code in the page; callers must gate showing the queue behind
+     checkGuardianPin() (US-228 slice below).
    - US-230 API slice (this file): NTApp.shareBlockedForMinor() consults
      the existing minor band only (true for the kids bands "6-9"/"10-12";
      no PIN is invented or consulted). NOT implemented here: no share
@@ -64,118 +88,59 @@ NTApp.MINOR_GUARDIAN_NOTE = MINOR_GUARDIAN_NOTE;
 
 var minorWired = false;
 
-function minorUi() {
-  NTApp.S = NTApp.S || {};
-  if (!NTApp.S.ui || typeof NTApp.S.ui !== "object") NTApp.S.ui = {};
-  return NTApp.S.ui;
-}
-function minorNormalize(band) {
-  if (band === "off") return "none";
-  return (typeof band === "string" && NTApp.MINOR_BANDS.hasOwnProperty(band)) ? band : null;
-}
-function minorBand() {
-  var ui = NTApp.S && NTApp.S.ui;
-  var v = ui ? minorNormalize(ui.minorBand) : null;
-  return v || "none";
-}
-function minorSettings(band) {
-  var b = (band === undefined) ? minorBand() : minorNormalize(band);
-  if (!b) return null;
-  var s = NTApp.MINOR_BANDS[b];
-  return { label: s.label, simpleHome: s.simpleHome, hideAdultSurfaces: s.hideAdultSurfaces, listenDefault: s.listenDefault };
-}
-function minorDocEl() {
-  return (typeof document !== "undefined" && document.documentElement) || null;
-}
+function minorUi() { NTApp.S = NTApp.S || {}; if (!NTApp.S.ui || typeof NTApp.S.ui !== "object") NTApp.S.ui = {}; return NTApp.S.ui; }
+function minorNormalize(band) { if (band === "off") return "none"; return (typeof band === "string" && NTApp.MINOR_BANDS.hasOwnProperty(band)) ? band : null; }
+function minorBand() { var ui = NTApp.S && NTApp.S.ui; var v = ui ? minorNormalize(ui.minorBand) : null; return v || "none"; }
+function minorSettings(band) { var b = (band === undefined) ? minorBand() : minorNormalize(band); if (!b) return null; var s = NTApp.MINOR_BANDS[b]; return { label: s.label, simpleHome: s.simpleHome, hideAdultSurfaces: s.hideAdultSurfaces, listenDefault: s.listenDefault }; }
+function minorDocEl() { return (typeof document !== "undefined" && document.documentElement) || null; }
 function minorEnsureStyle() {
   if (typeof document === "undefined" || !document.createElement) return;
-  try {
-    if (document.getElementById && document.getElementById("minorStyle")) return;
-    var el = document.createElement("style");
-    el.id = "minorStyle";
-    el.textContent = MINOR_CSS;
-    var host = document.head || document.documentElement || document.body;
-    if (host && host.appendChild) host.appendChild(el);
-  } catch (e) { /* minimal mock document: CSS is best-effort */ }
+  try { if (document.getElementById && document.getElementById("minorStyle")) return; var el = document.createElement("style"); el.id = "minorStyle"; el.textContent = MINOR_CSS; var host = document.head || document.documentElement || document.body; if (host && host.appendChild) host.appendChild(el); } catch (e) { /* minimal mock document: CSS is best-effort */ }
 }
-function minorSetElAttr(el, value) {
-  if (!el) return;
-  if (el.setAttribute) el.setAttribute("data-minor", value);
-  else if (el.dataset) el.dataset.minor = value;
-}
+function minorSetElAttr(el, value) { if (!el) return; if (el.setAttribute) el.setAttribute("data-minor", value); else if (el.dataset) el.dataset.minor = value; }
 function minorSetAttrs(band) {
-  minorSetElAttr(minorDocEl(), band);
-  var isYoung = band === "6-9" || band === "10-12";
-  minorSetElAttr((typeof document !== "undefined" && document.body) || null, isYoung ? "young" : band);
-  var root = minorDocEl();
-  if (root && root.classList) {
-    if (isYoung && root.classList.add) root.classList.add("minor-simple-home");
-    if (!isYoung && root.classList.remove) root.classList.remove("minor-simple-home");
-  }
+  minorSetElAttr(minorDocEl(), band); var isYoung = band === "6-9" || band === "10-12"; minorSetElAttr((typeof document !== "undefined" && document.body) || null, isYoung ? "young" : band); var root = minorDocEl();
+  if (root && root.classList) { if (isYoung && root.classList.add) root.classList.add("minor-simple-home"); if (!isYoung && root.classList.remove) root.classList.remove("minor-simple-home"); }
 }
 function minorSyncControls(band) {
   if (typeof document === "undefined" || !document.querySelectorAll) return;
-  document.querySelectorAll("[data-minor-band]").forEach(function (el) {
-    if (!el || !el.setAttribute) return;
-    var v = minorNormalize(el.getAttribute ? el.getAttribute("data-minor-band") : null);
-    el.setAttribute("aria-pressed", v === band ? "true" : "false");
-  });
+  document.querySelectorAll("[data-minor-band]").forEach(function (el) { if (!el || !el.setAttribute) return; var v = minorNormalize(el.getAttribute ? el.getAttribute("data-minor-band") : null); el.setAttribute("aria-pressed", v === band ? "true" : "false"); });
 }
 function minorEmit(band) {
-  if (typeof document === "undefined" || !document.dispatchEvent) return;
-  var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null);
-  if (!Ctor) return;
-  try { document.dispatchEvent(new Ctor("nt-minor-band-changed", { detail: { band: band } })); }
-  catch (e) { /* no event surface, e.g. a minimal mock document */ }
+  if (typeof document === "undefined" || !document.dispatchEvent) return; var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null); if (!Ctor) return;
+  try { document.dispatchEvent(new Ctor("nt-minor-band-changed", { detail: { band: band } })); } catch (e) { /* no event surface, e.g. a minimal mock document */ }
 }
-function minorApplySimpleHome(band) {
-  var s = NTApp.MINOR_BANDS[band];
-  if (s) minorUi().simpleHome = !!s.simpleHome;
-}
-function minorPersist() {
-  if (!NTApp.persist) return;
-  try { NTApp.persist(); } catch (e) { /* in-memory band still set */ }
-}
-function applyMinorBand() {
-  var band = minorBand();
-  minorApplySimpleHome(band);
-  minorEnsureStyle();
-  minorSetAttrs(band);
-  minorSyncControls(band);
-  return band;
-}
-function setMinorBand(band) {
-  var next = minorNormalize(band);
-  if (!next) return minorBand();
-  minorUi().minorBand = next;
-  minorApplySimpleHome(next);
-  minorPersist();
-  minorEnsureStyle();
-  minorSetAttrs(next);
-  minorSyncControls(next);
-  minorEmit(next);
-  return next;
-}
-function minorBandEl(node) {
-  var cur = node;
-  while (cur) {
-    if (cur.getAttribute && cur.getAttribute("data-minor-band") !== null) return cur;
-    cur = cur.parentNode;
-  }
-  return null;
-}
-function minorOnClick(e) {
-  if (!e || !e.target) return;
-  var t = minorBandEl(e.target);
-  if (!t) return;
-  setMinorBand(t.getAttribute("data-minor-band"));
-}
-function minorWireDelegation() {
-  if (minorWired || typeof document === "undefined" || !document.addEventListener) return;
-  minorWired = true;
-  document.addEventListener("click", minorOnClick);
-}
+function minorApplySimpleHome(band) { var s = NTApp.MINOR_BANDS[band]; if (s) minorUi().simpleHome = !!s.simpleHome; }
+function minorPersist() { if (!NTApp.persist) return; try { NTApp.persist(); } catch (e) { /* in-memory band still set */ } }
+function applyMinorBand() { var band = minorBand(); minorApplySimpleHome(band); minorEnsureStyle(); minorSetAttrs(band); minorSyncControls(band); return band; }
+function setMinorBand(band) { var next = minorNormalize(band); if (!next) return minorBand(); minorUi().minorBand = next; minorApplySimpleHome(next); minorPersist(); minorEnsureStyle(); minorSetAttrs(next); minorSyncControls(next); minorEmit(next); return next; }
+function minorBandEl(node) { var cur = node; while (cur) { if (cur.getAttribute && cur.getAttribute("data-minor-band") !== null) return cur; cur = cur.parentNode; } return null; }
+function minorOnClick(e) { if (!e || !e.target) return; var t = minorBandEl(e.target); if (!t) return; setMinorBand(t.getAttribute("data-minor-band")); }
+function minorWireDelegation() { if (minorWired || typeof document === "undefined" || !document.addEventListener) return; minorWired = true; document.addEventListener("click", minorOnClick); }
 var MINOR_SIGNALS_KEY = "nt-atlas-minor-signals";
+function minorFlaggedOwn() {
+  try {
+    var st = minorSignalsStorage();
+    var rawKey = (st && st.getItem) ? st.getItem("nt-atlas-minor-flagged") : null;
+    if (rawKey === null || rawKey === undefined) return [];
+    var parsed = JSON.parse(rawKey);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) { return []; }
+}
+function minorFlaggedUnion(own, fromS) {
+  var seen = {}, out = [];
+  own.concat(fromS).forEach(function (e) {
+    if (e === null || e === undefined) return;
+    var k = null;
+    try { k = (typeof e === "string") ? "s:" + e : "j:" + JSON.stringify(e); } catch (err) { return; }
+    if (!seen[k]) { seen[k] = 1; out.push(e); }
+  });
+  return out;
+}
+NTApp.flaggedPassages = function () {
+  var fromS = (NTApp.S && Array.isArray(NTApp.S.minorFlagged)) ? NTApp.S.minorFlagged : [];
+  return minorFlaggedUnion(minorFlaggedOwn(), fromS);
+};
 var MINOR_SIGNALS_MAX = 200;
 function minorSignalsStorage() {
   try { return (typeof localStorage === "undefined") ? null : localStorage; }
@@ -252,10 +217,11 @@ function minorEsc(s) {
     return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
   });
 }
-function tellGrownUpHtml(refText) {
-  if (!shareBlockedForMinor()) return "";
+function tellGrownUpHtml(refText, opts) {
+  if (minorBand() === "none") return "";
+  var tab = (opts && opts.tabbable) ? "0" : "-1";
   var escRef = minorEsc((refText == null) ? "" : String(refText).trim().slice(0, 200));
-  return "<button type=\"button\" tabindex=\"-1\" class=\"tell-grown-up\" data-tell-grown-up data-ref=\"" + escRef
+  return "<button type=\"button\" tabindex=\"" + tab + "\" class=\"tell-grown-up\" data-tell-grown-up data-ref=\"" + escRef
     + "\" aria-label=\"Tell a grown-up about " + escRef + "\">Tell a grown-up</button>";
 }
 function minorAttr(el, name, dsKey) {
@@ -321,7 +287,96 @@ function shareBlockedForMinor() {
   var b = minorBand();
   return b === "6-9" || b === "10-12";
 }
+var MINOR_CONSENT_KEY = "nt-atlas-minor-consent";
+var GUARDIAN_PIN_KEY = "nt-atlas-guardian-pin";
+var PIN_ALGO_SHA256 = "sha256";
+var PIN_ALGO_FALLBACK = "fallback-fnv1a";
+var minorConsentMem = null;
+var minorPinMem = null;
+function minorIsGuest() { try { return !!(NTApp.isGuestSession && NTApp.isGuestSession()); } catch (e) { return false; } }
+function minorReadOwn(key) { var st = minorSignalsStorage(), raw = null; if (!st || !st.getItem) return null; try { raw = st.getItem(key); } catch (e) { return null; } if (!raw) return null; try { var v = JSON.parse(raw); return (v && typeof v === "object" && !Array.isArray(v)) ? v : null; } catch (e) { return null; } }
+function minorWriteOwn(key, value) { var st = minorSignalsStorage(); if (!st || !st.setItem) return false; try { st.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+function minorRemoveOwn(key) { var st = minorSignalsStorage(); if (st && st.removeItem) { try { st.removeItem(key); } catch (e) { /* in-memory state already reset */ } } }
+function minorNormalizeConsent(raw) { if (!raw || raw.given !== true) return { given: false, by: null, at: null }; return { given: true, by: (typeof raw.by === "string" && raw.by.trim()) ? raw.by.trim().slice(0, 80) : null, at: (typeof raw.at === "number" && isFinite(raw.at)) ? raw.at : null }; }
+function minorConsent() { return minorNormalizeConsent(minorReadOwn(MINOR_CONSENT_KEY) || minorConsentMem); }
+function minorEmitConsent(c) { if (typeof document === "undefined" || !document.dispatchEvent) return; var Ctor = window.CustomEvent || (typeof CustomEvent !== "undefined" ? CustomEvent : null); if (!Ctor) return; try { document.dispatchEvent(new Ctor("nt-minor-consent-changed", { detail: { given: c.given, by: c.by, at: c.at } })); } catch (e) { /* no event surface */ } }
+function minorClearSignals() { NTApp.S = NTApp.S || {}; NTApp.S.minorSignals = []; minorRemoveOwn(MINOR_SIGNALS_KEY); minorPersist(); }
+function minorClearConsent() { minorClearSignals(); minorConsentMem = null; minorRemoveOwn(MINOR_CONSENT_KEY); var withdrawn = { given: false, by: null, at: null }; minorEmitConsent(withdrawn); return { given: false, by: null, at: null }; }
+function setMinorConsent(given, by) { if (minorIsGuest()) return minorConsent(); if (given !== true) { if (hasGuardianPin()) return false; return minorClearConsent(); } var rec = { given: true, by: (typeof by === "string" && by.trim()) ? by.trim().slice(0, 80) : null, at: Date.now() }; minorConsentMem = rec; minorWriteOwn(MINOR_CONSENT_KEY, rec); minorEmitConsent(rec); return { given: rec.given, by: rec.by, at: rec.at }; }
+function minorCrypto() { try { if (typeof crypto !== "undefined" && crypto) return crypto; } catch (e) { /* fall through */ } try { return (typeof window !== "undefined" && window.crypto) || null; } catch (e) { return null; } }
+function minorBytesHex(bytes) { var out = ""; for (var i = 0; i < bytes.length; i++) out += ("0" + bytes[i].toString(16)).slice(-2); return out; }
+function minorPinFallbackHash(salt, pin) { var s = String(salt) + ":" + String(pin), h1 = 0x811c9dc5, h2 = 0x01000193; for (var r = 0; r < 200; r++) for (var i = 0; i < s.length; i++) { var c = s.charCodeAt(i) + r; h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0; h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0; }
+  function pad(n) { var t = "00000000" + n.toString(16); return t.slice(t.length - 8); }
+  return pad(h1) + pad(h2) + pad(h1 ^ h2) + pad((h2 ^ 0x9e3779b9) >>> 0); }
+function minorPinNewSalt() { var c = minorCrypto(); if (c && c.getRandomValues && typeof Uint8Array !== "undefined") { var b = new Uint8Array(16); c.getRandomValues(b); return minorBytesHex(b); } return "s" + Date.now().toString(16) + Math.floor(Math.random() * 0xffffffff).toString(16); }
+function minorPinSha256(salt, pin) { var data = new TextEncoder().encode(String(salt) + ":" + String(pin)); return minorCrypto().subtle.digest("SHA-256", data).then(function (buf) { return minorBytesHex(new Uint8Array(buf)); }); }
+function minorPinDigest(salt, pin, algo) { var c = minorCrypto(); if (algo === PIN_ALGO_SHA256 && c && c.subtle && c.subtle.digest && typeof TextEncoder !== "undefined") return minorPinSha256(salt, pin); return Promise.resolve(minorPinFallbackHash(salt, pin)); }
+function minorPinRecord() { var raw = minorReadOwn(GUARDIAN_PIN_KEY) || minorPinMem; if (!raw || typeof raw.salt !== "string" || !raw.salt) return null; if (typeof raw.hash !== "string" || !raw.hash) return null; return { salt: raw.salt, hash: raw.hash, algo: raw.algo === PIN_ALGO_SHA256 ? PIN_ALGO_SHA256 : PIN_ALGO_FALLBACK }; }
+function hasGuardianPin() { return !!minorPinRecord(); }
+function minorPinValid(pin) { return typeof pin === "string" && pin.length >= 4 && pin.length <= 64; }
+function minorWritePinRecord(rec) { minorPinMem = rec; return minorWriteOwn(GUARDIAN_PIN_KEY, rec); }
+function setGuardianPin(pin) { if (minorIsGuest() || !minorPinValid(pin)) return Promise.resolve(false); var salt = minorPinNewSalt(), c = minorCrypto(); var algo = (c && c.subtle && c.subtle.digest && typeof TextEncoder !== "undefined") ? PIN_ALGO_SHA256 : PIN_ALGO_FALLBACK; return minorPinDigest(salt, pin, algo).then(function (hash) { return minorWritePinRecord({ salt: salt, hash: hash, algo: algo }); }, function () { return minorWritePinRecord({ salt: salt, hash: minorPinFallbackHash(salt, pin), algo: PIN_ALGO_FALLBACK }); }); }
+function checkGuardianPin(pin) { var rec = minorPinRecord(); if (!rec || typeof pin !== "string" || !pin) return Promise.resolve(false); return minorPinDigest(rec.salt, pin, rec.algo).then(function (hash) { return hash === rec.hash; }, function () { return false; }); }
+var MINOR_CHILDREN_KEY = "nt-atlas-minor-children";
+var minorChildrenMem = [];
+function minorCleanChildIds(list) { var seen = {}, out = []; (Array.isArray(list) ? list : []).forEach(function (id) { if (typeof id === "string" && id && id !== "main" && !seen[id]) { seen[id] = 1; out.push(id); } }); return out; }
+function minorReadChildIds() { var st = minorSignalsStorage(), raw = null; if (st && st.getItem) { try { raw = st.getItem(MINOR_CHILDREN_KEY); } catch (e) { raw = null; } } if (raw === null || raw === undefined) return minorCleanChildIds(minorChildrenMem); var parsed = null; try { parsed = JSON.parse(raw); } catch (e) { return []; } return minorCleanChildIds(parsed); }
+function minorWriteChildIds(list) { var out = minorCleanChildIds(list); minorChildrenMem = out.slice(); var st = minorSignalsStorage(); if (st && st.setItem) { try { st.setItem(MINOR_CHILDREN_KEY, JSON.stringify(out)); } catch (e) { /* mem copy still holds ids */ } } return out; }
+function minorTrackChildId(id) { if (minorIsGuest() || typeof id !== "string" || !id || id === "main") return; var list = minorReadChildIds(); if (list.indexOf(id) === -1) { list.push(id); minorWriteChildIds(list); } }
+function minorDeleteChildPartition(id) { var S = NTApp.S; if (!S || typeof S !== "object") return; if (S.partitions && typeof S.partitions === "object" && !Array.isArray(S.partitions)) { try { delete S.partitions[id]; } catch (e) { /* frozen store: best-effort */ } } if (Array.isArray(S.profiles)) { S.profiles = S.profiles.filter(function (p) { return !(p && p.id === id); }); } }
+function minorResetActiveIfDeleted(ids) { var S = NTApp.S; if (!S || typeof S !== "object") return; if (ids.indexOf(S.activeProfileId) === -1) return; if (NTApp.switchProfile) { try { NTApp.switchProfile("main"); } catch (e) { /* manual fallback below */ } } if (S.activeProfileId === "main") return; S.activeProfileId = "main"; var main = (S.partitions && typeof S.partitions === "object") ? S.partitions.main : null; if (main && typeof main === "object" && !Array.isArray(main)) { Object.keys(main).forEach(function (k) { S[k] = main[k]; }); } }
+function minorDoWithdraw() { minorClearConsent(); var ids = minorReadChildIds(); minorResetActiveIfDeleted(ids); ids.forEach(minorDeleteChildPartition); minorChildrenMem = []; minorRemoveOwn(MINOR_CHILDREN_KEY); minorPersist(); return true; }
+function withdrawMinorConsent(pin) { if (minorIsGuest()) return Promise.resolve(false); if (!hasGuardianPin()) return Promise.resolve(minorDoWithdraw()); return checkGuardianPin(pin).then(function (ok) { return ok ? minorDoWithdraw() : false; }, function () { return false; }); }
+function minorProfilesList() {
+  if (NTApp.profilesList) { try { var listed = NTApp.profilesList(); if (Array.isArray(listed)) return listed.filter(function (p) { return p && typeof p.id === "string"; }); } catch (e) { /* fall through to S.profiles */ } }
+  var raw = (NTApp.S && Array.isArray(NTApp.S.profiles)) ? NTApp.S.profiles : [];
+  return raw.filter(function (p) { return p && typeof p.id === "string"; });
+}
+function minorFindProfileByName(list, name) {
+  var wanted = name.toLowerCase();
+  for (var i = 0; i < list.length; i++) { var p = list[i]; if (typeof p.name === "string" && p.name.trim().toLowerCase() === wanted) return p; }
+  return null;
+}
+function minorSwitchProfile(id) { if (NTApp.switchProfile) { try { NTApp.switchProfile(id); } catch (e) { /* selection is best-effort */ } } }
+function minorCreatedProfileId(created, n) {
+  var id = (created && typeof created.id === "string" && created.id) ? created.id : null;
+  if (!id && created === true) { var again = minorFindProfileByName(minorProfilesList(), n); id = again ? again.id : null; }
+  return id;
+}
+function minorSwitchAndVerify(id) {
+  if (NTApp.S && NTApp.S.activeProfileId === id) return true;
+  minorSwitchProfile(id);
+  return !!(NTApp.S && NTApp.S.activeProfileId === id);
+}
+function childProfileId(name) {
+  var n = (name == null) ? "" : String(name).trim().slice(0, 80);
+  if (!n) return null;
+  var found = minorFindProfileByName(minorProfilesList(), n);
+  if (found) {
+    if (!minorSwitchAndVerify(found.id)) return null;
+    minorTrackChildId(found.id);
+    return found.id;
+  }
+  if (!NTApp.createProfile) return null;
+  var created = null;
+  try { created = NTApp.createProfile(n); } catch (e) { return null; }
+  var id = minorCreatedProfileId(created, n);
+  if (!id) return null;
+  if (!minorSwitchAndVerify(id)) return null;
+  minorTrackChildId(id);
+  return id;
+}
 NTApp.MINOR_SIGNALS_KEY = MINOR_SIGNALS_KEY;
+NTApp.MINOR_CONSENT_KEY = MINOR_CONSENT_KEY;
+NTApp.MINOR_CHILDREN_KEY = MINOR_CHILDREN_KEY;
+NTApp.GUARDIAN_PIN_KEY = GUARDIAN_PIN_KEY;
+NTApp.minorConsent = minorConsent;
+NTApp.setMinorConsent = setMinorConsent;
+NTApp.withdrawMinorConsent = withdrawMinorConsent;
+NTApp.setGuardianPin = setGuardianPin;
+NTApp.checkGuardianPin = checkGuardianPin;
+NTApp.hasGuardianPin = hasGuardianPin;
+NTApp.childProfileId = childProfileId;
 NTApp.queueGrownUpSignal = queueGrownUpSignal;
 NTApp.minorSignals = minorSignalsList;
 NTApp.guardianSignalCount = function () { return minorSignalsList().length; };

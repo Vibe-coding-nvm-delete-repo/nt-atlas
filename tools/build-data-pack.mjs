@@ -3,10 +3,19 @@
 // Default output: dist/nt-data-pack.json (parent-owned; see gitignore note
 // printed by this tool). Pure Node, no dependencies, no network.
 //
-// Payload scope (honest): the pack embeds the BSB text as a minimal USFM
-// subset (\\id / \\c / \\v lines only - no paragraphs or note markers), the
-// merged verse notes, the OT-quotes rows and the cross-references, all under
-// their shipped passage keys. Every file listed in NTApp.DATA_PACK
+// Payload scope (honest): the pack embeds the BSB text as a USFM 3.x
+// subset (\\id / \\c / \\s5 section headings / \\v lines - no paragraphs or
+// note markers; headings come from the per-book headings already shipped in
+// assets/nt-data.js, anchored on their first verse), the merged verse
+// notes, the OT-quotes rows and the cross-references, all under their
+// shipped passage keys. Alongside the JSON pack this tool also writes, into
+// the same output directory: nt-atlas.usfm (the same USFM text as a
+// standalone file), LICENCE.txt (a verbatim copy of the repo LICENSE),
+// CITATION.txt (the recommended dataset citation) and checksums.sha256
+// (sha256sum-format pins for every source file in the manifest, LICENSE
+// and NOTICE included, plus the JSON pack and those sidecars; it does not
+// list itself, and excludes the in-manifest "payload/usfm" pseudo-entry,
+// which is not a file on disk). Every file listed in NTApp.DATA_PACK
 // (assets/bibliography.js) plus assets/meta.js, LICENSE and NOTICE is pinned
 // by a sha256 checksum in the manifest, but the remaining DATA_PACK groups
 // (translation pilot, glossary/lexicon, lectionary, bibliography records and
@@ -174,6 +183,40 @@ function cleanText(text) {
   return String(text).replace(/\s+/g, " ").trim();
 }
 
+function headingsByVerse(bookRec, ch) {
+  const out = {};
+  const rows = (bookRec.headings && bookRec.headings[ch]) || [];
+  for (const row of rows) {
+    const title = cleanText((row && row.t) || "");
+    if (!title || !row || row.v == null) continue;
+    const key = String(row.v);
+    if (!out[key]) out[key] = [];
+    out[key].push(title);
+  }
+  return out;
+}
+
+function countHeadings(nt) {
+  let total = 0;
+  for (const id of Object.keys(nt)) {
+    const headings = nt[id].headings || {};
+    for (const ch of Object.keys(headings)) {
+      for (const row of headings[ch] || []) {
+        if (row && cleanText(row.t || "")) total++;
+      }
+    }
+  }
+  return total;
+}
+
+function countUsfmMarkers(usfm, marker) {
+  let total = 0;
+  for (const line of usfm.split("\n")) {
+    if (line.startsWith(marker + " ")) total++;
+  }
+  return total;
+}
+
 function buildUsfm(nt, bookMeta) {
   const lines = [];
   const metaNames = new Map(bookMeta.map((b) => [b.id, b.name]));
@@ -185,7 +228,9 @@ function buildUsfm(nt, bookMeta) {
     const chs = nt[id].chapters;
     for (const ch of Object.keys(chs).sort((a, b) => Number(a) - Number(b))) {
       lines.push("\\c " + ch);
+      const byVerse = headingsByVerse(nt[id], ch);
       for (const verse of Object.keys(chs[ch]).sort((a, b) => Number(a) - Number(b))) {
+        for (const title of byVerse[verse] || []) lines.push("\\s5 " + title);
         lines.push("\\v " + verse + " " + cleanText(chs[ch][verse]));
       }
     }
@@ -230,22 +275,49 @@ function booksOf(app) {
   return Array.isArray(app.BOOKS) ? app.BOOKS : [];
 }
 
-function collectFailures(counts, checksums) {
+function collectFailures(counts, checksums, usfmVerses, usfmHeadings, sourceHeadings) {
   const failures = [];
   if (counts.verses !== EXPECTED_VERSES) failures.push("verse count " + counts.verses + " != " + EXPECTED_VERSES);
+  if (usfmVerses !== EXPECTED_VERSES) failures.push("USFM verse lines " + usfmVerses + " != " + EXPECTED_VERSES);
+  if (usfmVerses !== counts.verses) failures.push("USFM verse lines " + usfmVerses + " != pack verses " + counts.verses);
+  if (usfmHeadings !== sourceHeadings) failures.push("USFM \\s5 headings " + usfmHeadings + " != source headings " + sourceHeadings);
   for (const key of findBadChecksums(checksums)) failures.push("bad or empty checksum for " + key);
   return failures;
+}
+
+function buildCitationText(dataPack, pkgVersion, counts, usfmHeadings) {
+  const lines = [
+    buildCitation(dataPack, pkgVersion, counts),
+    "",
+    "Release: NT Atlas " + pkgVersion + "; data pack " + dataPack.name + " v" + dataPack.version + ".",
+    "Contents: " + counts.books + " books / " + counts.chapters + " chapters / " + counts.verses +
+      " verses of Berean Standard Bible text [BSB-2020] in nt-atlas.usfm (\\id / \\c / \\s5 / \\v lines; " +
+      usfmHeadings + " section headings), plus " + counts.verseNotes + " verse notes, " + counts.otQuotes +
+      " OT-quotes rows and " + counts.xrefs + " cross-references in nt-data-pack.json.",
+    "Licence: see LICENCE.txt in this directory (verbatim copy of the repo LICENSE) and the NOTICE file" +
+      " pinned in checksums.sha256; third-party texts keep their own terms ([BSB-2020] free to copy/share as bundled).",
+    "Integrity: verify every file against checksums.sha256 from the repository root (sha256sum -c dist/checksums.sha256)," +
+      " then cite the data-pack version and the file checksums with any quotation."
+  ];
+  return lines.join("\n") + "\n";
+}
+
+function buildChecksumsFile(sourceChecksums, generatedFrom, outputs) {
+  const entries = {};
+  for (const relPath of generatedFrom) entries[relPath] = sourceChecksums[relPath];
+  for (const out of outputs) entries[out.relPath] = out.sha256;
+  return Object.keys(entries).sort().map((key) => entries[key] + "  " + key).join("\n") + "\n";
 }
 
 function buildPack(app, dataPack, includes, counts, usfm, checksums, generatedFrom, notesByFile, pkgVersion) {
   const manifest = {
     citation: buildCitation(dataPack, pkgVersion, counts),
-    format: "USFM minimal subset (\\id, \\c, \\v lines only)",
+    format: "USFM 3.x subset (\\id, \\c, \\s5 headings, \\v lines); standalone copy in nt-atlas.usfm alongside this pack, with LICENCE.txt, CITATION.txt and checksums.sha256 sidecars",
     generatedFrom,
     licenceByGroup: licenceByGroup(includes),
     name: dataPack.name,
     notesByFile,
-    scope: "Embedded: BSB text as USFM, merged verse notes, OT-quotes rows, cross-references. Checksum-pinned only (see generatedFrom): remaining DATA_PACK groups and the ot-quote UI module. Licence texts are pinned by checksum (LICENSE, NOTICE), not embedded. No timestamp is emitted, for byte-determinism.",
+    scope: "Embedded: BSB text as USFM (with \\s5 section headings from the shipped nt-data headings), merged verse notes, OT-quotes rows, cross-references. Sidecars written alongside this pack: nt-atlas.usfm (same USFM text), LICENCE.txt (verbatim copy of repo LICENSE), CITATION.txt (recommended citation), checksums.sha256 (source pins incl LICENSE/NOTICE plus pack and sidecars; excludes itself and the payload/usfm pseudo-entry). Checksum-pinned only (see generatedFrom): remaining DATA_PACK groups and the ot-quote UI module. Licence texts are pinned by checksum (LICENSE, NOTICE) and copied as LICENCE.txt. No timestamp is emitted, for byte-determinism.",
     version: dataPack.version
   };
   return {
@@ -275,22 +347,47 @@ function main() {
   const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
   const counts = buildCounts(app, countNt(app.NT));
   const usfm = buildUsfm(app.NT, booksOf(app));
+  const usfmVerses = countUsfmMarkers(usfm, "\\v");
+  const usfmHeadings = countUsfmMarkers(usfm, "\\s5");
+  const sourceHeadings = countHeadings(app.NT);
   const generatedFrom = generatedFromOf(includes);
   const checksums = buildChecksums(generatedFrom);
   checksums["payload/usfm"] = sha256Hex(usfm);
-  const failures = collectFailures(counts, checksums);
+  const failures = collectFailures(counts, checksums, usfmVerses, usfmHeadings, sourceHeadings);
   if (warnings.length) printLines("WARN: ", warnings);
   if (failures.length) {
     printLines("FAIL: ", failures);
     console.log("data pack NOT written (self-gate)");
     process.exit(1);
   }
-  const pack = buildPack(app, dataPack, includes, counts, usfm, checksums, generatedFrom, notesByFile, pkg.version || "unknown");
+  // All payloads are built in memory before anything is written, so a gate
+  // failure (or a missing LICENSE) leaves the output directory untouched.
+  const licenceBytes = readFileSync(join(ROOT, "LICENSE"));
+  const pkgVersion = pkg.version || "unknown";
+  const citationText = buildCitationText(dataPack, pkgVersion, counts, usfmHeadings);
+  const pack = buildPack(app, dataPack, includes, counts, usfm, checksums, generatedFrom, notesByFile, pkgVersion);
+  const packJson = JSON.stringify(sortDeep(pack), null, 2) + "\n";
   const outPath = parseOutArg(process.argv.slice(2));
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, JSON.stringify(sortDeep(pack), null, 2) + "\n", "utf8");
+  const outDir = dirname(outPath);
+  const sidecars = [
+    { name: "nt-atlas.usfm", content: usfm },
+    { name: "LICENCE.txt", content: licenceBytes },
+    { name: "CITATION.txt", content: citationText }
+  ];
+  const checksumOutputs = [
+    { relPath: relToRoot(outPath), sha256: sha256Hex(packJson) },
+    ...sidecars.map((s) => ({ relPath: relToRoot(join(outDir, s.name)), sha256: sha256Hex(s.content) }))
+  ];
+  const checksumsText = buildChecksumsFile(checksums, generatedFrom, checksumOutputs);
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(outPath, packJson, "utf8");
+  for (const sidecar of sidecars) writeFileSync(join(outDir, sidecar.name), sidecar.content);
+  writeFileSync(join(outDir, "checksums.sha256"), checksumsText, "utf8");
   console.log("data pack written: " + relToRoot(outPath));
+  for (const sidecar of sidecars) console.log("sidecar written: " + relToRoot(join(outDir, sidecar.name)));
+  console.log("checksums written: " + relToRoot(join(outDir, "checksums.sha256")));
   console.log("books/chapters/verses: " + counts.books + "/" + counts.chapters + "/" + counts.verses);
+  console.log("usfmVerses/usfmHeadings: " + usfmVerses + "/" + usfmHeadings);
   console.log("verseNotes/otQuotes/xrefs: " + counts.verseNotes + "/" + counts.otQuotes + "/" + counts.xrefs);
   printLines("sha256 ", Object.keys(checksums).sort().map((key) => checksums[key] + "  " + key));
   console.log("NOTE gitignore: " + gitignoreNote() + " - dist/ is ignored when .gitignore mentions dist; the generated pack is a build artefact, regenerate with this tool.");

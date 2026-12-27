@@ -12,7 +12,9 @@
    NTApp.stripHtml when citation.js is loaded, else a naive local strip.
    US-225 sensitive notes: chapter-note entries flagged sensitive are
    EXCLUDED by default; opts.includeSensitive === true is the explicit
-   opt-in and adds a header WARNING line. Uncovered here: the free
+   opt-in and adds a header WARNING line. Device-only chapter notes
+   (deviceOnly === true) are NEVER exported, even with that opt-in.
+   Uncovered here: the free
    journal string (S.notes / opts.notes) has no per-entry flag storage,
    and the live JSON backup builder backupPayload() in views-missing.js
    is not this file (state.js NTApp.stripSensitive is the wiring point). */
@@ -137,7 +139,7 @@ function jeChapterList(list) {
 function jeChapterNote(n) {
   var text = n && typeof n.x === "string" ? jeStrip(n.x) : "";
   if (!text) return null;
-  return { t: typeof n.t === "number" && isFinite(n.t) ? n.t : 0, x: text, sensitive: !!n.sensitive };
+  return { t: typeof n.t === "number" && isFinite(n.t) ? n.t : 0, x: text, sensitive: !!n.sensitive, deviceOnly: !!n.deviceOnly };
 }
 function jeChapterEntries(opts) {
   var all = jeChapterSource(opts), includeSensitive = !!(opts && opts.includeSensitive === true);
@@ -149,8 +151,9 @@ function jeChapterEntries(opts) {
     jeChapterList(all[key]).forEach(function (n) {
       var note = jeChapterNote(n);
       if (!note) return;
+      if (note.deviceOnly) return;
       if (!includeSensitive && note.sensitive) return;
-      out.push({ book: parsed.book, ch: parsed.ch, t: note.t, x: note.x, sensitive: note.sensitive });
+      out.push({ book: parsed.book, ch: parsed.ch, t: note.t, x: note.x, sensitive: note.sensitive, deviceOnly: note.deviceOnly });
     });
   });
   return out;

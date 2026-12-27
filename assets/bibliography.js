@@ -232,7 +232,7 @@ NTApp.biblioHtml = function (bookId) {
    static string "1" until release wiring stamps a real release version. */
 NTApp.BIBLIOGRAPHY = [
   { id: "BSB-2020", kind: "translation", title: "Berean Standard Bible (BSB), New Testament text",
-    detail: "Bundled NT text (assets/nt-data.js), generated from the BSB USFX via eBible.org/open-bibles; NA28-based Greek text, 7,941 verses. Free to copy and share as bundled - cite this id for the wording used.", year:2020 },
+    detail: "Bundled NT text (assets/nt-data.js), generated from the BSB USFX via eBible.org/open-bibles; NA28-based Greek text, 7,941 verses. Free to copy and share as bundled - cite this id for the wording used.", year:2020, org:"Berean Standard Bible", url:["https:", "", "raw.githubusercontent.com/seven1m/open-bibles/master/eng-bsb.usfx.xml"].join("/") },
   { id: "KJV-1611", kind: "translation", title: "King James Version (KJV), pilot verses only",
     detail: "Public-domain KJV wording for a handful of key verses in the Compare pilot (assets/translations-compare.js) only; the full KJV text is not bundled and is not the reader text.", year:1611 },
   { id: "STR-1890", kind: "reference", title: "Strong's numbering basis for Greek word keys",
@@ -309,9 +309,14 @@ NTApp.bibliographyHtml = function () {
 /* US-245 remainder: BibTeX / CSL-JSON export of NTApp.BIBLIOGRAPHY above.
    Nothing is fabricated: author/org, series/publisher, year, url and doi/isbn
    are emitted only when present in a record (a/author/org, s/series,
-   p/publisher, numeric y/year, url/u, doi, isbn); no record in this repo
-   carries a url/doi/isbn, so those stay blank. Year is a pure numeric
-   y/year, else a trailing year in the id (BSB-2020); eras give no year.
+   p/publisher, numeric y/year, url/u, doi, isbn). Sourced enrichment only:
+   BSB-2020 org+url from tools/build-data.py (its SRC_URL, joined from parts
+   per the offline URL rule; org as named there), emitted as BibTeX author
+   and a CSL literal author. Every other record keeps honest omissions: no
+   repo file names a book publisher, doi or isbn for any record, and series
+   abbreviations in titles are never expanded into publishers. Year is a
+   pure numeric y/year, else a trailing year in the id (BSB-2020); eras and
+   ranges give no year.
    Kind guess (documented): translation/commentary are book-like -> BibTeX @book and CSL "book"; other records are @misc / CSL "report". Citekey: lowercase id, non-alphanumerics removed.
    Per-book BIBLIO entries (a/w/y/s/p/k/n) append after the 6, mapped onto the same fields; id scheme <author-slug><index+1>-<BOOK> (e.g. rtfrance3-MAT), deduped by citekey. */
 function biblioBibEscape(s) { return String(s == null ? "" : s).replace(/\\/g, "\\\\").replace(/\{/g, "\\{").replace(/\}/g, "\\}"); }
@@ -321,7 +326,7 @@ function biblioSeriesOf(e) { return e.s || e.series || ""; }
 function biblioPublisherOf(e) { return e.p || e.publisher || ""; }
 function biblioYearOf(e) { var y = e.year != null ? e.year : e.y; if (typeof y === "number" && isFinite(y)) return String(Math.trunc(y)); if (y != null && /^\d{4}$/.test(String(y).trim())) return String(y).trim(); var m = String(e.id || "").match(/(\d{4})\s*$/); return m ? m[1] : ""; }
 function biblioNoteOf(e) { var p = []; if (e.kind) p.push(String(e.kind)); if (e.detail) p.push(String(e.detail)); return p.join(" - "); }
-function biblioCslAuthors(e) { var a = biblioAuthorOf(e); if (!a) return null; return String(a).split(" and ").map(function (n) { n = n.trim(); var i = n.lastIndexOf(" "); if (i < 0) return { family: n }; if (/^[a-z]/.test(n.slice(i + 1))) return { literal: n }; return { given: n.slice(0, i), family: n.slice(i + 1) }; }); }
+function biblioCslAuthors(e) { if (!e.a && !e.author && e.org) return [{ literal: String(e.org) }]; var a = biblioAuthorOf(e); if (!a) return null; return String(a).split(" and ").map(function (n) { n = n.trim(); var i = n.lastIndexOf(" "); if (i < 0) return { family: n }; if (/^[a-z]/.test(n.slice(i + 1))) return { literal: n }; return { given: n.slice(0, i), family: n.slice(i + 1) }; }); }
 function biblioBibSeriesPub(e, lines) { var s = biblioSeriesOf(e), p = biblioPublisherOf(e); if (s) lines.push("  series = {" + biblioBibEscape(s) + "},"); if (p) lines.push("  publisher = {" + biblioBibEscape(p) + "},"); }
 function biblioBibIds(e, lines) { if (e.doi) lines.push("  doi = {" + biblioBibEscape(e.doi) + "},"); if (e.isbn) lines.push("  isbn = {" + biblioBibEscape(e.isbn) + "},"); }
 function biblioCslExtra(e, item) { var au = biblioCslAuthors(e); if (au) item.author = au; var p = biblioPublisherOf(e), s = biblioSeriesOf(e); if (p) item.publisher = p; if (s) item["collection-title"] = s;
@@ -330,7 +335,7 @@ function biblioIsBookLike(e) { return e.kind === "translation" || e.kind === "co
 function biblioPerBook() { var seen = {}, out = []; NTApp.BIBLIOGRAPHY.forEach(function (e) { seen[biblioCitekey(e.id)] = 1; });
   Object.keys(NTApp.BIBLIO || {}).forEach(function (book) { (NTApp.BIBLIO[book] || []).forEach(function (e, i) {
     var id = biblioCitekey(e.a) + (i + 1) + "-" + book, ck = biblioCitekey(id);
-    if (seen[ck]) return; seen[ck] = 1; out.push({ id: id, kind: e.k, title: e.w, detail: e.n, a: e.a, s: e.s, p: e.p, y: e.y }); }); }); return out; }
+    if (seen[ck]) return; seen[ck] = 1; out.push({ id: id, kind: e.k, title: e.w, detail: e.n, a: e.a, s: e.s, p: e.p, y: e.y, url: e.url || e.u, doi: e.doi, isbn: e.isbn }); }); }); return out; }
 NTApp.bibliographyBibtex = function () {
   return NTApp.BIBLIOGRAPHY.concat(biblioPerBook()).map(function (e) {
     var lines = ["@" + (biblioIsBookLike(e) ? "book" : "misc") + "{" + biblioCitekey(e.id) + ","];

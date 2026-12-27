@@ -70,7 +70,8 @@ function ptNormEntry(e) {
     prayed: ptNormPrayed(e.prayed),
     status: e.status === "answered" ? "answered" : "open",
     updated: ptNormUpdated(e.updated),
-    sensitive: e.sensitive === true
+    sensitive: e.sensitive === true,
+    deviceOnly: e.deviceOnly === true
   };
 }
 function ptNormList(x) {

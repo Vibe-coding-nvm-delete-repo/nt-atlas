@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-31", version: "Care requests, guardian PIN & flagged verses", date: "Wave 31",
+    bullets: [
+      "Care requests can be marked shared (visible in the care panel on this device) or private, and revoked any time; notes and prayers marked device-only are never included in backups, even when private notes are.",
+      "Guardians can record consent and set a local PIN for the children's reading bands (a deterrent on this device, not strong security), withdraw consent to erase held signals, and give each child their own profile. Flagged verses show a preview card in younger bands with Skip for now and Tell a grown-up.",
+      "Bibliography exports now carry the sourced BSB organisation/URL (corporate author in CSL) with honest omissions elsewhere, and the data pack also ships a USFM text with licence/citation sidecars and checksums for every file."
+    ]
+  },
+  {
     id: "wave-30", version: "ePub export, evidence pack & project docs", date: "Wave 30",
     bullets: [
       "Export the current book as an ePub for your ebook reader (headings, summaries and your chapter notes included; private notes stay out unless you include them), and download an evidence pack (storage inventory, counts and settings — never your notes or prayers) for support.",

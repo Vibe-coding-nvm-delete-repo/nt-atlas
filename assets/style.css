@@ -356,6 +356,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 .chapter-head{max-width:240px;margin:8px auto}
 #encPass,#encPassImport{min-height:44px;font-size:16px}
 input[type=file]{max-width:100%}
+.flagged-card{display:block;background:var(--card);border:2px solid var(--border);border-radius:12px;padding:12px;margin:6px 0}
+.flagged-card .flag-skip-btn{margin-left:8px}
 [data-art="off"] *,
 [data-art="off"] *::before,
 [data-art="off"] *::after{animation:none !important;transition:none !important}

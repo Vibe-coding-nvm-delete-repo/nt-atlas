@@ -1,5 +1,5 @@
 "use strict";
-/* US-223/US-226 slice: bedside care/visit resources (EPIC.md §22).
+/* US-223/US-224/US-226 slice: bedside care/visit resources (EPIC.md §22).
    Bedside passages, pre-visit checklist, and this slice's additions:
    US-223 situation picker/generator — pick a situation (grief, anxiety,
    illness, new baby, loneliness, thanksgiving, crisis, reconciliation)
@@ -14,7 +14,7 @@
    of due date and today, so a snoozed item drops out of the due list),
    persisted device-side; NTApp.dueCheckins() returns pending items due
    on/before today for the parent's on-open Overview hook (gentle only:
-   no streak or plan-penalty language anywhere).
+   no streak or plan-penalty language anywhere). US-224 care requests {text, scope private|shared, created} live under their own key "nt-atlas-care-requests", every entry sensitive:true, add/revoke guest-gated, revoke deletes the entry; shared-scope entries also appear in a "My shared requests (this device)" list on the panel (shared means visible in the care panel on this device only), capped at the newest 200; the list accessor returns [] in a guest session.
    SENSITIVE-NOTE INTERPLAY (wave25/US-225): intention text is free text
    about OTHER people, stored ONLY under the care module's own key
    "nt-atlas-care-intentions" (NOT in S), every entry flagged
@@ -30,7 +30,7 @@
    [data-care-open] button, add "#careSheet:not([hidden])" to the parent
    Escape guards (NTApp.isCareOpen(); the sheet also handles its own
    Escape/Tab), render NTApp.dueCheckins() on open (Overview), and
-   exclude CARE_INT_STORAGE_KEY from exports (see above).
+   exclude CARE_INT_STORAGE_KEY and CARE_REQ_STORAGE_KEY from exports (see above).
    API: NTApp.CARE_PASSAGES, NTApp.CARE_GROUPS, NTApp.CARE_CHECKS,
    NTApp.CARE_STORAGE_KEY, NTApp.CARE_SITUATIONS,
    NTApp.CARE_INT_STORAGE_KEY, NTApp.openCare(), NTApp.closeCare(),
@@ -40,7 +40,7 @@
    NTApp.carePlanHtml(plan?), NTApp.carePrintHtml(planOrId),
    NTApp.careIntentionHtml(), NTApp.careIntentions(),
    NTApp.addCareIntention(text, due), NTApp.completeCareIntention(id),
-   NTApp.snoozeCareIntention(id), NTApp.dueCheckins(today?). */
+   NTApp.snoozeCareIntention(id), NTApp.dueCheckins(today?), NTApp.CARE_REQ_STORAGE_KEY, NTApp.careRequestHtml(), NTApp.careRequests(), NTApp.sharedCareRequests(), NTApp.addCareRequest(text, scope), NTApp.revokeCareRequest(id). */
 window.NTApp = window.NTApp || {};
 
 var CARE_STORAGE_KEY = "nt-atlas-care-checks";
@@ -99,9 +99,9 @@ var CARE_SITUATIONS = [
   { id: "crisis", label: "Crisis", opening: "I'm here, and I'm not going anywhere. We will take this one step at a time.", prompts: ["What is the hardest part of this moment for you right now?", "What feels most urgent, and what can wait until tomorrow?", "Who else should we call, and what can I take over today?"], avoid: ["Long explanations or theology in the first minutes", "Asking for details they are not ready to give", "Promising outcomes nobody can promise"], refs: [["PHP", 4, 6, 7, "In the crisis itself: prayer, and a peace that guards heart and mind."], ["ROM", 8, 38, 39, "Even now, nothing separates them from God's love."], ["HEB", 4, 15, 16, "A high priest who understands weakness — mercy right when it is needed."]] },
   { id: "reconciliation", label: "Reconciliation", opening: "Thank you for letting me come. I would rather we spoke honestly than stayed apart.", prompts: ["What has this strained relationship cost you, day by day?", "What do you wish the other person understood about those days?", "What would a first small step toward peace look like, if any?"], avoid: ["Taking sides or rehearsing the other person's faults", "Pressing forgiveness as a deadline", "Minimising hurt with quick reassurance"], refs: [["MAT", 5, 23, 24, "Leave the gift and be reconciled first — peace repaired before worship."], ["COL", 3, 13, 13, "Forgive as the Lord forgave — held out as possibility, never pressure."], ["ROM", 12, 18, 18, "Do what depends on you: live peaceably, in your own part."]] }
 ];
-var CARE_INT_STORAGE_KEY = "nt-atlas-care-intentions";
+var CARE_INT_STORAGE_KEY = "nt-atlas-care-intentions"; var CARE_REQ_STORAGE_KEY = "nt-atlas-care-requests";
 var careSituationId = "grief";
-var careIntentionsCache = null;
+var careIntentionsCache = null; var careRequestsCache = null;
 var careSheetEl = null;
 var careBackdropEl = null;
 var careReturnEl = null;
@@ -246,6 +246,20 @@ function careIntItemHtml(e) { var when = e.due < careTodayStr() ? "due " + e.due
 function careIntListHtml() { var list = carePendingIntentions(); if (!list.length) return "<p class='muted'>No check-ins planned.</p>"; var out = ""; list.forEach(function (e) { out += careIntItemHtml(e); }); return out; }
 function careIntentionHtml() { return "<section class='care-group'><h3 style='margin:0 0 6px'>Check-in intentions</h3><p class='muted'>A gentle prompt when one is due — no streaks, no penalties. Kept on this device only.</p><div class='row'><input id='careIntText' class='care-int-in' type='text' maxlength='200' placeholder='Who to call or visit, and about what' aria-label='Check-in text' style='flex:1'><input id='careIntDue' class='care-int-in' type='date' value='" + careTodayStr() + "' aria-label='Check-in date'><button type='button' class='btn primary care-act' data-care-act='int-add'>Add</button></div><div id='careIntList'>" + careIntListHtml() + "</div></section>"; }
 function careRenderIntList() { if (!careSheetEl || !careSheetEl.querySelector) return; var el = careSheetEl.querySelector("#careIntList"); if (el) el.innerHTML = careIntListHtml(); }
+function careRawRequests() { try { var raw = (typeof localStorage !== "undefined" && localStorage) ? localStorage.getItem(CARE_REQ_STORAGE_KEY) : null; var arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch (e) { return []; } }
+function careNormalizeRequest(e) { if (!e || typeof e.id !== "string" || !e.id || typeof e.text !== "string" || !e.text) return null; return { id: e.id, text: e.text.slice(0, 200), scope: e.scope === "shared" ? "shared" : "private", created: careValidDay(e.created) ? e.created : "", sensitive: true }; }
+function careLoadRequests() { if (careRequestsCache) return careRequestsCache; var out = []; try { careRawRequests().forEach(function (e) { var n = careNormalizeRequest(e); if (n) out.push(n); }); } catch (e) { out = []; } careRequestsCache = out.slice(-200); return careRequestsCache; }
+function careSaveRequests() { try { if (typeof localStorage !== "undefined" && localStorage) { careRequestsCache = (careRequestsCache || []).slice(-200); localStorage.setItem(CARE_REQ_STORAGE_KEY, JSON.stringify(careRequestsCache)); return true; } } catch (e) { /* unavailable: caller surfaces the failure */ } return false; }
+function careRequests() { if (typeof NTApp.isGuestSession === "function" && NTApp.isGuestSession()) return []; return careLoadRequests().slice().sort(function (a, b) { return a.created < b.created ? -1 : a.created > b.created ? 1 : 0; }).slice(-200); }
+function careSharedRequests() { return careRequests().filter(function (e) { return e.scope === "shared"; }); }
+function careAddRequest(text, scope) { if (typeof NTApp.isGuestSession === "function" && NTApp.isGuestSession()) return null; var t = String(text == null ? "" : text).trim().slice(0, 200); if (!t) return null; var e = { id: "cr-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), text: t, scope: scope === "shared" ? "shared" : "private", created: careTodayStr(), sensitive: true }; var prev = careLoadRequests().slice(); careLoadRequests().push(e); if (!careSaveRequests()) { careRequestsCache = prev; careToast("Could not save care request. Please try again."); return null; } return e; }
+function careRevokeRequest(id) { if (typeof NTApp.isGuestSession === "function" && NTApp.isGuestSession()) return false; var list = careLoadRequests(); var kept = list.filter(function (e) { return e.id !== id; }); if (kept.length === list.length) return false; careRequestsCache = kept; if (!careSaveRequests()) { careRequestsCache = list; careToast("Could not save care request. Please try again."); return false; } careRenderReqList(); return true; }
+function careReqItemHtml(e) { return "<div class='care-row'><span style='flex:1'>" + careEsc(e.text) + " <span class='muted'>— " + careEsc(e.scope) + (e.created ? " · " + careEsc(e.created) : "") + "</span></span><button type='button' class='btn tonal care-act' data-care-act='req-revoke' data-care-id='" + careEsc(e.id) + "'>Revoke</button></div>"; }
+function careReqListHtml(list, emptyText) { if (!list.length) return "<p class='muted'>" + careEsc(emptyText || "No care requests yet.") + "</p>"; var out = ""; list.forEach(function (e) { out += careReqItemHtml(e); }); return out; }
+function careRequestHtml() { return "<section class='care-group'><h3 style='margin:0 0 6px'>Care requests</h3><p class='muted'>Record who to pray for or check on, and how widely it may be shared. Kept on this device only; revoke removes it.</p><div class='row'><input id='careReqText' class='care-int-in' type='text' maxlength='200' placeholder='Who to pray for or check on' aria-label='Care request text' style='flex:1'><select id='careReqScope' class='care-int-in' aria-label='Sharing scope'><option value='private'>Private</option><option value='shared'>Shared</option></select><button type='button' class='btn primary care-act' data-care-act='req-add'>Add</button></div><div id='careReqList'>" + careReqListHtml(careRequests()) + "</div><h3 style='margin:12px 0 6px'>My shared requests (this device)</h3><p class='muted'>Shared means visible in the care panel on this device only.</p><div id='careSharedList'>" + careReqListHtml(careSharedRequests(), "No shared care requests.") + "</div></section>"; }
+function careRenderReqList() { if (!careSheetEl || !careSheetEl.querySelector) return; var el = careSheetEl.querySelector("#careReqList"); if (el) el.innerHTML = careReqListHtml(careRequests()); var sh = careSheetEl.querySelector("#careSharedList"); if (sh) sh.innerHTML = careReqListHtml(careSharedRequests(), "No shared care requests."); }
+function careActReqAdd() { var tin = careSheetEl && careSheetEl.querySelector ? careSheetEl.querySelector("#careReqText") : null; var sin = careSheetEl && careSheetEl.querySelector ? careSheetEl.querySelector("#careReqScope") : null; var text = tin ? tin.value : ""; if (!String(text == null ? "" : text).trim()) { careToast("Write a care request, then tap Add."); return; } if (!careAddRequest(text, sin ? sin.value : "")) return; if (tin) tin.value = ""; careRenderReqList(); careToast("Care request added"); }
+function careActReqRevoke(btn) { if (careRevokeRequest(btn.dataset.careId)) careToast("Care request revoked"); }
 function carePanelHtml() {
   var valid = careValidPassages();
   var groups = "";
@@ -257,7 +271,7 @@ function carePanelHtml() {
     "<p class='muted'>Presence and listening first. Choose one passage, read it slowly or listen, and let quiet be enough. This sheet offers Scripture and practical reminders only — no medical advice. Follow the patient's and the care team's guidance.</p>" +
     carePlanHtml() +
     groups +
-    careIntentionHtml() +
+    careIntentionHtml() + careRequestHtml() +
     careChecklistHtml() +
     "<p class='muted'>Text: Berean Standard Bible. Your checklist stays on this device.</p>";
 }
@@ -338,7 +352,7 @@ function careOnSheetClick(e) {
   var btn = careActOf(e.target);
   if (!btn) return;
   if (e.preventDefault) e.preventDefault();
-  var handlers = { close: careActClose, print: careActPrint, reset: careActReset, gen: careActGen, "int-add": careActIntAdd, "int-complete": careActIntComplete, "int-snooze": careActIntSnooze, read: careActRead, listen: careActListen };
+  var handlers = { close: careActClose, print: careActPrint, reset: careActReset, gen: careActGen, "int-add": careActIntAdd, "int-complete": careActIntComplete, "int-snooze": careActIntSnooze, "req-add": careActReqAdd, "req-revoke": careActReqRevoke, read: careActRead, listen: careActListen };
   var act = btn.dataset.careAct;
   var handler = Object.prototype.hasOwnProperty.call(handlers, act) ? handlers[act] : null;
   if (handler) handler(btn);
@@ -461,16 +475,16 @@ NTApp.careChecks = careChecks;
 NTApp.toggleCareCheck = careToggle;
 NTApp.resetCareChecks = careResetChecks;
 NTApp.CARE_SITUATIONS = CARE_SITUATIONS.slice();
-NTApp.CARE_INT_STORAGE_KEY = CARE_INT_STORAGE_KEY;
+NTApp.CARE_INT_STORAGE_KEY = CARE_INT_STORAGE_KEY; NTApp.CARE_REQ_STORAGE_KEY = CARE_REQ_STORAGE_KEY;
 NTApp.generateCarePlan = careGeneratePlan;
 NTApp.carePlanHtml = carePlanHtml;
 NTApp.carePrintHtml = carePlanPrintHtml;
-NTApp.careIntentionHtml = careIntentionHtml;
+NTApp.careIntentionHtml = careIntentionHtml; NTApp.careRequestHtml = careRequestHtml;
 NTApp.careIntentions = function () { return carePendingIntentions(); };
 NTApp.dueCheckins = careDueCheckins;
 NTApp.addCareIntention = careAddIntention;
 NTApp.completeCareIntention = careCompleteIntention;
-NTApp.snoozeCareIntention = careSnoozeIntention;
+NTApp.snoozeCareIntention = careSnoozeIntention; NTApp.careRequests = careRequests; NTApp.sharedCareRequests = careSharedRequests; NTApp.addCareRequest = careAddRequest; NTApp.revokeCareRequest = careRevokeRequest;
 if (typeof document !== "undefined") {
   if (document.body) careWire();
   else if (document.addEventListener) document.addEventListener("DOMContentLoaded", careWire);
