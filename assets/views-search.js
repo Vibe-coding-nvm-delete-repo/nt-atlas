@@ -410,6 +410,7 @@ NTApp.renderSearch = function () {
   function run() { searchRun(el, out); }
   el.querySelector("#sbtn").addEventListener("click", run);
   el.querySelector("#sq").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+  var sqT = null; el.querySelector("#sq").addEventListener("input", function () { window.clearTimeout(sqT); sqT = window.setTimeout(run, 300); });
   el.querySelectorAll("[data-filter]").forEach(function (c) {
     c.addEventListener("click", function () {
       NTApp.state.searchFilter = c.dataset.filter;
@@ -461,11 +462,10 @@ function searchHeadHtml(count, capNote, parsed, q) {
   return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phraseText) + "' + '" + NTApp.esc(parsed.rest) + "' — exact contiguous phrase plus every other word</p>";
 }
 function searchNoResultsHtml(parsed, q) {
-  if (parsed.phrases.length) {
-    return "<p class='muted'>No results for that exact phrase. Try removing the quotes to search the words separately" +
-      (parsed.rest ? ", or drop some words" : "") + ".</p>";
-  }
-  return "<p class='muted'>No results for '" + NTApp.esc(q) + "'. Try fewer or different words, or a reference like John 3.</p>";
+  var what = parsed.phrases.length ? "'" + parsed.phrases.join("' '") + "'" + (parsed.rest ? " + '" + parsed.rest + "'" : "") : "'" + q + "'";
+  var tip = parsed.phrases.length ? "Try removing the quotes to search the words separately" + (parsed.rest ? ", drop some words," : "") + " or try shorter or different words." : "Try shorter or different words (one word instead of several), or a reference like John 3.";
+  var st = " class='btn tonal' style='min-height:44px' data-r='";
+  return "<p class='muted'>No results for " + NTApp.esc(what) + ". " + tip + "</p><p class='muted'>Or start with a well-loved passage:</p><p class='row'><button type='button'" + st + "JHN|1|'>John 1</button> <button type='button'" + st + "ROM|8|'>Romans 8</button> <button type='button'" + st + "MAT|5|'>Matthew 5</button></p>";
 }
 function showTextResults(out, q, phrase) {
   var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q);

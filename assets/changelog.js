@@ -39,6 +39,15 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-18", version: "Age profiles, packets & icons", date: "Wave 18",
+    bullets: [
+      "Reader age presets (6-9, 10-12, 13-17) simplify the home screen and hide adult surfaces for younger readers - a comfort preset, not parental controls, and always reversible.",
+      "Build a printable study packet for any passage: text, summary, discussion questions and lined note pages.",
+      "A gentle nudge appears in Settings when your saved progress has no recent backup, and search and home empty states now offer a clear next step.",
+      "Proper install icons, a sitemap, and a stricter security policy (CSP) ship with this release."
+    ]
+  },
+  {
     id: "wave-17", version: "Scanning, lite mode & visiting", date: "Wave 17",
     bullets: [
       "Switch scanning highlights verses one by one so you can choose with a single key or tap, and simple voice commands like next verse and memorize now work where supported.",

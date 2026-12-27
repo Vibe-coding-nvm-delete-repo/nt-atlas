@@ -178,8 +178,8 @@ function heroHtml() {
     "<span class='statpill'>27 <span>books</span></span><span class='statpill'>260 <span>chapters</span></span>" +
     "<span class='statpill'>" + totalVerses().toLocaleString() + " <span>verses</span></span>" +
     "<span class='statpill'>" + NTApp.icon("flame") + " " + NTApp.streakDays() + " <span>day streak</span></span></div>" +
-    "<div class='daily'><span class='ref'>Verse of the day - " + NTApp.esc(ref) + "</span>" +
-    "<p class='txt'>" + NTApp.esc(txt) + "</p>" +
+    "<div class='daily'><span class='ref'>Verse of the day - " + NTApp.esc(ref || "not available right now") + "</span>" +
+    "<p class='txt'>" + NTApp.esc(txt || (ref ? "Verse text is unavailable right now — open the passage to read it." : "No verse of the day is available right now.")) + "</p>" +
     "<button type='button' class='btn tonal' id='dailyCopy'>" + NTApp.icon("copy") + "Copy verse</button> " +
     (last && NTApp.bookById(last.book) ? "<button type='button' class='btn' id='resumeBtn'>Continue: " +
       NTApp.esc(NTApp.bookById(last.book).name + " " + last.ch) + "</button>" : "") +
@@ -222,7 +222,7 @@ function recentHtml() {
   var btns = recentEntries().map(function (e) {
     return "<button type='button' class='chip' data-open='" + e.b + "|" + e.c + "'>" + NTApp.esc(NTApp.bookById(e.b).name + " " + e.c) + "</button>";
   }).join(" ");
-  return btns ? "<div class='card'><h3>Recently read</h3><p>" + btns + "</p></div>" : "";
+  return btns ? "<div class='card'><h3>Recently read</h3><p>" + btns + "</p></div>" : "<div class='card'><h3>Recently read</h3><p class='muted'>No chapters read yet — passages you open will appear here so you can jump back to them.</p><button type='button' class='btn tonal ov-start'>Start reading</button></div>";
 }
 function todayCard() {
   var pct = Math.round(totalRead() / totalChapters() * 100);

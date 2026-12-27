@@ -349,7 +349,7 @@ NTApp.toast = function (msg, opts) {
     btn.type = "button"; btn.textContent = label; btn.setAttribute("aria-label", label);
     btn.style.cssText = "margin-left:12px;padding:6px 14px;min-height:44px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer";
     btn.addEventListener("click", function () {
-      window.clearTimeout(NTApp._toastTimer); el.classList.remove("show"); undoFn(); NTApp.toast("Undone");
+      window.clearTimeout(NTApp._toastTimer); el.classList.remove("show"); undoFn(); NTApp.toast(opts.doneLabel || "Undone");
     });
     el.appendChild(btn);
   }
