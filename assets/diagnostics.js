@@ -17,6 +17,7 @@
 window.NTApp = window.NTApp || {};
 
 var DG_PREFIX = "nt-atlas";
+function dT(key, fallback) { if (typeof NTApp.t !== "function") return fallback; var v = NTApp.t(key); return v && v !== key ? v : fallback; }
 /* Known localStorage keys (inventory from assets/: state.js, bookmarks.js,
    highlights.js, prayer-tracker.js, views-memorize.js, views-missing.js).
    Purpose lines are shown in the privacy panel; present-but-unknown
@@ -371,7 +372,7 @@ dgWireEvidenceBtn();
    reload to finish; downloaded backup files are never deleted. */
 NTApp.eraseAllData = function () {
   var btn = typeof document !== "undefined" ? document.getElementById("ntEraseAllBtn") : null;
-  if (btn && btn.getAttribute("data-armed") !== "1") { btn.setAttribute("data-armed", "1"); btn.textContent = "Tap again to erase everything"; dgToast("Erase everything stored by NT Atlas? This cannot be undone. Tap Erase again to confirm."); return 0; }
+  if (btn && btn.getAttribute("data-armed") !== "1") { btn.setAttribute("data-armed", "1"); btn.textContent = dT("diag.eraseArm", "Tap again to erase everything"); dgToast("Erase everything stored by NT Atlas? This cannot be undone. Tap Erase again to confirm."); return 0; }
   var st = dgStorage();
   if (!st) { dgToast("Storage is unavailable in this browser."); return 0; }
   var keys = dgOwnKeys(), removed = 0;
@@ -472,21 +473,21 @@ NTApp.privacyPanelHtml = function () {
     "The only copy of your notes and prayers is on this device unless you export a backup yourself.</p>" +
     "<p>Everything NT Atlas stores lives in this browser under the local keys below. Sizes are approximate and counted live; " +
     "entry counts never show the stored words themselves.</p>" +
-    "<div class='scrollx'><table><thead><tr><th>Storage key</th><th>What it holds</th><th>Here, now</th></tr></thead><tbody>" +
+    "<div class='scrollx'><table><thead><tr><th>" + dT("diag.storageKeyHeader", "Storage key") + "</th><th>" + dT("diag.whatItHoldsHeader", "What it holds") + "</th><th>" + dT("diag.hereNowHeader", "Here, now") + "</th></tr></thead><tbody>" +
     dgPrivacyRows() +
     "</tbody></table></div>" +
     "<p><b>Backups:</b> a backup file you download (<code>nt-atlas-backup.json</code>) includes your prayers, notes and other study data. " +
     "Treat it like a diary. Erasing here removes data from this browser only; it cannot delete backup files you already downloaded. Erasing asks you to tap Erase twice, then reloads the page so nothing held in memory can bring data back.</p>" +
-    "<p><button type='button' id='ntEraseAllBtn' data-action='erase-all-data' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700;border:2px solid #b3261e;color:#b3261e'>Erase everything stored by NT Atlas</button></p>" +
+    "<p><button type='button' id='ntEraseAllBtn' data-action='erase-all-data' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700;border:2px solid #b3261e;color:#b3261e'>" + dT("diag.eraseAll", "Erase everything stored by NT Atlas") + "</button></p>" +
     "<h4>Diagnostic bundle (US-199)</h4>" +
     "<p>Counts, sizes, version and browser facts only — no notes, prayers or journal text. This preview is exactly what Copy and Download share:</p>" +
     "<pre id='ntDiagPreview' style='white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto'>" + dgEsc(NTApp.buildDiagnostics()) + "</pre>" +
-    "<p><button type='button' id='ntCopyDiagBtn' data-action='copy-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Copy diagnostics</button> " +
-    "<button type='button' id='ntDownloadDiagBtn' data-action='download-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Download diagnostics</button></p>" +
+    "<p><button type='button' id='ntCopyDiagBtn' data-action='copy-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.copyDiagnostics", "Copy diagnostics") + "</button> " +
+    "<button type='button' id='ntDownloadDiagBtn' data-action='download-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.downloadDiagnostics", "Download diagnostics") + "</button></p>" +
     "<h4>Evidence pack (US-221)</h4>" +
     "<p>For an IT or procurement reviewer: a JSON pack with the build/version, every storage key and its size, store counts, ui settings, network/account status, update mechanism and content licences. Counts and sizes only — no notes, prayers or journal text.</p>" +
-    "<p><button type='button' id='ntEvidencePackBtn' data-action='download-evidence-pack' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Download evidence pack</button></p>" +
+    "<p><button type='button' id='ntEvidencePackBtn' data-action='download-evidence-pack' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.downloadEvidence", "Download evidence pack") + "</button></p>" +
     "<h4>Data pack &amp; bundled-text integrity (US-169)</h4><p>Dataset: " + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.name) || "unknown") + " v" + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.version) || "unknown") + " · " + (dgPackVerses == null ? "verse count unknown" : dgFmtNum(dgPackVerses) + " verses") + " · Manifest (<code>assets/verse-hashes.json</code>): <span id='ntDataPackManifest'>checking…</span> · Storage: <span id='ntDataPackStorage'>checking…</span></p>" +
-    "<p><button type='button' id='ntVerifyTextBtn' data-action='verify-bundled-text' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Verify bundled text</button></p><p id='ntVerifyStatus' role='status' aria-live='polite'>Not verified yet in this visit. Verification recomputes the SHA-256 of every bundled verse in this browser and compares it with the manifest; nothing is sent anywhere.</p>" +
+    "<p><button type='button' id='ntVerifyTextBtn' data-action='verify-bundled-text' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>" + dT("diag.verifyBundledText", "Verify bundled text") + "</button></p><p id='ntVerifyStatus' role='status' aria-live='polite'>Not verified yet in this visit. Verification recomputes the SHA-256 of every bundled verse in this browser and compares it with the manifest; nothing is sent anywhere.</p>" +
     "</div>";
 };

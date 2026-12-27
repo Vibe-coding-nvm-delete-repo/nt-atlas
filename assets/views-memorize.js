@@ -5,9 +5,9 @@ window.NTApp = window.NTApp || {};
 /* Sidecar stores (state.js cards only hold due/ef/rep/gap, so these live in dedicated keys): nt-atlas-mnemonics {ref: "hook text"}; nt-atlas-leech {ref: {fails, suspended, hintFirst, split}};
    nt-atlas-cloze {ref: "blanked phrase"}; nt-atlas-mem-prefs {mode}. Parsed safely; corrupt data falls back to {}. Card tags differ: S.cards[ref].tags (comma-separated string) survives normalizeStore because pickCards copies card objects whole and validCard only checks due/ef/rep/gap. */
 var MZ_MNEM_KEY = "nt-atlas-mnemonics", MZ_LEECH_KEY = "nt-atlas-leech", MZ_CLOZE_KEY = "nt-atlas-cloze", MZ_PREF_KEY = "nt-atlas-mem-prefs", mzCache = {};
-var mzListenSeq = 0, mzListenRef = "";
+var mzListenSeq = 0, mzListenRef = ""; function mT(key, fallback) { if (typeof NTApp.t !== "function") return fallback; var v = NTApp.t(key); return v && v !== key ? v : fallback; }
 function mzListenVoice() { var ui = NTApp.S.ui || {}, vs = (window.speechSynthesis && window.speechSynthesis.getVoices()) || []; for (var i = 0; i < vs.length; i++) if (vs[i].voiceURI === ui.voiceURI) return vs[i]; var loc = vs.filter(function (v) { return v.localService; }); return loc.filter(function (v) { return /^en/i.test(v.lang); })[0] || loc[0] || null; }
-function mzListenToggle(btn, ref, cue) { var sb = document.getElementById("speakBtn"), idle = cue ? "Hear first words" : "Listen"; if (mzListenRef === ref) { mzListenStop(btn, idle); return; } if (sb && sb.getAttribute("aria-pressed") === "true") { NTApp.toast("Already listening"); return; } var text = mzListenText(ref, cue); if (!window.speechSynthesis || !text) { NTApp.toast("Listen is not available for this card"); return; } window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text), seq = ++mzListenSeq, voice = mzListenVoice(); mzListenRef = ref; if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onend = u.onerror = function () { if (seq === mzListenSeq) { mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }; btn.setAttribute("aria-pressed", "true"); btn.textContent = "Stop"; window.speechSynthesis.speak(u);
+function mzListenToggle(btn, ref, cue) { var sb = document.getElementById("speakBtn"), idle = cue ? mT("memorize.hearFirstWords", "Hear first words") : mT("action.listen", "Listen"); if (mzListenRef === ref) { mzListenStop(btn, idle); return; } if (sb && sb.getAttribute("aria-pressed") === "true") { NTApp.toast(mT("memorize.alreadyListening", "Already listening")); return; } var text = mzListenText(ref, cue); if (!window.speechSynthesis || !text) { NTApp.toast("Listen is not available for this card"); return; } window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text), seq = ++mzListenSeq, voice = mzListenVoice(); mzListenRef = ref; if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onend = u.onerror = function () { if (seq === mzListenSeq) { mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }; btn.setAttribute("aria-pressed", "true"); btn.textContent = mT("action.stop", "Stop"); window.speechSynthesis.speak(u);
 function mzListenText(ref, cue) { var text = mzVerseText(ref); if (cue) text = text.trim().split(/\s+/).slice(0, 3).join(" "); return text; }
 function mzListenStop(btn, idle) { mzListenSeq++; mzListenRef = ""; if (window.speechSynthesis) window.speechSynthesis.cancel(); btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }
 function mzSideGet(k) {
@@ -57,8 +57,8 @@ NTApp.dueInfo = function () {
 };
 function mzGradeButtonsHtml(ref) {
   var c = NTApp.cardFor(ref);
-  var opts = [[0, "Again", "10 min"], [3, "Hard", mzHardGap(c)], [1, "Good", mzGoodGap(c)], [2, "Easy", mzEasyGap(c)]];
-  return "<div class='grade'>" + opts.map(function (o) { var lab = o[2] === "10 min" ? o[2] : (o[2] < 1 ? Math.round(o[2] * 1440) + " min" : o[2] + " day(s)"); return "<button type='button' class='btn' data-g='" + o[0] + "'>" + o[1] + " (" + NTApp.esc(lab) + ")</button>"; }).join("") + "</div>";
+  var opts = [[0, mT("memorize.gradeAgain", "Again"), "10 min"], [3, mT("memorize.gradeHard", "Hard"), mzHardGap(c)], [1, mT("memorize.gradeGood", "Good"), mzGoodGap(c)], [2, mT("memorize.gradeEasy", "Easy"), mzEasyGap(c)]];
+  return "<div class='grade'>" + opts.map(function (o) { var lab = o[2] === "10 min" ? mT("memorize.tenMin", "10 min") : (o[2] < 1 ? Math.round(o[2] * 1440) + mT("memorize.minSuffix", " min") : o[2] + mT("memorize.daysSuffix", " day(s)")); return "<button type='button' class='btn' data-g='" + o[0] + "'>" + o[1] + " (" + NTApp.esc(lab) + ")</button>"; }).join("") + "</div>";
 }
 function mzVerseText(ref) { var p = NTApp.parseRef(ref); return p ? NTApp.verseText(p.book, p.ch, p.v) : ""; }
 function mzRecallHint(ref) {
@@ -69,7 +69,7 @@ function mzChunkText(text) { var w = String(text || "").split(/\s+/).filter(Bool
 function mzMetaFor(ref) {
   var c = NTApp.cardFor(ref), le = mzLeechEntry(ref);
   var flag = mzIsLeech(ref) ? "Leech: failed " + le.fails + " times in a row - see the leech list below to suspend, split, or hint first. " : "";
-  var base = flag + (c.rep ? "Streak: " + c.rep + " - after a Good grade, next wait about " + (c.gap || 0) + " day(s)." : "New card. Recall it first, then grade yourself honestly.");
+  var base = flag + (c.rep ? "Streak: " + c.rep + " - after a Good grade, next wait about " + (c.gap || 0) + " day(s)." : mT("memorize.newCardRecallFirst", "New card. Recall it first, then grade yourself honestly."));
   var tg = mzCardTags(ref); if (tg.length) base += " Tag: " + tg.join(", ") + ".";
   if (NTApp.state.cardShown) { var ac = mzAcronymHint(ref); return base + (ac ? " " + ac : ""); }
   if (NTApp.state.cardMode === "cloze" && NTApp.state.clozeHint) return "Missing phrase: " + mzClozePhrase(ref, mzVerseText(ref)) + " | " + base;
@@ -82,7 +82,7 @@ function mzPromptText(ref) {
   if (mode === "reverse" && !NTApp.state.cardShown) return shownText + " What is the reference for this verse?";
   if (mode === "cloze" && !NTApp.state.cardShown) return mzBlanked(text, mzClozePhrase(ref, text));
   if (NTApp.state.cardShown) return mode === "reverse" ? ref + " - " + shownText : shownText;
-  return "(Recall, then reveal)";
+  return mT("memorize.recallThenReveal", "(Recall, then reveal)");
 }
 function mzFavRefs() { return (NTApp.S.favs || []).map(function (f) { return NTApp.refText(f.book, f.ch, f.v); }); }
 function mzAutoPhrase(text) { /* Deterministic by verse text hash: same verse always blanks the same 1-2 content words, never the first word. */
@@ -105,19 +105,19 @@ function mzStubbornAction(act, ref) {
 }
 function mzStubbornHtml(refs) {
   var bad = mzStubbornRefs(refs);
-  if (!bad.length) return "<div class='card'><h3>Leech list - stubborn verses</h3><p class='muted'>No verse has failed three times in a row. Cards that fail 3x in a row appear here as leeches.</p></div>";
-  var rows = bad.map(function (ref) { var e = mzLeechEntry(ref); var acts = e.suspended ? "<button type='button' class='btn' data-leech-act='resume' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Resume " + NTApp.esc(ref) + "'>Resume</button>" : "<button type='button' class='btn' data-leech-act='suspend' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Suspend " + NTApp.esc(ref) + "'>Suspend</button> <button type='button' class='btn tonal' data-leech-act='hint' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Hint first for " + NTApp.esc(ref) + "'>Hint first</button> <button type='button' class='btn tonal' data-leech-act='split' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Split " + NTApp.esc(ref) + " into chunks'>" + (e.split ? "Unsplit" : "Split") + "</button>"; return "<li><b>" + NTApp.esc(ref) + "</b> - failed " + e.fails + " times in a row" + (e.suspended ? " (suspended)" : "") + " " + acts + "</li>"; }).join("");
-  return "<div class='card'><h3>Leech list - stubborn verses</h3><p class='muted'>Failed 3 times in a row. Suspend removes a card from due until you resume it (reversible here); hint first shows its first words on the recall side; split shows the verse in small chunks with the first chunk first.</p><ul>" + rows + "</ul></div>";
+  if (!bad.length) return "<div class='card'><h3>" + mT("memorize.leechTitle", "Leech list - stubborn verses") + "</h3><p class='muted'>" + mT("memorize.leechEmpty", "No verse has failed three times in a row. Cards that fail 3x in a row appear here as leeches.") + "</p></div>";
+  var rows = bad.map(function (ref) { var e = mzLeechEntry(ref); var acts = e.suspended ? "<button type='button' class='btn' data-leech-act='resume' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Resume " + NTApp.esc(ref) + "'>" + mT("memorize.resume", "Resume") + "</button>" : "<button type='button' class='btn' data-leech-act='suspend' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Suspend " + NTApp.esc(ref) + "'>" + mT("memorize.suspend", "Suspend") + "</button> <button type='button' class='btn tonal' data-leech-act='hint' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Hint first for " + NTApp.esc(ref) + "'>" + mT("memorize.hintFirst", "Hint first") + "</button> <button type='button' class='btn tonal' data-leech-act='split' data-leech-ref='" + NTApp.esc(ref) + "' aria-label='Split " + NTApp.esc(ref) + " into chunks'>" + (e.split ? mT("memorize.unsplit", "Unsplit") : mT("memorize.split", "Split")) + "</button>"; return "<li><b>" + NTApp.esc(ref) + "</b> - failed " + e.fails + " times in a row" + (e.suspended ? " (suspended)" : "") + " " + acts + "</li>"; }).join("");
+  return "<div class='card'><h3>" + mT("memorize.leechTitle", "Leech list - stubborn verses") + "</h3><p class='muted'>Failed 3 times in a row. Suspend removes a card from due until you resume it (reversible here); hint first shows its first words on the recall side; split shows the verse in small chunks with the first chunk first.</p><ul>" + rows + "</ul></div>";
 }
 function mzWireStubborn(el) { el.querySelectorAll("[data-leech-act]").forEach(function (b) { b.addEventListener("click", function () { mzStubbornAction(b.dataset.leechAct, b.dataset.leechRef); }); }); }
 function mzClozeHtml() {
   var favs = mzFavRefs();
-  var body = favs.length ? "<ul>" + favs.map(function (ref) { return "<li>" + NTApp.esc(ref) + " <button type='button' class='btn' data-cloze-ref='" + NTApp.esc(ref) + "' aria-label='Make cloze card for " + NTApp.esc(ref) + "'>Make cloze card</button> <button type='button' class='btn tonal' data-rev-ref='" + NTApp.esc(ref) + "' aria-label='Reverse practice for " + NTApp.esc(ref) + "'>Reverse practice</button></li>"; }).join("") + "</ul>" : "<p class='muted'>No starred verses yet. Star a verse while reading, then make a cloze or reverse card from it here.</p>";
-  return "<div class='card'><h3>Cloze &amp; reverse cards</h3><p class='muted'>Cloze blanks one key phrase (you choose it, or we auto-pick the same 1-2 content words every time for a verse - never its first word); tap Cloze hint on the flashcard to reveal the missing phrase. Reverse shows the verse text and asks the reference; both grade into the same schedule.</p>" + body + "</div>";
+  var body = favs.length ? "<ul>" + favs.map(function (ref) { return "<li>" + NTApp.esc(ref) + " <button type='button' class='btn' data-cloze-ref='" + NTApp.esc(ref) + "' aria-label='Make cloze card for " + NTApp.esc(ref) + "'>" + mT("memorize.makeClozeCard", "Make cloze card") + "</button> <button type='button' class='btn tonal' data-rev-ref='" + NTApp.esc(ref) + "' aria-label='Reverse practice for " + NTApp.esc(ref) + "'>" + mT("memorize.reversePractice", "Reverse practice") + "</button></li>"; }).join("") + "</ul>" : "<p class='muted'>No starred verses yet. Star a verse while reading, then make a cloze or reverse card from it here.</p>";
+  return "<div class='card'><h3>" + mT("memorize.clozeTitle", "Cloze &amp; reverse cards") + "</h3><p class='muted'>" + mT("memorize.clozeBody", "Cloze blanks one key phrase (you choose it, or we auto-pick the same 1-2 content words every time for a verse - never its first word); tap Cloze hint on the flashcard to reveal the missing phrase. Reverse shows the verse text and asks the reference; both grade into the same schedule.") + "</p>" + body + "</div>";
 }
 function mzMakeCloze(ref) {
   var text = mzVerseText(ref); if (!text) return;
-  var entered = window.prompt("Phrase to blank in " + ref + " (leave empty for auto-pick):", ""); if (entered === null) return;
+  var entered = window.prompt(mT("memorize.phraseToBlankPre", "Phrase to blank in ") + ref + mT("memorize.phraseToBlankPost", " (leave empty for auto-pick):"), ""); if (entered === null) return;
   var a = mzSideGet(MZ_CLOZE_KEY); a[ref] = mzNormalizePhrase(text, entered); mzSideSet(MZ_CLOZE_KEY, a);
   NTApp.state.cardMode = "cloze"; mzSetPrefMode("cloze"); NTApp.state.modeRef = ref; NTApp.state.cardShown = false; NTApp.state.clozeHint = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize();
 }
@@ -130,14 +130,14 @@ function mzSetMnemonic(ref, text) { var a = mzSideGet(MZ_MNEM_KEY), t = String(t
 function mzCardTags(ref) { return String((NTApp.cardFor(ref) || {}).tags || "").split(",").map(function (x) { return x.trim().slice(0, 60); }).filter(Boolean); } function mzAllTags(refs) { var seen = {}, out = []; (refs || []).forEach(function (r) { mzCardTags(r).forEach(function (t) { if (!seen[t]) { seen[t] = 1; out.push(t); } }); }); return out.sort(); }
 function mzSetTag(ref, text) { var c = NTApp.cardFor(ref), t = String(text || "").split(",").map(function (x) { return x.trim().slice(0, 60); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(", "); if (t) c.tags = t; else delete c.tags; NTApp.persist(); if (NTApp.toast && NTApp.storeOK === false) NTApp.toast("Tag not saved - storage unavailable."); }
 function mzTagOk(ref) { var want = NTApp.state.cardTag || ""; return !want || mzCardTags(ref).indexOf(want) >= 0; }
-function mzDeckOk(ref) { var want = NTApp.state.cardDeck || ""; return !want || (NTApp.cardFor(ref).deckId || "main") === want; } function mzDeckRefsFor(id) { return NTApp.deckRefs().filter(function (r) { return (NTApp.cardFor(r).deckId || "main") === id; }); } function mzDeckMoveHtml(ref) { if (!NTApp.decksList) return ""; var decks = NTApp.decksList(), cur = ((NTApp.cardFor(ref) || {}).deckId || "main"); if (decks.length < 2) return ""; return "<label>Move to deck <select id='fcDeckMove' aria-label='Move this card to deck' style='min-height:44px'>" + decks.map(function (d) { return "<option value='" + NTApp.esc(d.id) + "'" + (d.id === cur ? " selected" : "") + ">" + NTApp.esc(d.name) + "</option>"; }).join("") + "</select></label>"; }
-function mzWireDeckMove(wrap, ref) { if (!wrap) return; wrap.innerHTML = mzDeckMoveHtml(ref); var ms = wrap.querySelector("#fcDeckMove"); if (ms) ms.addEventListener("change", function () { if (NTApp.setCardDeck) NTApp.setCardDeck(ref, ms.value); var dn = ((NTApp.decksList() || []).filter(function (d) { return d.id === ms.value; })[0] || {}).name || "deck"; if (NTApp.toast) NTApp.toast("Moved to " + dn); NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }); }
+function mzDeckOk(ref) { var want = NTApp.state.cardDeck || ""; return !want || (NTApp.cardFor(ref).deckId || "main") === want; } function mzDeckRefsFor(id) { return NTApp.deckRefs().filter(function (r) { return (NTApp.cardFor(r).deckId || "main") === id; }); } function mzDeckMoveHtml(ref) { if (!NTApp.decksList) return ""; var decks = NTApp.decksList(), cur = ((NTApp.cardFor(ref) || {}).deckId || "main"); if (decks.length < 2) return ""; return "<label>" + mT("memorize.moveToDeck", "Move to deck ") + "<select id='fcDeckMove' aria-label='" + mT("memorize.moveCardToDeckAria", "Move this card to deck") + "' style='min-height:44px'>" + decks.map(function (d) { return "<option value='" + NTApp.esc(d.id) + "'" + (d.id === cur ? " selected" : "") + ">" + NTApp.esc(d.name) + "</option>"; }).join("") + "</select></label>"; }
+function mzWireDeckMove(wrap, ref) { if (!wrap) return; wrap.innerHTML = mzDeckMoveHtml(ref); var ms = wrap.querySelector("#fcDeckMove"); if (ms) ms.addEventListener("change", function () { if (NTApp.setCardDeck) NTApp.setCardDeck(ref, ms.value); var dn = ((NTApp.decksList() || []).filter(function (d) { return d.id === ms.value; })[0] || {}).name || mT("memorize.deckFallback", "deck"); if (NTApp.toast) NTApp.toast(mT("memorize.movedToPre", "Moved to ") + dn); NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }); }
 function mzAcronym(text) { var stop = { the:1,a:1,an:1,and:1,or:1,of:1,to:1,in:1,on:1,for:1,with:1,by:1,at:1,from:1,is:1,are:1,was:1,were:1,be:1,it:1,its:1,his:1,her:1,their:1,he:1,she:1,they:1,i:1,you:1,we:1,my:1,me:1,that:1,this:1,not:1,no:1,as:1,but:1,if:1,then:1,so:1,into:1,over:1 }, words = String(text || "").split(/\s+/).map(function (w) { return w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""); }).filter(Boolean), pick = words.filter(function (w) { return !stop[w.toLowerCase()]; }); if (!pick.length) pick = words; return pick.slice(0, 24).map(function (w) { return w.charAt(0).toUpperCase(); }).join(""); }
 function mzAcronymHint(ref) { var a = mzAcronym(mzVerseText(ref)); return a.length > 1 ? "Generated memory aid - first letters: " + a + " (a generated hook, not part of the verse)." : ""; }
-function mzWireTagFilter(el, refs, refresh) { var tagSel = el.querySelector("#fcTagFilter"); if (tagSel) { var cur = NTApp.state.cardTag || "", opts = mzAllTags(refs); tagSel.innerHTML = "<option value=''>All tags</option>" + opts.map(function (t) { return "<option" + (t === cur ? " selected" : "") + ">" + NTApp.esc(t) + "</option>"; }).join(""); if (cur && opts.indexOf(cur) < 0) { NTApp.state.cardTag = ""; tagSel.value = ""; } tagSel.addEventListener("change", function () { NTApp.state.cardTag = tagSel.value || ""; NTApp.state.cardShown = false; refresh(); }); } }
-function mzDeckOptionsHtml(cur) { return "<option value=''>All decks</option>" + NTApp.decksList().map(function (d) { return "<option value='" + NTApp.esc(d.id) + "'" + (d.id === cur ? " selected" : "") + ">" + NTApp.esc(d.name) + " (" + dueCards(mzDeckRefsFor(d.id)).length + " due)</option>"; }).join(""); }
-function mzWireDeckAdd(el, inp, hint) { var add = el.querySelector("#fcDeckAdd"); function submitDeck() { var d = NTApp.createDeck(inp.value); if (!d) { if (hint) hint.textContent = "Name the deck first"; return; } NTApp.state.cardDeck = d.id; NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); var s2 = el.querySelector("#fcDeckFilter"); if (s2) s2.focus(); } if (add) add.addEventListener("click", submitDeck); if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submitDeck(); } }); }
-function mzWireDeckDelete(el, hint) { var del = el.querySelector("#fcDeckDel"); if (del) del.addEventListener("click", function () { var id = NTApp.state.cardDeck || ""; if (!id || id === "main") { if (hint) hint.textContent = "Choose a custom deck in the deck filter above, then delete it. Its cards move to the main deck."; return; } if (NTApp.deleteDeck && NTApp.deleteDeck(id)) { NTApp.state.cardDeck = ""; NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); } }); }
+function mzWireTagFilter(el, refs, refresh) { var tagSel = el.querySelector("#fcTagFilter"); if (tagSel) { var cur = NTApp.state.cardTag || "", opts = mzAllTags(refs); tagSel.innerHTML = "<option value=''>" + mT("memorize.allTags", "All tags") + "</option>" + opts.map(function (t) { return "<option" + (t === cur ? " selected" : "") + ">" + NTApp.esc(t) + "</option>"; }).join(""); if (cur && opts.indexOf(cur) < 0) { NTApp.state.cardTag = ""; tagSel.value = ""; } tagSel.addEventListener("change", function () { NTApp.state.cardTag = tagSel.value || ""; NTApp.state.cardShown = false; refresh(); }); } }
+function mzDeckOptionsHtml(cur) { return "<option value=''>" + mT("memorize.allDecks", "All decks") + "</option>" + NTApp.decksList().map(function (d) { return "<option value='" + NTApp.esc(d.id) + "'" + (d.id === cur ? " selected" : "") + ">" + NTApp.esc(d.name) + " (" + dueCards(mzDeckRefsFor(d.id)).length + mT("memorize.dueSuffix", " due") + ")</option>"; }).join(""); }
+function mzWireDeckAdd(el, inp, hint) { var add = el.querySelector("#fcDeckAdd"); function submitDeck() { var d = NTApp.createDeck(inp.value); if (!d) { if (hint) hint.textContent = mT("memorize.nameDeckFirst", "Name the deck first"); return; } NTApp.state.cardDeck = d.id; NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); var s2 = el.querySelector("#fcDeckFilter"); if (s2) s2.focus(); } if (add) add.addEventListener("click", submitDeck); if (inp) inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); submitDeck(); } }); }
+function mzWireDeckDelete(el, hint) { var del = el.querySelector("#fcDeckDel"); if (del) del.addEventListener("click", function () { var id = NTApp.state.cardDeck || ""; if (!id || id === "main") { if (hint) hint.textContent = mT("memorize.chooseDeckDelete", "Choose a custom deck in the deck filter above, then delete it. Its cards move to the main deck."); return; } if (NTApp.deleteDeck && NTApp.deleteDeck(id)) { NTApp.state.cardDeck = ""; NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); } }); }
 function mzWireDeckFilter(el, refresh) { var sel = el.querySelector("#fcDeckFilter"); if (!sel || !NTApp.decksList) return; sel.innerHTML = mzDeckOptionsHtml(NTApp.state.cardDeck || ""); sel.addEventListener("change", function () { NTApp.state.cardDeck = sel.value || ""; NTApp.state.cardShown = false; refresh(); }); var inp = el.querySelector("#fcDeckIn"), hint = el.querySelector("#fcDeckHint"); mzWireDeckAdd(el, inp, hint); mzWireDeckDelete(el, hint); }
 function mzWireCardTools(el, getRef, refresh, refs) {
   var modeEl = el.querySelector("#fcMode"); if (modeEl) modeEl.value = NTApp.state.cardMode || "forward"; if (modeEl) modeEl.addEventListener("change", function () { mzSetCardMode(modeEl.value); }); mzWireTagFilter(el, refs, refresh); mzWireDeckFilter(el, refresh);
@@ -155,7 +155,7 @@ function mzGapDays() { /* days since last activity day before today; 0 if none *
 }
 function mzComebackOn() { return !!(NTApp.S.ui || {}).comeback && mzGapDays() >= 7; }
 function mzEasiest(a, b) { var ca = NTApp.cardFor(a), cb = NTApp.cardFor(b); if ((ca.rep || 0) !== (cb.rep || 0)) return (ca.rep || 0) - (cb.rep || 0); return (ca.due || 0) - (cb.due || 0); }
-function mzWeekText() { var goal = (NTApp.S.ui || {}).weeklyGoal || 5, wk = NTApp.weeklyActiveCount(), fr = NTApp.freezesRemaining(); return "Weekly goal: <b>" + wk + " of " + goal + " days</b> in the last 7 days" + (wk >= goal ? " (met)" : "") + ". Streak freezes: <b>" + fr + " left</b> (" + (NTApp.S.freezesUsed || 0) + " used; earn 1 per 7 active days, auto-applied across one missed day; max 2 held)."; }
+function mzWeekText() { var goal = (NTApp.S.ui || {}).weeklyGoal || 5, wk = NTApp.weeklyActiveCount(), fr = NTApp.freezesRemaining(); return mT("memorize.weeklyGoalPre", "Weekly goal: <b>") + wk + mT("memorize.weeklyGoalOf", " of ") + goal + mT("memorize.weeklyGoalDaysMid", " days</b> in the last 7 days") + (wk >= goal ? mT("memorize.weeklyGoalMet", " (met)") : "") + mT("memorize.streakFreezesPre", ". Streak freezes: <b>") + fr + mT("memorize.streakLeft", " left</b> (") + (NTApp.S.freezesUsed || 0) + mT("memorize.streakUsedSuffix", " used; earn 1 per 7 active days, auto-applied across one missed day; max 2 held)."); }
 function mzForecastCounts(refs) { /* real S.cards due timestamps only; new cards (no due) not counted */
   var counts = [0, 0, 0, 0, 0, 0, 0], total = 0, today = new Date(); today.setHours(0, 0, 0, 0);
   refs.forEach(function (r) { var c = NTApp.S.cards[r]; if (!c || !c.due || mzIsSuspended(r)) return;
@@ -163,23 +163,24 @@ function mzForecastCounts(refs) { /* real S.cards due timestamps only; new cards
       if (c.due < e.getTime() && (i === 0 || c.due >= s.getTime())) { counts[i]++; total++; break; } }
   }); return { counts: counts, total: total };
 }
+function mzDayLabel(d, i) { var wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], lang = (NTApp.S.ui || {}).lang, today = mT("memorize.today", "Today"); try { if (lang && typeof Intl !== "undefined" && Intl.DateTimeFormat) { var w = new Intl.DateTimeFormat(lang, { weekday: "short" }).format(d), m = new Intl.DateTimeFormat(lang, { month: "short", day: "numeric" }).format(d); if (w && m) return (i === 0 ? today : w) + " " + m; } } catch (e) { /* fallback below */ } return (i === 0 ? today : wd[d.getDay()]) + " " + mo[d.getMonth()] + " " + d.getDate(); }
 function forecastHtml(refs) {
   var f = mzForecastCounts(refs), today = new Date(), rows = []; today.setHours(0, 0, 0, 0);
   for (var i = 0; i < 7; i++) {
-    var d = new Date(today); d.setDate(d.getDate() + i); var lab = (i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short" })) + " " + d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    rows.push(lab + ": " + f.counts[i] + " due");
+    var d = new Date(today); d.setDate(d.getDate() + i); var lab = mzDayLabel(d, i);
+    rows.push(lab + ": " + f.counts[i] + mT("memorize.dueSuffix", " due"));
   }
-  return "<div class='card'><h3>Next 7 days</h3><p class='muted'>" + rows.join("<br>") + "</p><p><b>Total load next 7 days: " + f.total + " due</b> <span class='muted'>(new, unintroduced cards are not counted; overdue counts under Today)</span></p></div>";
+  return "<div class='card'><h3>" + mT("memorize.next7Title", "Next 7 days") + "</h3><p class='muted'>" + rows.join("<br>") + "</p>" + mT("memorize.forecastTotalPre", "<p><b>Total load next 7 days: ") + f.total + mT("memorize.dueSuffix", " due") + mT("memorize.forecastNote", "</b> <span class='muted'>(new, unintroduced cards are not counted; overdue counts under Today)</span></p>") + "</div>";
 }
 function limitsHtml() {
   var ui = NTApp.S.ui || {};
-  return "<div class='card'><h3>Daily limits &amp; comeback</h3>" +
-    "<p class='muted'><label for='newLimitIn'>New cards per day:</label> <input id='newLimitIn' inputmode='numeric' type='number' min='0' value='" + (ui.newLimit === undefined ? 10 : ui.newLimit) + "' style='width:70px'> (0 = no limit). " +
-    "<label for='reviewLimitIn'>Reviews per day:</label> <input id='reviewLimitIn' inputmode='numeric' type='number' min='0' value='" + (ui.reviewLimit === undefined ? 50 : ui.reviewLimit) + "' style='width:70px'> (0 = no limit). " +
-    "<label for='weeklyGoalIn'>Weekly goal (active days):</label> <input id='weeklyGoalIn' inputmode='numeric' type='number' min='1' max='7' value='" + (ui.weeklyGoal || 5) + "' style='width:50px'>.</p>" +
-    "<p><label><input type='checkbox' id='comebackIn'" + (ui.comeback ? " checked" : "") + "> Comeback mode</label> " +
-    "<label for='comebackCapIn'>Cap today's session at</label> <input id='comebackCapIn' inputmode='numeric' type='number' min='1' value='" + (ui.comebackCap || 15) + "' style='width:70px'> cards (after a 7+ day gap: easiest/new first, the rest spread over the following days, nothing is deleted). " +
-    "<button type='button' class='btn' id='limitsSave'>Save limits</button> <span class='muted' id='limitsSaved' role='status'></span></p></div>";
+  return "<div class='card'><h3>" + mT("memorize.dailyLimitsTitle", "Daily limits &amp; comeback") + "</h3>" +
+    "<p class='muted'><label for='newLimitIn'>" + mT("memorize.newCardsPerDay", "New cards per day:") + "</label> <input id='newLimitIn' inputmode='numeric' type='number' min='0' value='" + (ui.newLimit === undefined ? 10 : ui.newLimit) + "' style='width:70px'>" + mT("memorize.noLimitNote", " (0 = no limit). ") +
+    "<label for='reviewLimitIn'>" + mT("memorize.reviewsPerDay", "Reviews per day:") + "</label> <input id='reviewLimitIn' inputmode='numeric' type='number' min='0' value='" + (ui.reviewLimit === undefined ? 50 : ui.reviewLimit) + "' style='width:70px'>" + mT("memorize.noLimitNote", " (0 = no limit). ") +
+    "<label for='weeklyGoalIn'>" + mT("memorize.weeklyGoalLabel", "Weekly goal (active days):") + "</label> <input id='weeklyGoalIn' inputmode='numeric' type='number' min='1' max='7' value='" + (ui.weeklyGoal || 5) + "' style='width:50px'>.</p>" +
+    "<p><label><input type='checkbox' id='comebackIn'" + (ui.comeback ? " checked" : "") + "> " + mT("memorize.comebackMode", "Comeback mode") + "</label> " +
+    "<label for='comebackCapIn'>" + mT("memorize.comebackCapLabel", "Cap today's session at") + "</label> <input id='comebackCapIn' inputmode='numeric' type='number' min='1' value='" + (ui.comebackCap || 15) + "' style='width:70px'>" + mT("memorize.comebackCapNote", " cards (after a 7+ day gap: easiest/new first, the rest spread over the following days, nothing is deleted). ") +
+    "<button type='button' class='btn' id='limitsSave'>" + mT("memorize.saveLimits", "Save limits") + "</button> <span class='muted' id='limitsSaved' role='status'></span></p></div>";
 }
 function clampGoal(v, lo, hi, def) { var n = parseInt(v, 10); return isNaN(n) ? def : Math.max(lo, Math.min(hi, n)); }
 function wireLimits(el) {
@@ -194,7 +195,7 @@ function wireLimits(el) {
     NTApp.state._restoreScroll = true;
     NTApp.renderMemorize();
     var saved = el.querySelector("#limitsSaved");
-    if (saved) saved.textContent = "Saved.";
+    if (saved) saved.textContent = mT("memorize.saved", "Saved.");
     var saveBtn = el.querySelector("#limitsSave");
     if (saveBtn) saveBtn.focus();
   });
@@ -236,23 +237,23 @@ function doneTodayText(refs) {
   return "";
 }
 function flashCardHtml() {
-  return "<div class='card flash'><div class='ref' id='fcRef'>Card</div>" +
-    "<div class='txt' id='fcTxt'>Press start.</div><div id='fcBtns'></div>" + "<p class='row'><label>Session tag <select id='fcTagFilter' aria-label='Filter session by tag'><option value=''>All tags</option></select></label></p>" + "<p class='row'><label>Deck <select id='fcDeckFilter' aria-label='Filter session by deck' style='min-height:44px'><option value=''>All decks</option></select></label> <label for='fcDeckIn'>New deck name</label> <input type='text' id='fcDeckIn' placeholder='New deck name' maxlength='80' style='min-height:44px'> <button type='button' class='btn' id='fcDeckAdd' style='min-height:44px'>New deck</button> <button type='button' class='btn' id='fcDeckDel' style='min-height:44px'>Delete selected deck</button> <span id='fcDeckHint' aria-live='polite'></span></p><span id='fcDeckMoveWrap'></span>" +
-    "<p class='row'><label>Card type <select id='fcMode' aria-label='Card type'><option value='forward'>Forward (reference to verse)</option><option value='reverse'>Reverse (verse to reference)</option><option value='cloze'>Cloze (blanked verse)</option></select></label> <button type='button' class='btn tonal' id='fcMnemBtn'>Edit hook</button> <button type='button' class='btn tonal' id='fcHintBtn'>Cloze hint</button> <button type='button' class='btn tonal' id='fcTagBtn'>Tag</button> <span id='fcTagEdit' hidden><input type='text' id='fcTagIn' aria-label='Card tags, comma separated' placeholder='e.g. Sermon, Kids' maxlength='120'> <button type='button' class='btn' id='fcTagSave'>Save tag</button></span> <span id='fcTagCur' class='muted'></span></p>" +
+  return "<div class='card flash'><div class='ref' id='fcRef'>" + mT("memorize.card", "Card") + "</div>" +
+    "<div class='txt' id='fcTxt'>" + mT("memorize.pressStart", "Press start.") + "</div><div id='fcBtns'></div>" + "<p class='row'><label>" + mT("memorize.sessionTag", "Session tag ") + "<select id='fcTagFilter' aria-label='" + mT("memorize.sessionTagAria", "Filter session by tag") + "'><option value=''>" + mT("memorize.allTags", "All tags") + "</option></select></label></p>" + "<p class='row'><label>" + mT("memorize.deck", "Deck ") + "<select id='fcDeckFilter' aria-label='" + mT("memorize.deckAria", "Filter session by deck") + "' style='min-height:44px'><option value=''>" + mT("memorize.allDecks", "All decks") + "</option></select></label> <label for='fcDeckIn'>" + mT("memorize.newDeckName", "New deck name") + "</label> <input type='text' id='fcDeckIn' placeholder='" + mT("memorize.newDeckName", "New deck name") + "' maxlength='80' style='min-height:44px'> <button type='button' class='btn' id='fcDeckAdd' style='min-height:44px'>" + mT("memorize.newDeck", "New deck") + "</button> <button type='button' class='btn' id='fcDeckDel' style='min-height:44px'>" + mT("memorize.deleteSelectedDeck", "Delete selected deck") + "</button> <span id='fcDeckHint' aria-live='polite'></span></p><span id='fcDeckMoveWrap'></span>" +
+    "<p class='row'><label>" + mT("memorize.cardType", "Card type ") + "<select id='fcMode' aria-label='" + mT("memorize.cardType", "Card type") + "'><option value='forward'>" + mT("memorize.modeForward", "Forward (reference to verse)") + "</option><option value='reverse'>" + mT("memorize.modeReverse", "Reverse (verse to reference)") + "</option><option value='cloze'>" + mT("memorize.modeCloze", "Cloze (blanked verse)") + "</option></select></label> <button type='button' class='btn tonal' id='fcMnemBtn'>" + mT("memorize.editHook", "Edit hook") + "</button> <button type='button' class='btn tonal' id='fcHintBtn'>" + mT("memorize.clozeHint", "Cloze hint") + "</button> <button type='button' class='btn tonal' id='fcTagBtn'>" + mT("memorize.tag", "Tag") + "</button> <span id='fcTagEdit' hidden><input type='text' id='fcTagIn' aria-label='" + mT("memorize.cardTagsAria", "Card tags, comma separated") + "' placeholder='" + mT("memorize.tagPlaceholder", "e.g. Sermon, Kids") + "' maxlength='120'> <button type='button' class='btn' id='fcTagSave'>" + mT("memorize.saveTag", "Save tag") + "</button></span> <span id='fcTagCur' class='muted'></span></p>" +
     "<p class='muted' id='fcMeta' aria-live='polite'></p></div>";
 }
 function typeTestHtml() {
   var opts = NTApp.KEY_VERSES.map(function (r) { return "<option>" + NTApp.esc(r) + "</option>"; }).join("");
-  return "<div class='card'><h3>Test yourself: type the verse</h3>" +
+  return "<div class='card'><h3>" + mT("memorize.typeTestTitle", "Test yourself: type the verse") + "</h3>" +
     "<p class='muted'>Type it from memory. We score distinct-word overlap (order-free, on purpose for honesty about what it measures). Scoring 80%+ counts as a Good flashcard grade, once per day per verse.</p>" +
-    "<p><select id='typeSel' aria-label='Choose a verse'>" + opts + "</select></p>" +
-    "<textarea id='typeBox' rows='4' style='width:100%' aria-label='Type the verse from memory' placeholder='Type the verse here...'></textarea>" +
-    "<p class='row'><button type='button' class='btn' id='typeCheck'>Check my words</button>" +
-    "<button type='button' class='btn' id='typeShow'>Show answer</button></p>" +
+    "<p><select id='typeSel' aria-label='" + mT("memorize.chooseVerseAria", "Choose a verse") + "'>" + opts + "</select></p>" +
+    "<textarea id='typeBox' rows='4' style='width:100%' aria-label='" + mT("memorize.typeVerseAria", "Type the verse from memory") + "' placeholder='" + mT("memorize.typeVersePlaceholder", "Type the verse here...") + "'></textarea>" +
+    "<p class='row'><button type='button' class='btn' id='typeCheck'>" + mT("memorize.checkMyWords", "Check my words") + "</button>" +
+    "<button type='button' class='btn' id='typeShow'>" + mT("memorize.showAnswer", "Show answer") + "</button></p>" +
     "<div id='typeOut' class='muted' aria-live='polite'></div></div>";
 }
 function hooksHtml() {
-  return "<div class='card'><h3>Memory hooks that actually stick</h3><ul>" +
+  return "<div class='card'><h3>" + mT("memorize.hooksTitle", "Memory hooks that actually stick") + "</h3><ul>" +
     "<li><b>5 groups:</b> 4 Gospels (Jesus) - 1 History (Acts) - 13 Paul - 8 General - 1 Prophecy. 4+1+13+8+1 = 27.</li>" +
     "<li><b>Each Person Comes Prepared:</b> Ephesians, Philippians, Colossians, Philemon (Paul in prison, in that order).</li>" +
     "<li><b>John's 7 signs:</b> water to wine (2), healing official's son (4), lame man (5), feeding 5,000 (6), walking on water (6), man born blind (9), Lazarus raised (11). Point: believe (20:31).</li>" +
@@ -262,26 +263,26 @@ function hooksHtml() {
 }
 function greekHtml() {
   var rows = NTApp.GREEK.map(function (g) { return "<tr><td>G" + NTApp.esc(g[0]) + "</td><td><b>" + NTApp.esc(g[1]) + "</b></td><td>" + NTApp.esc(g[2]) + "</td></tr>"; }).join("");
-  return "<div class='card'><h3>Greek words worth knowing</h3>" +
+  return "<div class='card'><h3>" + mT("memorize.greekTitle", "Greek words worth knowing") + "</h3>" +
     "<p class='muted'>Strong's number - Greek word - plain meaning. You do not need Greek to trust a translation; these unlock repeated keywords.</p>" +
-    "<div class='scrollx'><table><tr><th>G#</th><th>Word</th><th>Means</th></tr>" + rows + "</table></div></div>";
+    "<div class='scrollx'><table><tr><th>" + mT("memorize.greekNum", "G#") + "</th><th>" + mT("memorize.word", "Word") + "</th><th>" + mT("memorize.means", "Means") + "</th></tr>" + rows + "</table></div></div>";
 }
 function journalHtml() {
-  return "<div class='card' id='journalCard'><h3>Your journal (private, this browser only)</h3><div id='journalMount'></div><div id='journalFieldsWrap'><textarea id='journal' rows='6' style='width:100%' aria-label='Journal' placeholder='What struck you today? A question to bring back...'>" +
-    NTApp.esc(NTApp.S.notes) + "</textarea></div><p><button type='button' class='btn' id='journalSave'>Save journal</button> " +
-    "<button type='button' class='btn tonal' id='journalExport'>Download dated journal (.md)</button> <span class='muted' id='jsaved'></span></p>" +
+  return "<div class='card' id='journalCard'><h3>" + mT("memorize.journalTitle", "Your journal (private, this browser only)") + "</h3><div id='journalMount'></div><div id='journalFieldsWrap'><textarea id='journal' rows='6' style='width:100%' aria-label='" + mT("memorize.journalAria", "Journal") + "' placeholder='" + mT("memorize.journalPlaceholder", "What struck you today? A question to bring back...") + "'>" +
+    NTApp.esc(NTApp.S.notes) + "</textarea></div><p><button type='button' class='btn' id='journalSave'>" + mT("memorize.saveJournal", "Save journal") + "</button> " +
+    "<button type='button' class='btn tonal' id='journalExport'>" + mT("memorize.downloadJournal", "Download dated journal (.md)") + "</button> <span class='muted' id='jsaved'></span></p>" +
     "<p class='muted'>The download groups your chapter notes by date under their chapters, newest first, ready to paste into any notes app.</p></div>";
 }
 NTApp.renderMemorize = function () {
   var el = document.getElementById("view-memorize"); var refs = NTApp.deckRefs();
   var st = deckStats(refs);
   var sy = window.scrollY;
-  el.innerHTML = "<h2 tabindex='-1'>Memorize what matters most</h2>" +
-    "<p class='muted'>Deck: <b>" + st.total + " verses</b> (" + NTApp.KEY_VERSES.length + " built in + starred verses). " +
-    "Due now: <b>" + st.due + "</b>. Mastered (3+ correct in a row): <b>" + st.mastered + "</b>. " +
-    "Spaced repetition: Again/Hard/Good/Easy grades, learning steps for new cards, fuzzed intervals anchored near midday. Saved in this browser only. " + mzWeekText() + "</p>" +
+  el.innerHTML = "<h2 tabindex='-1'>" + mT("memorize.title", "Memorize what matters most") + "</h2>" +
+    "<p class='muted'>" + mT("memorize.deckPre", "Deck: <b>") + st.total + mT("memorize.versesMid", " verses</b> (") + NTApp.KEY_VERSES.length + mT("memorize.builtInMid", " built in + starred verses). ") +
+    mT("memorize.dueNowPre", "Due now: <b>") + st.due + mT("memorize.masteredPre", "</b>. Mastered (3+ correct in a row): <b>") + st.mastered + "</b>. " +
+    mT("memorize.sessionNote", "Spaced repetition: Again/Hard/Good/Easy grades, learning steps for new cards, fuzzed intervals anchored near midday. Saved in this browser only. ") + mzWeekText() + "</p>" +
     flashCardHtml() + mzClozeHtml() + mzStubbornHtml(refs) + forecastHtml(refs) + limitsHtml() + typeTestHtml() +
-    "<div class='card'><h3>Quiz: books, groups, teachings, and people</h3><p id='quizQ'></p><div class='pills' id='quizOpts'></div>" +
+    "<div class='card'><h3>" + mT("memorize.quizTitle", "Quiz: books, groups, teachings, and people") + "</h3><p id='quizQ'></p><div class='pills' id='quizOpts'></div>" +
     "<p class='muted' id='quizMsg' aria-live='polite'>" + NTApp.esc(NTApp.state.quizMsg) + "</p></div>" +
     hooksHtml() + greekHtml() + journalHtml();
   wireFlashcards(el, refs);
@@ -324,12 +325,12 @@ function wireFlashcards(el, refs) {
     if (mzShowEmpty(ref)) return;
     mzShowCard(ref);
     function mzShowEmpty(ref) { var mw0 = el.querySelector("#fcDeckMoveWrap"); if (mw0) mw0.innerHTML = "";
-      if (!refs.length) { var mzAct0 = "<p class='row'><button type='button' class='btn' style='min-height:44px;min-width:44px' data-open='JHN|1'>Open a passage in Read</button></p>"; if (typeof NTApp.emptyStateHtml === "function") { txtEl.innerHTML = NTApp.emptyStateHtml("due", { why: "No cards yet. Star a verse while reading.", actionHtml: mzAct0 }); if (NTApp.wireOpenChips) NTApp.wireOpenChips(el); } else { txtEl.innerHTML = "<p class='muted'>No cards yet. Star a verse while reading.</p>" + mzAct0; if (NTApp.wireOpenChips) NTApp.wireOpenChips(el); } btnsEl.innerHTML = ""; return true; }
+      if (!refs.length) { var mzAct0 = "<p class='row'><button type='button' class='btn' style='min-height:44px;min-width:44px' data-open='JHN|1'>" + mT("memorize.openPassageInRead", "Open a passage in Read") + "</button></p>"; if (typeof NTApp.emptyStateHtml === "function") { txtEl.innerHTML = NTApp.emptyStateHtml("due", { why: mT("memorize.noCardsYet", "No cards yet. Star a verse while reading."), actionHtml: mzAct0 }); if (NTApp.wireOpenChips) NTApp.wireOpenChips(el); } else { txtEl.innerHTML = "<p class='muted'>" + mT("memorize.noCardsYet", "No cards yet. Star a verse while reading.") + "</p>" + mzAct0; if (NTApp.wireOpenChips) NTApp.wireOpenChips(el); } btnsEl.innerHTML = ""; return true; }
       if (!ref) {
         var doneTxt = doneTodayText(refs);
-        if (doneTxt) { refEl.textContent = "Done for today"; txtEl.textContent = doneTxt; metaEl.textContent = ""; btnsEl.innerHTML = ""; return true; }
-        var mzHas = typeof NTApp.emptyStateHtml === "function", mzAct1 = "<button type='button' class='btn' id='fcAnyway'>Review weakest anyway</button>"; refEl.textContent = "All caught up"; txtEl.innerHTML = mzHas ? NTApp.emptyStateHtml("due", { why: "Nothing is due right now. " + nextDueText(refs), actionHtml: mzAct1 }) : '<div style="max-width:130px;margin:0 auto">' + NTApp.illo("dove") + "</div><div style='margin-top:8px'>Nothing is due right now. " + NTApp.esc(nextDueText(refs)) + "</div>";
-        metaEl.textContent = "Come back when the next card is due, or review the weakest cards anyway."; btnsEl.innerHTML = mzHas ? "" : mzAct1;
+        if (doneTxt) { refEl.textContent = mT("memorize.doneForToday", "Done for today"); txtEl.textContent = doneTxt; metaEl.textContent = ""; btnsEl.innerHTML = ""; return true; }
+        var mzHas = typeof NTApp.emptyStateHtml === "function", mzAct1 = "<button type='button' class='btn' id='fcAnyway'>" + mT("memorize.reviewWeakestAnyway", "Review weakest anyway") + "</button>"; refEl.textContent = mT("memorize.allCaughtUp", "All caught up"); txtEl.innerHTML = mzHas ? NTApp.emptyStateHtml("due", { why: mT("memorize.nothingDue", "Nothing is due right now. ") + nextDueText(refs), actionHtml: mzAct1 }) : '<div style="max-width:130px;margin:0 auto">' + NTApp.illo("dove") + "</div><div style='margin-top:8px'>" + mT("memorize.nothingDue", "Nothing is due right now. ") + NTApp.esc(nextDueText(refs)) + "</div>";
+        metaEl.textContent = mT("memorize.allCaughtUpMeta", "Come back when the next card is due, or review the weakest cards anyway."); btnsEl.innerHTML = mzHas ? "" : mzAct1;
         var mzAnyway = el.querySelector("#fcAnyway"); if (mzAnyway) mzAnyway.addEventListener("click", function () { NTApp.state.reviewAnyway = true; NTApp.state.cardShown = false; show(); });
         return true;
       }
@@ -338,19 +339,19 @@ function wireFlashcards(el, refs) {
     function mzShowCard(ref) {
       refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : ""; txtEl.textContent = mzPromptText(ref); metaEl.textContent = mzMetaFor(ref); mzWireDeckMove(el.querySelector("#fcDeckMoveWrap"), ref);
       if (NTApp.state.cardShown) {
-        btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcListen' aria-pressed='false'>Listen</button> " + mzGradeButtonsHtml(ref);
+        btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcListen' aria-pressed='false'>" + mT("action.listen", "Listen") + "</button> " + mzGradeButtonsHtml(ref);
         btnsEl.querySelectorAll("[data-g]").forEach(function (b) { b.addEventListener("click", function () {
           mzStopListen(null);
-          if (!NTApp.gradeCard(ref, +b.dataset.g)) { NTApp.toast("Daily limit reached — today's session is done. Raise it in Daily limits below."); return; }
+          if (!NTApp.gradeCard(ref, +b.dataset.g)) { NTApp.toast(mT("memorize.dailyLimitToast", "Daily limit reached — today's session is done. Raise it in Daily limits below.")); return; }
           NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); var nb = el.querySelector("#fcBtns [data-g], #fcBtns button"); if (nb) nb.focus();
         }); });
         mzWireListen("#fcListen");
       } else {
-        btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcCue' aria-pressed='false'>Hear first words</button> <button type='button' class='btn primary' id='fcReveal'>Reveal verse</button>";
+        btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcCue' aria-pressed='false'>" + mT("memorize.hearFirstWords", "Hear first words") + "</button> <button type='button' class='btn primary' id='fcReveal'>" + mT("memorize.revealVerse", "Reveal verse") + "</button>";
         btnsEl.querySelector("#fcReveal").addEventListener("click", function () { mzStopListen(""); NTApp.state.cardShown = true; show(); var gb = btnsEl.querySelector("[data-g]"); if (gb) gb.focus(); }); mzWireListen("#fcCue", true);
       }
       function mzStopListen(empty) { if (mzListenRef) { mzListenSeq++; mzListenRef = empty; if (window.speechSynthesis) window.speechSynthesis.cancel(); } }
-      function mzWireListen(id, cue) { var b = btnsEl.querySelector(id); if (b) { if (mzListenRef === ref) { b.setAttribute("aria-pressed", "true"); b.textContent = "Stop"; } b.addEventListener("click", function () { mzListenToggle(b, ref, cue); }); } }
+      function mzWireListen(id, cue) { var b = btnsEl.querySelector(id); if (b) { if (mzListenRef === ref) { b.setAttribute("aria-pressed", "true"); b.textContent = mT("action.stop", "Stop"); } b.addEventListener("click", function () { mzListenToggle(b, ref, cue); }); } }
     }
   }
   show();

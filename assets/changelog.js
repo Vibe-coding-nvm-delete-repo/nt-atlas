@@ -38,6 +38,12 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
 /* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
+  { id: "wave-35", version: "Missing & Memorize in Spanish", date: "Wave 35",
+    bullets: [
+      "The Missing view and Memorize now follow your language setting in Spanish too — their cards, controls and dialogs, not just the Reader.",
+      "The size budget checker tightens: first-visit download, per-file and script-count ceilings now fail the build when they grow, and a throttled-CPU performance gate joins the perf tooling so slowdowns on modest phones get caught in testing.",
+      "A fresh feasibility recount (170 of 253 stories strictly done) now ships in the docs with evidence per remaining item."
+    ] },
   { id: "wave-34", version: "Book art everywhere & Spanish Reader", date: "Wave 34",
     bullets: [
       "Every book now opens with its own hand-drawn head illustration — all 260 chapters covered — and the remaining empty states (Memorize with no cards or nothing due, and no active plan) get illustrations with a plain reason and a working next step; a notes illustration now stands ready for any chapter that ever lacks notes.",
@@ -93,32 +99,28 @@ var CHANGELOG_ENTRIES = [
       "When saving fails, the warning banner now shows real storage status (persisted or not, usage against quota) with a one-tap request for persistent storage, and Help gains illustrated iPhone/iPad install steps."
     ]
   },
-  {
-    id: "wave-26", version: "Named decks, hymns & assignment links", date: "Wave 26",
+  { id: "wave-26", version: "Named decks, hymns & assignment links", date: "Wave 26",
     bullets: [
       "Flashcards can now be organized into named decks (create decks, move cards between them, and review one deck at a time with its own due count); the Reader gains its floating picture-in-picture opener with an honest Chromium-only label.",
       "Printed packets come in Participant and Leader versions (leader adds discussion prompts and answers), with an optional checkbox to seed the passage verses into your deck; assignment links (#assign/…) open a set passage and record completion locally when you mark the chapter read.",
       "A hymn index (36 entries, titles and tunes with passage links, no lyrics) is searchable from the home screen, and two backup/progress files can be compared side by side in the Missing view without importing either."
     ]
   },
-  {
-    id: "wave-25", version: "Chapter art, icon set & sensitive-note privacy", date: "Wave 25",
+  { id: "wave-25", version: "Chapter art, icon set & sensitive-note privacy", date: "Wave 25",
     bullets: [
       "John chapters now open with a small hand-drawn scene for each chapter (21 in total), hidden automatically when art is turned off; the icon set gains the missing everyday icons plus filled variants for starred and key states.",
       "Chapter notes and prayers marked sensitive stay on this device: they are left out of journal and backup exports unless you explicitly include them, and the comparison view now marks where the KJV wording differs from the base text with a licence badge per text.",
       "Bibliography records carry structured author/year/publisher data where the repo evidences it (BibTeX and CSL exports use it), and a data-pack builder tool generates a checksummed USFM pack of the bundled text for reuse."
     ]
   },
-  {
-    id: "wave-24", version: "Voice commands, QR presenter & honest imports", date: "Wave 24",
+  { id: "wave-24", version: "Voice commands, QR presenter & honest imports", date: "Wave 24",
     bullets: [
       "Voice control for switch scanning now understands go to John 3:16 (including spoken numbers), view names like go to search, and start/stop scanning phrases, alongside the existing verse commands.",
       "Memorize cards gain a Hear first words cue that speaks only the first three words before you reveal, and the daily examen now introduces itself once instead of on every visit.",
       "A QR code for the current passage can be shown for phones to scan, with the link as copyable text; Anki exports now carry your mnemonic hooks in a fourth column, and the import sheet wording now states exactly what import does (starred plus a due-now card per verse, chapters preview-only)."
     ]
   },
-  {
-    id: "wave-23", version: "Install shortcuts, due banner & licences", date: "Wave 23",
+  { id: "wave-23", version: "Install shortcuts, due banner & licences", date: "Wave 23",
     bullets: [
       "Long-press the installed app icon for Read, Memorize and Search shortcuts, and the app now remembers the browser install prompt so it can be offered at a natural moment.",
       "When cards are due, the home screen opens with a clear due banner and a Review now button (Later dismisses it for the session only).",
@@ -126,8 +128,7 @@ var CHANGELOG_ENTRIES = [
       "New docs cover support and troubleshooting, a measurement-ethics charter, and a code of conduct."
     ]
   },
-  {
-    id: "wave-22", version: "Notices in Spanish, contrast fixes & honest audit", date: "Wave 22",
+  { id: "wave-22", version: "Notices in Spanish, contrast fixes & honest audit", date: "Wave 22",
     bullets: [
       "The Privacy & notices sheet now translates with the language toggle (headings, controls and body; the storage-key list stays English), re-rendering in place if the language changes while open.",
       "A documented accessibility checklist now records measured contrast ratios, zoom behaviour and keyboard paths; four low-contrast pairings it found are fixed.",

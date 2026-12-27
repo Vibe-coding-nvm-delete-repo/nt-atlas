@@ -36,6 +36,7 @@ window.NTApp = window.NTApp || {};
 var PT_FALLBACK_KEY = "nt-atlas-prayers-v1";
 var PT_ID_OK = /^[A-Za-z0-9_-]{1,40}$/;
 var ptSeq = 0;
+function pT(key, fallback) { if (typeof NTApp.t !== "function") return fallback; var v = NTApp.t(key); return v && v !== key ? v : fallback; }
 function ptValidDay(s) {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   var y = +s.slice(0, 4), m = +s.slice(5, 7), d = +s.slice(8, 10), t = new Date(y, m - 1, d);
@@ -230,13 +231,13 @@ function ptRowHtml(e, today) {
     ? "<span class='chip' aria-label='Status: answered'>Answered</span>"
     : "<span class='chip' aria-label='Status: continuing'>Continuing</span>";
   var prayBtn = saidToday
-    ? "<button type='button' class='btn' data-pr-action='pray' data-pr-id='" + ptEsc(e.id) + "' disabled aria-label='Already prayed today for " + ptEsc(e.person) + "'>Prayed today ✓</button>"
-    : "<button type='button' class='btn' data-pr-action='pray' data-pr-id='" + ptEsc(e.id) + "' aria-label='Mark prayed today for " + ptEsc(e.person) + "'>Prayed today</button>";
+    ? "<button type='button' class='btn' data-pr-action='pray' data-pr-id='" + ptEsc(e.id) + "' disabled aria-label='Already prayed today for " + ptEsc(e.person) + "'>" + pT("prayer.prayedToday", "Prayed today") + " ✓</button>"
+    : "<button type='button' class='btn' data-pr-action='pray' data-pr-id='" + ptEsc(e.id) + "' aria-label='Mark prayed today for " + ptEsc(e.person) + "'>" + pT("prayer.prayedToday", "Prayed today") + "</button>";
   var statusBtn = e.status === "answered"
-    ? "<button type='button' class='btn' data-pr-action='reopen' data-pr-id='" + ptEsc(e.id) + "' aria-label='Reopen prayer request for " + ptEsc(e.person) + "'>Reopen</button>"
-    : "<button type='button' class='btn' data-pr-action='answered' data-pr-id='" + ptEsc(e.id) + "' aria-label='Mark prayer request answered for " + ptEsc(e.person) + "'>Mark answered</button>";
-  var privBtn = "<button type='button' class='btn' data-pr-action='private' data-pr-id='" + ptEsc(e.id) + "' aria-pressed='" + (e.sensitive === true ? "true" : "false") + "' aria-label='" + (e.sensitive === true ? "Mark prayer request not private for " : "Mark prayer request private for ") + ptEsc(e.person) + "'>Private</button>";
-  var delBtn = "<button type='button' class='btn' data-pr-action='delete' data-pr-id='" + ptEsc(e.id) + "' aria-label='Delete prayer request for " + ptEsc(e.person) + "'>Delete</button>";
+    ? "<button type='button' class='btn' data-pr-action='reopen' data-pr-id='" + ptEsc(e.id) + "' aria-label='Reopen prayer request for " + ptEsc(e.person) + "'>" + pT("prayer.reopen", "Reopen") + "</button>"
+    : "<button type='button' class='btn' data-pr-action='answered' data-pr-id='" + ptEsc(e.id) + "' aria-label='Mark prayer request answered for " + ptEsc(e.person) + "'>" + pT("prayer.markAnswered", "Mark answered") + "</button>";
+  var privBtn = "<button type='button' class='btn' data-pr-action='private' data-pr-id='" + ptEsc(e.id) + "' aria-pressed='" + (e.sensitive === true ? "true" : "false") + "' aria-label='" + (e.sensitive === true ? "Mark prayer request not private for " : "Mark prayer request private for ") + ptEsc(e.person) + "'>" + pT("prayer.private", "Private") + "</button>";
+  var delBtn = "<button type='button' class='btn' data-pr-action='delete' data-pr-id='" + ptEsc(e.id) + "' aria-label='Delete prayer request for " + ptEsc(e.person) + "'>" + pT("prayer.delete", "Delete") + "</button>";
   return "<div class='pr-row' style='border:1px solid var(--border, #ccc);border-radius:12px;padding:12px;margin:10px 0'>" +
     "<p><b>" + ptEsc(e.person) + "</b> " + chip + "</p>" +
     "<p>" + ptEsc(e.text) + "</p>" +
@@ -256,7 +257,7 @@ function ptPassageHtml() {
     var n = i + 1;
     return "<p><b>Prompt " + n + ".</b> " + ptEsc(prompt) + "</p>" +
       "<p><label class='muted' for='prPassageText" + n + "'>Your prayer</label> <textarea id='prPassageText" + n + "' data-pr-passage-text='" + i + "' rows='2' maxlength='1000' style='width:100%' aria-label='Your prayer response " + n + " for " + ptEsc(p.label) + "' placeholder='Write your prayer in your own words...'></textarea></p>" +
-      "<p><button type='button' class='btn' data-pr-passage-save='" + i + "' aria-label='Save prayer response " + n + " for " + ptEsc(p.label) + "'>Save</button></p>";
+      "<p><button type='button' class='btn' data-pr-passage-save='" + i + "' aria-label='Save prayer response " + n + " for " + ptEsc(p.label) + "'>" + pT("action.save", "Save") + "</button></p>";
   }).join("");
   return "<h4>Pray this passage — " + ptEsc(p.label) + "</h4>" +
     "<p class='muted'>Three prompts modelled on the Lord's Prayer, built from this chapter. Each response saves privately as a prayer entry for " + ptEsc(p.label) + " — never required, and blank prompts are simply skipped.</p>" + rows;
@@ -265,9 +266,9 @@ NTApp.prayerCardHtml = function () {
   var passage = ptResolvePassage() || {};
   return "<div class='card'><h3>Prayer tracker</h3>" +
     "<p class='muted'>A private request list: who you are praying for, the dates you prayed, and whether each request is continuing or answered. Answered requests keep their note — reopen one to carry it forward. This list stays in this browser only: it is not part of the study-journal export, share cards, or reading progress.</p>" +
-    "<form id='prForm'><div class='row'><label>Person <input style='margin-left:8px' type='text' id='prPerson' maxlength='80' aria-label='Person you are praying for' placeholder='Name' autocomplete='off'></label></div>" +
-    "<p><label>Request <textarea id='prText' rows='2' maxlength='1000' style='width:100%' aria-label='Prayer request' placeholder='What are you asking God for?'></textarea></label></p>" +
-    "<p><button type='submit' class='btn' id='prAdd' aria-label='Add prayer request'>Add prayer request</button></p></form>" +
+    "<form id='prForm'><div class='row'><label>" + pT("prayer.person", "Person") + " <input style='margin-left:8px' type='text' id='prPerson' maxlength='80' aria-label='" + pT("prayer.personAria", "Person you are praying for") + "' placeholder='" + pT("prayer.personPlaceholder", "Name") + "' autocomplete='off'></label></div>" +
+    "<p><label>" + pT("prayer.request", "Request") + " <textarea id='prText' rows='2' maxlength='1000' style='width:100%' aria-label='" + pT("prayer.requestAria", "Prayer request") + "' placeholder='What are you asking God for?'></textarea></label></p>" +
+    "<p><button type='submit' class='btn' id='prAdd' aria-label='" + pT("prayer.addRequest", "Add prayer request") + "'>" + pT("prayer.addRequest", "Add prayer request") + "</button></p></form>" +
     "<p class='muted' id='prMsg' aria-live='polite'></p>" +
     "<div id='prPassage' data-pr-book='" + ptEsc(passage.book || "") + "' data-pr-ch='" + ptEsc(String(passage.ch || "")) + "'>" + ptPassageHtml() + "</div>" +
     "<div id='prList'>" + ptListHtml() + "</div></div>";
