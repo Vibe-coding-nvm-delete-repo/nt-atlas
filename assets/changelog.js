@@ -39,6 +39,13 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-48", version: "Book covers, motif legend & style gate", date: "Wave 48",
+    bullets: [
+      "Book cards now carry generated cover art for the first sixteen books (lazy, with the existing motif fallback), chapter-head illustrations load eagerly as the likely largest paint, and non-essential diagnostics code moves off the critical boot path.",
+      "A motif legend in Symbols lists every shipped illustration with its meaning, the image tool gains a human-review contact sheet and an automatic palette check (which currently fails several scenes honestly, recorded rather than hidden), and it still refuses to overwrite approved art."
+    ]
+  },
+  {
     id: "wave-47", version: "Layout stability fixed, gates hardened", date: "Wave 47",
     bullets: [
       "Layout stability now passes Lighthouse on both pages (CLS within budget) after reserving viewport space for async views and parallelising tab script loading; largest-content paint on a simulated slow phone still misses its target and stays recorded as open work.",
@@ -52,22 +59,12 @@ var CHANGELOG_ENTRIES = [
   { id: "wave-45", version: "Full coverage & second Luna batch", date: "Wave 45",
     bullets: [
       "Smoke coverage now spans every view from disk and every view at both phone and desktop sizes (36 exact baselines), so layout regressions are caught wherever they land.", "Search ships a prebuilt index (loaded only when you search) instead of building one from scratch, while keeping identical results; co-reading gains an opt-in device voice for the reader's turn.", "A second set of Luna illustrations is generated and the first set is wired into chapter art slots as honest labelled concepts, with a recorded social-preview run report as evidence." ] },
-  {
-    id: "wave-44", version: "Contrast, entities & Luna images", date: "Wave 44",
+  { id: "wave-44", version: "Contrast, entities & Luna images", date: "Wave 44",
     bullets: [
-      "Colour contrast strengthened across all themes and the panel fade replaced with a subtle slide, so automated accessibility checks pass at rest in light, dark, sepia and contrast modes.",
-      "Entity pages now cover all seven kinds (291 pages: people, places, teachings, doctrines, quotes, parallels and plans), and the idle loader no longer downloads tab tools before you open them.",
-      "First Luna-generated illustrations ship (compressed, with a reproducible generation tool and manifest), per-book offline storage gets a remove/retry interface with a Ready-offline indicator, and the Spanish interface is completed in Memorize."
-    ]
-  },
-  {
-    id: "wave-43", version: "Accessibility fixes & strict recount", date: "Wave 43",
+      "Colour contrast strengthened across all themes and the panel fade replaced with a subtle slide, so automated accessibility checks pass at rest in light, dark, sepia and contrast modes.", "Entity pages now cover all seven kinds (291 pages: people, places, teachings, doctrines, quotes, parallels and plans), and the idle loader no longer downloads tab tools before you open them.", "First Luna-generated illustrations ship (compressed, with a reproducible generation tool and manifest), per-book offline storage gets a remove/retry interface with a Ready-offline indicator, and the Spanish interface is completed in Memorize." ] },
+  { id: "wave-43", version: "Accessibility fixes & strict recount", date: "Wave 43",
     bullets: [
-      "Live accessibility auditing across all 18 views is now clean of the previously surfaced defects: character chips announce name and role together, the chapter text no longer misuses list semantics, and contrast and labelling violations are fixed.",
-      "Hymn entries gained honest external-link slots (rendered only when a maintainer supplies a verified https address in the new hymn-urls.json — no invented links).",
-      "A strict recount puts the programme at 192 of 253 stories fully done, with the feasible remainder, design-blocked and tooling-blocked sets itemised in docs/recount-wave43.md; the Luna image route works again via CLI, reopening illustration work."
-    ]
-  },
+      "Live accessibility auditing across all 18 views is now clean of the previously surfaced defects: character chips announce name and role together, the chapter text no longer misuses list semantics, and contrast and labelling violations are fixed.", "Hymn entries gained honest external-link slots (rendered only when a maintainer supplies a verified https address in the new hymn-urls.json — no invented links).", "A strict recount puts the programme at 192 of 253 stories fully done, with the feasible remainder, design-blocked and tooling-blocked sets itemised in docs/recount-wave43.md; the Luna image route works again via CLI, reopening illustration work." ] },
   {
     id: "wave-42", version: "Lazy activation & full Spanish reader", date: "Wave 42",
     bullets: [

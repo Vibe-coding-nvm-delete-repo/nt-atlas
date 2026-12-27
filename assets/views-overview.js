@@ -116,9 +116,14 @@ function welcomeBackHtml() {
   var info = welcomeBackInfo();
   if (!info.show) return "";
   var leftTxt = info.leftOff ? rT("overview.leftOffPre", " You left off at <b>") + NTApp.esc(info.leftOff.label) + rT("overview.leftOffSuffix", "</b>.") : rT("overview.notStartedYet", " You had not started a chapter yet.");
+  var aliveMid = rT("overview.streakAliveMid", "-day streak</b> is still going — one chapter or review today keeps it alive.");
+  var aliveTail = aliveMid.slice(aliveMid.indexOf("</b>"));
+  if (aliveTail === aliveMid) aliveTail = "</b> is still going — one chapter or review today keeps it alive.";
   var streakTxt = ovStreakSuppressed() ? ""
+    : info.streak === 1
+    ? rT("overview.streakAlivePre", " Your <b>") + rT("overview.dayStreakOne", "1 day streak") + aliveTail
     : info.streak > 0
-    ? rT("overview.streakAlivePre", " Your <b>") + info.streak + rT("overview.streakAliveMid", "-day streak</b> is still going — one chapter or review today keeps it alive.")
+    ? rT("overview.streakAlivePre", " Your <b>") + info.streak + aliveMid
     : rT("overview.streakReset", " Your streak has reset — no penalty, just start again today.");
   var contLabel = info.leftOff ? rT("overview.continuePre", "Continue: ") + info.leftOff.label : rT("overview.startReading", "Start reading");
   var memoBtn = info.due > 0 ? " <button type='button' class='btn tonal' id='welcomeMemoBtn'>" + NTApp.icon("refresh") + rT("overview.reviewDueCards", "Review due cards") + "</button>" : "";
@@ -182,7 +187,7 @@ function heroHtml() {
   var p = NTApp.parseRef(ref);
   var txt = p ? NTApp.verseText(p.book, p.ch, p.v) : "";
   var last = NTApp.S.last;
-  var streakPill = ovStreakSuppressed() ? "" : "<span class='statpill'>" + NTApp.icon("flame") + " " + NTApp.streakDays() + " <span>" + rT("overview.dayStreak", "day streak") + "</span></span>";
+  var streakN = NTApp.streakDays(); var streakPill = ovStreakSuppressed() ? "" : "<span class='statpill'>" + NTApp.icon("flame") + " " + (streakN === 1 ? rT("overview.dayStreakOne", "1 day streak") : streakN + " <span>" + rT("overview.dayStreak", "day streak") + "</span>") + "</span>";
   var h = "<div class='hero'><div class='hero-grid'><div>" +
     "<h2 tabindex='-1'>" + rT("overview.heroTitle", "Everything in the New Testament, made visible.") + "</h2>" +
     "<p class='hero-sub'>" + rT("overview.heroSub", "Every book, chapter, teaching, character, and place - with scholar-guided summaries and tools that help it stick.") + "</p>" +
@@ -243,7 +248,7 @@ function todayCard() {
   var wkGoal = (NTApp.S.ui || {}).weeklyGoal || 5;
   var wk = NTApp.weeklyActiveCount();
   var wkTxt = wk + rT("overview.activeDaysMid", " distinct active days in the last 7 days (goal ") + wkGoal + rT("overview.goalParenSuffix", ")") + (wk >= wkGoal ? rT("overview.goalMet", " - goal met") : "") + (ovStreakSuppressed() ? rT("overview.periodOnly", ".") : rT("overview.freezesPre", ". ") + NTApp.freezesRemaining() + rT("overview.freezesSuffix", " streak freeze(s) remaining."));
-  var streakHead = ovStreakSuppressed() ? "" : "<p><b>" + NTApp.icon("flame") + " " + NTApp.streakDays() + rT("overview.dayStreakSuffix", "-day streak") + "</b></p>";
+  var streakHead = ovStreakSuppressed() ? "" : "<p><b>" + NTApp.icon("flame") + " " + (NTApp.streakDays() === 1 ? rT("overview.dayStreakOne", "1 day streak") : NTApp.streakDays() + rT("overview.dayStreakSuffix", "-day streak")) + "</b></p>";
   var due = NTApp.dueInfo();
   var dueTxt = due.due > 0 ? due.due + rT("overview.cardsDueNowSuffix", " card(s) due now") :
     (due.nextInMins ? rT("overview.nextCardPre", "Next card in about ") + due.nextInMins + rT("overview.nextCardSuffix", " min") : rT("overview.noCardsYet", "No cards yet"));
@@ -258,13 +263,23 @@ function todayCard() {
     "<div><p><b>" + NTApp.icon("calendar") + rT("overview.readingPlan", " Reading plan") + "</b></p>" + planTodayHtml() + "</div></div></div>";
   return h;
 }
+/* US-184: book-cover WebP motifs by book id (assets/img-luna/, manifest approved:false). Guarded: a book with no entry keeps the text-only card; a failed image hides itself (wired in ovRenderOverviewBody) leaving the text. */
+var OV_BOOK_COVERS = { MAT:["cover-matthew-star-house.webp","a simple house with a small four-point star above its roof"], MRK:["cover-mark-desert-dawn.webp","three layered desert dune arcs with a small dawn semicircle behind them"], LUK:["cover-luke-road.webp","a winding road of milestones receding toward a distant horizon arch"], REV:["cover-revelation-throne-door.webp","a throne shape before a tall arched doorway with soft rays"],
+ROM:["cover-romans-gate-columns.webp","two stone columns flanking an open archway gate with a small disc above it"], "1CO":["cover-1corinthians-cross-waves.webp","a simple cross standing above three wavy wave bands"], "2CO":["cover-2corinthians-clay-jar.webp","a clay jar with a thin light wedge shining from a crack in its side"],
+GAL:["cover-galatians-stacked-stones.webp","a tower of stacked stone rectangles with a small semicircle sun arc behind the top stone"], EPH:["cover-ephesians-shield-helmet.webp","a large shield shape with a small horizontal bar across its centre"], PHP:["cover-philippians-joy-sun.webp","a semicircle sun flanked by two curved laurel branch arcs"], COL:["cover-colossians-anchor.webp","a geometric anchor with a curved hook arc and small triangle flukes"],
+"1TH":["cover-1thessalonians-trumpet-cloud.webp","a trumpet cone below three stacked cloud arcs with a small sound arc at its bell"], "2TH":["cover-2thessalonians-watchtower.webp","a watchtower shaft and platform with a small lamp flame shape above it"], "1TI":["cover-1timothy-chalice-flame.webp","a chalice cup on a stem with a small flame shape above its rim"], "2TI":["cover-2timothy-scroll-ribbon.webp","a horizontal scroll band with end roll circles and a small ribbon hanging from its centre",438] };
+function bookCoverHtml(b) {
+  var c = OV_BOOK_COVERS[b.id];
+  if (!c) return "";
+  return "<span class='bookcover'><img class='bookcover' src='assets/img-luna/" + c[0] + "' alt='' aria-hidden='true' width='400' height='" + (c[2] || 600) + "' loading='lazy' decoding='async' style='width:56px;height:auto;border-radius:6px;display:block'></span>";
+}
 function bookCard(b) {
   var read = NTApp.readCount(b.id);
   var total = NTApp.chapterCount(b.id);
   var pct = total ? Math.round(read / total * 100) : 0;
   var doneBadge = read === total ? " <span class='badge done'>" + rT("overview.finishedBadge", "Finished") + "</span>" : "";
   var bar = read > 0 ? "<span class='bookprog'><span style='width:" + pct + "%'></span></span>" : "";
-  return "<button type='button' class='bookcard' data-open='" + b.id + "'><span><span class='bname'>" + NTApp.esc(b.name) + doneBadge + "</span>" +
+  return "<button type='button' class='bookcard' data-open='" + b.id + "'>" + bookCoverHtml(b) + "<span><span class='bname'>" + NTApp.esc(b.name) + doneBadge + "</span>" +
     "<span class='bmeta'>" + total + rT("overview.bookChaptersMid", " chapters - ") + NTApp.vcount(b.id).toLocaleString() + rT("overview.bookVersesMid", " verses - ") + read + "/" + total + rT("overview.bookReadSuffix", " read<br>") +
     NTApp.esc(b.audience) + "</span>" + bar + "</span><span class='chev'>" + NTApp.icon("arrowR") + "</span></button>";
 }
@@ -386,6 +401,7 @@ function ovRenderOverviewBody() {
     b.dataset.chipWired = "1"; b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });
   });
   if (NTApp.wireOpenChips) NTApp.wireOpenChips(el);
+  el.querySelectorAll("img.bookcover").forEach(function (i) { i.addEventListener("error", function () { i.style.display = "none"; }); });
   wireOverviewButtons(el); if (NTApp.wireHymns) NTApp.wireHymns(el);
   el.querySelectorAll("[data-checkin-done]").forEach(function (b) { b.addEventListener("click", function () { if (NTApp.completeCareIntention && NTApp.completeCareIntention(b.getAttribute("data-checkin-done"))) NTApp.renderOverview(); }); });
   el.querySelectorAll("[data-checkin-snooze]").forEach(function (b) { b.addEventListener("click", function () { if (NTApp.snoozeCareIntention && NTApp.snoozeCareIntention(b.getAttribute("data-checkin-snooze"))) NTApp.renderOverview(); }); });

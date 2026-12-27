@@ -113,7 +113,7 @@ file a licence choice there).
    assets/icon-32.png, assets/icon-192.png, assets/icon-512.png,
    assets/icon-maskable-512.png, assets/apple-touch-icon.png).
    Licence-choice-pending for reuse, as with other original material.
-   The Luna images in assets/img-luna/ (manifest.json and the eighteen
+   The Luna images in assets/img-luna/ (manifest.json and the thirty
    WebP files listed on the Row 8 map line below) were generated
    with Luna 6.0 low (gpt-6-luna low) via tools/gen-luna-assets.mjs
    from the prompts in tools/luna-prompts.json; the prompts and
@@ -346,10 +346,22 @@ Row 8: assets/apple-touch-icon.png, assets/icon-16.png, assets/icon-192.png,
   assets/icon.svg, assets/icons.js,
   assets/img-luna/app-icon-hero-book-dove.webp,
   assets/img-luna/chapter-john1-dawn-light.webp,
+  assets/img-luna/cover-1corinthians-cross-waves.webp,
+  assets/img-luna/cover-1thessalonians-trumpet-cloud.webp,
+  assets/img-luna/cover-1timothy-chalice-flame.webp,
+  assets/img-luna/cover-2corinthians-clay-jar.webp,
+  assets/img-luna/cover-2thessalonians-watchtower.webp,
+  assets/img-luna/cover-2timothy-scroll-ribbon.webp,
+  assets/img-luna/cover-acts-wind-road.webp,
+  assets/img-luna/cover-colossians-anchor.webp,
+  assets/img-luna/cover-ephesians-shield-helmet.webp,
+  assets/img-luna/cover-galatians-stacked-stones.webp,
   assets/img-luna/cover-luke-road.webp,
   assets/img-luna/cover-mark-desert-dawn.webp,
   assets/img-luna/cover-matthew-star-house.webp,
+  assets/img-luna/cover-philippians-joy-sun.webp,
   assets/img-luna/cover-revelation-throne-door.webp,
+  assets/img-luna/cover-romans-gate-columns.webp,
   assets/img-luna/legend-lampstand-motif.webp,
   assets/img-luna/manifest.json,
   assets/img-luna/manuscript-mark-pages-concept.webp,
@@ -417,7 +429,8 @@ Row 17: tools/a11y-check.mjs, tools/build-data-pack.mjs, tools/build-data.py,
 Row 18: .gitignore, CONTRIBUTING.md, EPIC.md, LICENSE, NOTICE, README.md,
   docs/a11y-checklist.md, docs/charter.md, docs/code-of-conduct.md,
   docs/credits.md, docs/errata.md, docs/feasibility-audit.md,
-  docs/lighthouse-wave46.md, docs/perf-baseline.md, docs/recount-wave43.md,
+  docs/lighthouse-wave46.md, docs/luna-contact-sheet.html,
+  docs/perf-baseline.md, docs/recount-wave43.md,
   docs/recount-wave46.md, docs/support.md, docs/testing.md
 END-TRACKED-FILE-MAP
 Rows 5 and 10 have no primary-row files: row 5 informs the row 4

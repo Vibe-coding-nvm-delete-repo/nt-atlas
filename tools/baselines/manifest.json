@@ -5,8 +5,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "2195a8ac003482bfc8025952c13287c1f3a9bb6f80afb4673714ad9f002eb05f",
-    "bytes": 88062,
+    "sha256": "ef748aa99307766e7e019b3efd68fac52afab070a54961aed43a0c9030da7dd4",
+    "bytes": 88145,
     "driver": "playwright-chromium"
   },
   "overview-390x844.png": {
@@ -15,8 +15,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "9724e113e368a556faee71608892f1e721b1db8059c863298fd763e008eee78b",
-    "bytes": 55953,
+    "sha256": "168c9ce840deac7be43509b9cc0125c33e24a03e24a86f7c53782dd8ca1b306c",
+    "bytes": 55914,
     "driver": "playwright-chromium"
   },
   "read-john3-1280x900.png": {

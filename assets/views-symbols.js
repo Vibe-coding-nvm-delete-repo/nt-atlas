@@ -24,6 +24,32 @@ function symbolsHtml(query) {
   var html = list.map(function (sym) { var open = !!query && first; first = false; return symbolCard(sym, open); }).join("");
   return { html: html, shown: list.length };
 }
+function motifLabelText(alt) {
+  var clause = String(alt || "").replace(/^Illustration \(concept\):\s*/, "").split(/[,;:]/)[0].split(". ")[0].trim().replace(/\.$/, "").trim();
+  if (!clause) clause = "Motif";
+  if (clause.length > 48) {
+    clause = clause.slice(0, 48);
+    var cut = clause.lastIndexOf(" ");
+    if (cut > 0) clause = clause.slice(0, cut);
+    clause = clause.replace(/[\s,;:.-]+$/, "").replace(/\s+(with|by|and|a|an|the|containing|surrounded|between)$/i, "") + "…";
+  }
+  return clause.charAt(0).toUpperCase() + clause.slice(1);
+}
+function motifLegendHtml() {
+  var imgs = NTApp.LUNA_IMAGES || {};
+  var keys = Object.keys(imgs);
+  if (!keys.length) return "";
+  var items = keys.map(function (key) {
+    var img = imgs[key];
+    var meaning = String(img.alt || "").replace(/^Illustration \(concept\):\s*/, "").split(". ")[0];
+    if (meaning && meaning.slice(-1) !== ".") meaning += ".";
+    var label = motifLabelText(img.alt);
+    return "<li class='motif-item'><img class='motif-thumb' src='assets/img-luna/" + img.file + "' alt='' width='" + img.width + "' height='" + img.height + "' loading='lazy' decoding='async'><span class='motif-text'><b class='motif-label'>" + NTApp.esc(label) + "</b><span class='motif-caption'>" + NTApp.esc(meaning) + "</span></span></li>";
+  }).join("");
+  return "<section class='card' id='motifLegend'><h3>Motif legend</h3>" +
+    "<p class='muted'>Concept illustrations — symbolic artwork used in this app, not photographs or portraits.</p>" +
+    "<ul class='motif-legend'>" + items + "</ul></section>";
+}
 function symbolsCountText(shown, query) {
   var total = (NTApp.REV_SYMBOLS || []).length;
   return query ? "Showing " + shown + " of " + total + " symbols" : total + " symbols, each with its main readings";
@@ -46,7 +72,7 @@ NTApp.renderSymbols = function (el) {
     "<p><label for='symbolQ'>Search symbols</label> " +
     "<input type='text' id='symbolQ' style='width:min(460px,100%)' placeholder='Search e.g. beast, 666, temple, bride...'></p>" +
     "<p><span id='symbolCount' role='status'>" + NTApp.esc(symbolsCountText(built.shown, "")) + "</span></p>" +
-    "<div id='symbolBody'>" + built.html + "</div>" +
+    "<div id='symbolBody'>" + built.html + "</div>" + motifLegendHtml() +
     "<p class='muted'>A short way to follow the book: watch what changes hands — crowns cast down, a scroll opened by a slain Lamb, a city that is also a bride. The pictures argue with each other before they argue with us.</p>";
   var input = el.querySelector("#symbolQ");
   input.addEventListener("input", function () { refreshSymbols(el, input); });

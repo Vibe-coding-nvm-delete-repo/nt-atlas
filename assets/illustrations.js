@@ -258,6 +258,13 @@ function chapterHeadMergeAlt() {
    exploration) and legend-lampstand-motif.webp (320x320 lampstand legend
    thumbnail), both kept in LUNA_IMAGES like the other covers, with no
    caller; the MRK book-motif SVG and the lampstand SVG motif remain the
+   rendered art at those slots.
+   Luna batch-4 WebP concepts (luna-019..030, same manifest,
+   approved:false retained): twelve cover explorations (Acts, Romans,
+   1-2 Corinthians, Galatians, Ephesians, Philippians, Colossians,
+   1-2 Thessalonians, 1-2 Timothy; all 400x600 except 2 Timothy
+   400x438) registered in LUNA_IMAGES below like the other covers,
+   NOT wired: no caller yet, so the SVG book motifs remain the
    rendered art at those slots. */
 var LUNA_IMAGES = {
   bethesda: { file: "place-bethesda-pool-concept.webp", width: 600, height: 338, alt: "Illustration (concept): a rectangular stone pool surrounded by colonnade arcs suggesting five porticoes, recalling the Pool of Bethesda (John 5). Concept artwork, not a photograph of the site." },
@@ -277,11 +284,23 @@ var LUNA_IMAGES = {
   johnMedallion: { file: "medallion-john-eagle.webp", width: 320, height: 320, alt: "Illustration (concept): a circular medallion containing two symmetric curved wing arcs spreading from a small diamond body shape, recalling John the eagle. Symbolic motif, not a portrait." },
   parallelsSpot: { file: "spot-parallels-two-columns.webp", width: 600, height: 338, alt: "Illustration (concept): two tall pale columns side by side bridged by an arc at the top, for the Parallels section. Concept artwork, not a photograph." },
   markCover: { file: "cover-mark-desert-dawn.webp", width: 400, height: 600, alt: "Illustration (concept): three layered desert dune arcs with a small dawn semicircle behind them, recalling Mark." },
-  legendLampstand: { file: "legend-lampstand-motif.webp", width: 320, height: 320, alt: "Illustration (concept): a seven-branched lampstand with curved branches and one small flame above the centre cup." }
+  legendLampstand: { file: "legend-lampstand-motif.webp", width: 320, height: 320, alt: "Illustration (concept): a seven-branched lampstand with curved branches and one small flame above the centre cup." },
+  actsCover: { file: "cover-acts-wind-road.webp", width: 400, height: 600, alt: "Illustration (concept): three pale wind-stream arcs sweeping toward one small accent-blue teardrop flame above a short pale road receding to a horizon dot, recalling Acts." },
+  romansCover: { file: "cover-romans-gate-columns.webp", width: 400, height: 600, alt: "Illustration (concept): two tall pale stone columns flanking a wide open archway gate with one small accent-blue circle above the arch centre, recalling Romans." },
+  corinthians1Cover: { file: "cover-1corinthians-cross-waves.webp", width: 400, height: 600, alt: "Illustration (concept): one simple geometric cross in a muted stone tone standing above three wide accent-blue wavy wave bands, recalling 1 Corinthians." },
+  corinthians2Cover: { file: "cover-2corinthians-clay-jar.webp", width: 400, height: 600, alt: "Illustration (concept): one large clay jar with one thin accent-blue light wedge ray shining from a small crack notch on its side, recalling 2 Corinthians." },
+  galatiansCover: { file: "cover-galatians-stacked-stones.webp", width: 400, height: 600, alt: "Illustration (concept): a short tower of four stacked pale stone rectangles of decreasing width with one small accent-blue semicircle sun arc behind the top stone, recalling Galatians." },
+  ephesiansCover: { file: "cover-ephesians-shield-helmet.webp", width: 400, height: 600, alt: "Illustration (concept): one large shield tapering to a bottom point with a thin inner outline band and one small accent-blue horizontal sword-bar across its centre, recalling Ephesians." },
+  philippiansCover: { file: "cover-philippians-joy-sun.webp", width: 400, height: 600, alt: "Illustration (concept): one large pale semicircle sun low on a horizon line flanked by two symmetric curved laurel branch arcs, with one small accent-blue circle above the sun centre, recalling Philippians." },
+  colossiansCover: { file: "cover-colossians-anchor.webp", width: 400, height: 600, alt: "Illustration (concept): one simple geometric anchor with a vertical bar, a short horizontal crossbar near the top and one wide curved hook arc at the bottom, with the crossbar in accent blue, recalling Colossians." },
+  thessalonians1Cover: { file: "cover-1thessalonians-trumpet-cloud.webp", width: 400, height: 600, alt: "Illustration (concept): one simple trumpet widening to a round bell circle below three stacked pale cloud arcs, with one small accent-blue sound arc at the bell mouth, recalling 1 Thessalonians." },
+  thessalonians2Cover: { file: "cover-2thessalonians-watchtower.webp", width: 400, height: 600, alt: "Illustration (concept): one tall watchtower topped with a wider flat platform, with one small accent-blue teardrop lamp flame above the platform centre, recalling 2 Thessalonians." },
+  timothy1Cover: { file: "cover-1timothy-chalice-flame.webp", width: 400, height: 600, alt: "Illustration (concept): one simple chalice with one wide cup semicircle on a short stem above a flat base bar, and one small accent-blue teardrop flame floating above the cup rim, recalling 1 Timothy." },
+  timothy2Cover: { file: "cover-2timothy-scroll-ribbon.webp", width: 400, height: 438, alt: "Illustration (concept): one horizontal scroll curling into two end roll circles with short abstract decorative stroke marks, below one small accent-blue vertical finish ribbon hanging from the scroll centre, recalling 2 Timothy." }
 };
 NTApp.LUNA_IMAGES = LUNA_IMAGES;
-function lunaImg(img, cls, style) {
-  return '<img class="' + cls + '" src="assets/img-luna/' + img.file + '" alt="' + escAlt(img.alt) + '" width="' + img.width + '" height="' + img.height + '" loading="lazy" decoding="async"' + (style ? ' style="' + style + '"' : "") + ">";
+function lunaImg(img, cls, style, prio) {
+  return '<img class="' + cls + '" src="assets/img-luna/' + img.file + '" alt="' + escAlt(img.alt) + '" width="' + img.width + '" height="' + img.height + '"' + (prio ? ' loading="eager" fetchpriority="high" decoding="async"' : ' loading="lazy" decoding="async"') + (style ? ' style="' + style + '"' : "") + ">";
 }
 function chapterHeadRef(bookId, ch) {
   var id = String(bookId || "").toUpperCase();
@@ -304,7 +323,7 @@ var LUNA_CHAPTER_IMAGES = { "JHN|5": LUNA_IMAGES.bethesda, "LUK|10": LUNA_IMAGES
 function chapterHeadLuna(id, n) {
   var key = id + "|" + n;
   if (!Object.prototype.hasOwnProperty.call(LUNA_CHAPTER_IMAGES, key)) return "";
-  return '<figure class="chapter-head">' + lunaImg(LUNA_CHAPTER_IMAGES[key], "illo chapter-head") + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
+  return '<figure class="chapter-head">' + lunaImg(LUNA_CHAPTER_IMAGES[key], "illo chapter-head", null, true) + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
 }
 NTApp.chapterHeadArt = function (bookId, ch) {
   var ref = chapterHeadRef(bookId, ch);
