@@ -362,6 +362,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 [data-art="off"] #printCover{visibility:hidden}
 [data-art="off"] .chapter-head{display:none !important}
 .chapter-head{max-width:240px;margin:8px auto}
+.chapter-head figcaption{font-size:12.5px;color:var(--muted);text-align:center;margin-top:4px}
+.chapter-head img{border-radius:8px;outline:1px solid var(--line-strong)}
 #encPass,#encPassImport{min-height:44px;font-size:16px}
 input[type=password]{min-height:44px;padding:10px 12px;font-size:16px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--card);color:var(--foreground)}
 input[type=file]{max-width:100%}

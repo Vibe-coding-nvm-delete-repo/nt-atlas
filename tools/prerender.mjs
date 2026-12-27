@@ -8,13 +8,14 @@
 // output into the site root alongside index.html and assets/ (this tool does not copy assets, so a
 // standalone --out dir alone will 404 its ../../assets refs). No network; deterministic
 // output (canon order, no timestamps). Exits non-zero when any chapter is missing or a verse is empty.
-// US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network. After OG rendering, tools/og-run-report.json records the run (date-only generatedAt, BUILD_ID from sw.js, browser path or null, per-kind page/PNG/SVG-fallback counts, PNG+SVG totals, max/avg PNG bytes); any rendered PNG over 200KB or not 1200x630 fails the build loud. All fields deterministic except generatedAt date.
+// US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available — discovery: NT_E2E_CHROME/CHROME_PATH env, Playwright cache (headless-shell first, newest revision), system Chrome/Edge, PATH names; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network. After OG rendering, tools/og-run-report.json records the run (date-only generatedAt, BUILD_ID from sw.js, browser path or null, per-kind page/PNG/SVG-fallback counts, PNG+SVG totals, max/avg PNG bytes); any rendered PNG over 200KB or not 1200x630 fails the build loud. All fields deterministic except generatedAt date.
 // US-146: book intros are composed in-tool only from shipped fields (theme, summary, hook, question, author/date/audience/group, key-verse text/refs, CH_SUM chapter gists) plus original connective template wording; generation fails if any intro is under 120 words or duplicated.
 // US-145: entity pages (/entities/<slug>/) list only shipped references: CHARACTERS/PLACES names (assets/characters.js + assets/places.js, both shipped) found verbatim as whole words in shipped BSB verse text, parenthetical cross-reference notes shipped with the text excluded; entities with fewer than 2 shipped mentions get no page (threshold stated on every person/place entity page). Remaining US-145 kinds get one page per shipped entry with name, kind, and shipped references/content summary taken only from shipped data fields (no invented facts): TEACHINGS [title,passage,gist,importance,type,context], DOCTRINES {t,w,p,c}, OT_QUOTES [nt,ot,note] (NT side linked, OT side listed as shipped text), PARALLEL_EPISODES {t,cols,n}, and plan presets via NTApp.planPresets() {id,name,blurb,chapters,days}; per-kind counts are recorded in prerender-manifest.json (counts.byKind + per-page kind).
 // US-148: sitemap URLs come from the generated page list only (book, chapter, and entity pages); the same counts are recorded in prerender-manifest.json.
 // Note: the canonical origin is assembled from parts below because tools/verify.mjs bans literal
 // external URLs in hand code (the offline rule); runtime output still carries the real absolute URLs.
-import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
@@ -88,10 +89,7 @@ function demoteBrandH1(html) {
   if (b < 0) return html;
   return html.slice(0, a) + '<div class="brand-title">' + html.slice(a + 4, b) + "</div>" + html.slice(b + 5);
 }
-function stripNoscript(html) {
-  const out = spliceBetween(html, "<noscript>", "</noscript>", "");
-  return out == null ? html : out;
-}
+function stripNoscript(html) { const out = spliceBetween(html, "<noscript>", "</noscript>", ""); return out == null ? html : out; }
 function rewriteAssets(html, prefix) {
   let out = html.replace(/(href|src)="(assets\/)/g, '$1="' + prefix + "$2");
   out = out.replace(/(href|src)="manifest\.webmanifest"/g, '$1="' + prefix + 'manifest.webmanifest"');
@@ -290,12 +288,30 @@ function ogCard(card) {
     '<text x="80" y="368" font-family="Georgia,serif" font-size="30" fill="#444455">' + sub + "</text>",
     '<text x="80" y="572" font-family="Georgia,serif" font-size="24" fill="#777788">Berean Standard Bible (BSB) · New Testament Atlas</text>', "</svg>"].join("\n") + "\n";
 }
-function findChrome() {
+function pwCacheBase() { // mirrors e2e-smoke pwCacheBase; PLAYWRIGHT_BROWSERS_PATH wins
+  if (process.env.PLAYWRIGHT_BROWSERS_PATH) return process.env.PLAYWRIGHT_BROWSERS_PATH;
+  if (process.platform === "win32") return process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "ms-playwright") : "";
+  return join(homedir(), ".cache", "ms-playwright");
+}
+function pwChromeCandidates() { // Playwright cache, as in e2e findEngineExe('chromium'): headless-shell dirs first (CLI --screenshot-proven, fastest), then chromium dirs; newest revision first within each group
+  const base = pwCacheBase();
+  if (!base || !existsSync(base)) return [];
+  let dirs = [];
+  try { dirs = readdirSync(base); } catch { return []; }
+  const subs = ["chrome-headless-shell-win64/chrome-headless-shell.exe", "chrome-win64/chrome.exe", "chrome-win/chrome.exe", "chrome-win/headless_shell.exe", "chrome-linux/chrome", "chrome-linux64/chrome"];
+  const rev = (d) => { const m = /(\d+)$/.exec(d); return m ? +m[1] : 0; };
+  const pick = (prefix) => dirs.filter((d) => d.startsWith(prefix)).sort((a, b) => rev(b) - rev(a) || b.localeCompare(a));
+  const out = [];
+  for (const dir of pick("chromium_headless_shell-").concat(pick("chromium-"))) for (const sub of subs) out.push(join(base, dir, ...sub.split("/")));
+  return out;
+}
+function findChrome() { // env override (NT_E2E_CHROME as in e2e, then CHROME_PATH), Playwright cache, system Chrome/Edge, then PATH names probed via --version
   const env = process.env;
-  const candidates = [env.CHROME_PATH, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-    env.ProgramFiles && env.ProgramFiles + "\\Google\\Chrome\\Application\\chrome.exe",
-    env["ProgramFiles(x86)"] && env["ProgramFiles(x86)"] + "\\Microsoft\\Edge\\Application\\msedge.exe",
-    env.LOCALAPPDATA && env.LOCALAPPDATA + "\\Google\\Chrome\\Application\\chrome.exe", "google-chrome-stable", "google-chrome", "chrome", "chromium", "msedge"];
+  const pf = env.ProgramFiles || "", pf86 = env["ProgramFiles(x86)"] || "", lad = env.LOCALAPPDATA || "";
+  const candidates = [env.NT_E2E_CHROME, env.CHROME_PATH, ...pwChromeCandidates(),
+    join(pf, "Google", "Chrome", "Application", "chrome.exe"), join(pf86, "Google", "Chrome", "Application", "chrome.exe"), lad && join(lad, "Google", "Chrome", "Application", "chrome.exe"),
+    join(pf, "Microsoft", "Edge", "Application", "msedge.exe"), join(pf86, "Microsoft", "Edge", "Application", "msedge.exe"), lad && join(lad, "Microsoft", "Edge", "Application", "msedge.exe"),
+    "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "google-chrome-stable", "google-chrome", "chrome", "chromium", "msedge"];
   for (const c of candidates) {
     if (!c) continue;
     if (c.includes("\\") || c.includes("/")) { if (existsSync(c)) return c; continue; }
@@ -325,19 +341,10 @@ function writeOgAssets(pages, browser) {
   console.log("og: wrote " + pages.length + " svg cards; png " + pngs + " rendered, " + fails + " failed (browser " + browser + ")");
   return { pngs: pngs, fails: fails };
 }
-function readBuildId() {
-  const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
-  const m = /var BUILD_ID = "(v\d+)";/.exec(sw) || /NTApp\.BUILD_ID\s*=\s*"(v\d+)"/.exec(readFileSync(join(ROOT, "assets", "app.js"), "utf8"));
-  return m ? m[1] : null;
-}
+function readBuildId() { const sw = readFileSync(join(ROOT, "sw.js"), "utf8"); const m = /var BUILD_ID = "(v\d+)";/.exec(sw) || /NTApp\.BUILD_ID\s*=\s*"(v\d+)"/.exec(readFileSync(join(ROOT, "assets", "app.js"), "utf8")); return m ? m[1] : null; }
 function ogKindOf(p) { return p.type === "entity" ? p.kind : p.type; }
-function ogBucket(map, kind) {
-  if (!map[kind]) map[kind] = { pages: 0, png: 0, svgFallback: 0, maxPngBytes: null, totalPngBytes: 0 };
-  return map[kind];
-}
-function finishOgBucket(b) {
-  return { pages: b.pages, png: b.png, svgFallback: b.svgFallback, maxPngBytes: b.png ? b.maxPngBytes : null, avgPngBytes: b.png ? Math.round(b.totalPngBytes / b.png) : null };
-}
+function ogBucket(map, kind) { if (!map[kind]) map[kind] = { pages: 0, png: 0, svgFallback: 0, maxPngBytes: null, totalPngBytes: 0 }; return map[kind]; }
+function finishOgBucket(b) { return { pages: b.pages, png: b.png, svgFallback: b.svgFallback, maxPngBytes: b.png ? b.maxPngBytes : null, avgPngBytes: b.png ? Math.round(b.totalPngBytes / b.png) : null }; }
 function ogPngBadLabel(bytes) { return isValidOgPng(bytes) ? null : bytes.length + " bytes, " + (bytes.length >= 24 ? bytes.readUInt32BE(16) + "x" + bytes.readUInt32BE(20) : "truncated"); }
 function sortedObj(obj) { return Object.fromEntries(Object.keys(obj).sort().map((k) => [k, obj[k]])); }
 function tallyOgPages(pages) {
@@ -474,7 +481,7 @@ function main() {
   const sitemap = sitemapXml(built.pages);
   const og = writeOgAssets(built.pages, browser);
   const ogReport = buildOgReport(built.pages, browser, og, books, flat);
-  writeFileSync(join(ROOT, "tools", "og-run-report.json"), JSON.stringify(ogReport, null, 2) + "\n", "utf8");
+  if (!opts.noOgPng) writeFileSync(join(ROOT, "tools", "og-run-report.json"), JSON.stringify(ogReport, null, 2) + "\n", "utf8"); // --no-og-png (verify leg) must not clobber the recorded browser run
   writePages(built.pages, outDir, sitemap); const manifest = buildManifest(books, flat, built.pages, sitemap.count, og.pngs, outDir); writeFileSync(join(outDir, "prerender-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   if (og.fails > 0) process.exitCode = 1;
   console.log("prerender: wrote " + flat.length + " chapter pages + " + books.length + " book pages (" + built.pages.length + " pages, " + built.verseCount + " verses) to " + outDir);

@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-12-27",
-  "buildId": "v52",
-  "browser": null,
+  "buildId": "v53",
+  "browser": "C:\\Users\\chris\\AppData\\Local\\ms-playwright\\chromium_headless_shell-1248\\chrome-headless-shell-win64\\chrome-headless-shell.exe",
   "counts": {
     "books": 27,
     "chapters": 260,
@@ -25,66 +25,66 @@
   "perKind": {
     "book": {
       "pages": 27,
-      "png": 0,
-      "svgFallback": 27,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 27,
+      "svgFallback": 0,
+      "maxPngBytes": 60425,
+      "avgPngBytes": 51125
     },
     "chapter": {
       "pages": 260,
-      "png": 0,
-      "svgFallback": 260,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 260,
+      "svgFallback": 0,
+      "maxPngBytes": 70961,
+      "avgPngBytes": 59728
     },
     "doctrine": {
       "pages": 18,
-      "png": 0,
-      "svgFallback": 18,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 18,
+      "svgFallback": 0,
+      "maxPngBytes": 52731,
+      "avgPngBytes": 48358
     },
     "parallel": {
       "pages": 7,
-      "png": 0,
-      "svgFallback": 7,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 7,
+      "svgFallback": 0,
+      "maxPngBytes": 51526,
+      "avgPngBytes": 47854
     },
     "person": {
       "pages": 77,
-      "png": 0,
-      "svgFallback": 77,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 77,
+      "svgFallback": 0,
+      "maxPngBytes": 49198,
+      "avgPngBytes": 42788
     },
     "place": {
       "pages": 36,
-      "png": 0,
-      "svgFallback": 36,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 36,
+      "svgFallback": 0,
+      "maxPngBytes": 47161,
+      "avgPngBytes": 42794
     },
     "plan": {
       "pages": 6,
-      "png": 0,
-      "svgFallback": 6,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 6,
+      "svgFallback": 0,
+      "maxPngBytes": 52562,
+      "avgPngBytes": 49276
     },
     "quote": {
       "pages": 49,
-      "png": 0,
-      "svgFallback": 49,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 49,
+      "svgFallback": 0,
+      "maxPngBytes": 55852,
+      "avgPngBytes": 51614
     },
     "teaching": {
       "pages": 98,
-      "png": 0,
-      "svgFallback": 98,
-      "maxPngBytes": null,
-      "avgPngBytes": null
+      "png": 98,
+      "svgFallback": 0,
+      "maxPngBytes": 52751,
+      "avgPngBytes": 48093
     }
   },
   "og": {
@@ -92,12 +92,12 @@
     "height": 630,
     "maxPngBytesLimit": 204800,
     "svg": 578,
-    "png": 0,
-    "svgFallback": 578,
+    "png": 578,
+    "svgFallback": 0,
     "pngFailed": 0,
-    "maxPngBytes": null,
-    "avgPngBytes": null,
-    "totalPngBytes": 0,
+    "maxPngBytes": 70961,
+    "avgPngBytes": 52748,
+    "totalPngBytes": 30488209,
     "allPngWithinLimit": true,
     "allPngDims1200x630": true
   }

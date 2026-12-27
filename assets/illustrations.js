@@ -14,31 +14,13 @@ window.NTApp = window.NTApp || {}; function illoWrap(body, viewBox) { return '<s
    why/actionHtml in emptyStateHtml lets each view retain its existing copy
    and buttons verbatim; the action itself stays the caller's (working)
    control, never a dead button invented here. */
-var EMPTY_ART = { search: '<circle class="l" cx="52" cy="52" r="26"/>' +
-    '<path class="l" d="M70 70l22 22"/>' +
-    '<path class="l" d="M38 46h28M38 58h20"/>' +
-    '<path class="a" d="M82 24l2.5 5 5 2.5-5 2.5L82 39l-2.5-5-5-2.5 5-2.5z"/>',
-  favourites: '<path class="l" d="M60 18l12 26 28 3-20 20 5 28-25-14-25 14 5-28L20 47l28-3z"/>' +
-    '<circle class="s" cx="96" cy="88" r="14"/>' +
-    '<path class="a" d="M90 88l4 4 8-8"/>',
-  bookmarks: '<path class="l" d="M38 16h44v88l-22-16-22 16z"/>' +
-    '<path class="l" d="M48 32h24M48 46h24"/>' +
-    '<path class="a" d="M60 58l2.5 5 5 2.5-5 2.5L60 73l-2.5-5-5-2.5 5-2.5z"/>',
-  notes: '<rect class="l" x="30" y="20" width="60" height="80" rx="4"/>' +
-    '<path class="l" d="M42 38h36M42 52h36M42 66h22"/>' +
-    '<path class="a" d="M78 84l10-10 6 6-10 10h-8z"/>',
-  due: '<rect class="s" x="24" y="36" width="58" height="44" rx="4"/>' +
-    '<rect class="l" x="38" y="24" width="58" height="44" rx="4"/>' +
-    '<path class="a" d="M54 48l7 7 14-14"/>' +
-    '<path class="l" d="M48 60h18"/>',
-  plan: '<path class="l" d="M16 92c20-4 24-28 44-32 16-3 24 6 40 4"/>' +
-    '<circle class="a" cx="16" cy="92" r="5"/>' +
-    '<circle class="l" cx="60" cy="60" r="5"/>' +
-    '<circle class="l" cx="100" cy="64" r="5"/>' +
-    '<path class="a" d="M100 64V34h16l-5 6 5 6h-16z"/>',
-  quizComplete: '<circle class="l" cx="60" cy="52" r="26"/>' +
-    '<path class="a" d="M48 52l8 8 18-18"/>' +
-    '<path class="s" d="M44 70l-8 30 16-10 8 14V74zM76 70l8 30-16-10-8 14V74z"/>'
+var EMPTY_ART = { search: '<circle class="l" cx="52" cy="52" r="26"/>' + '<path class="l" d="M70 70l22 22"/>' + '<path class="l" d="M38 46h28M38 58h20"/>' + '<path class="a" d="M82 24l2.5 5 5 2.5-5 2.5L82 39l-2.5-5-5-2.5 5-2.5z"/>',
+  favourites: '<path class="l" d="M60 18l12 26 28 3-20 20 5 28-25-14-25 14 5-28L20 47l28-3z"/>' + '<circle class="s" cx="96" cy="88" r="14"/>' + '<path class="a" d="M90 88l4 4 8-8"/>',
+  bookmarks: '<path class="l" d="M38 16h44v88l-22-16-22 16z"/>' + '<path class="l" d="M48 32h24M48 46h24"/>' + '<path class="a" d="M60 58l2.5 5 5 2.5-5 2.5L60 73l-2.5-5-5-2.5 5-2.5z"/>',
+  notes: '<rect class="l" x="30" y="20" width="60" height="80" rx="4"/>' + '<path class="l" d="M42 38h36M42 52h36M42 66h22"/>' + '<path class="a" d="M78 84l10-10 6 6-10 10h-8z"/>',
+  due: '<rect class="s" x="24" y="36" width="58" height="44" rx="4"/>' + '<rect class="l" x="38" y="24" width="58" height="44" rx="4"/>' + '<path class="a" d="M54 48l7 7 14-14"/>' + '<path class="l" d="M48 60h18"/>',
+  plan: '<path class="l" d="M16 92c20-4 24-28 44-32 16-3 24 6 40 4"/>' + '<circle class="a" cx="16" cy="92" r="5"/>' + '<circle class="l" cx="60" cy="60" r="5"/>' + '<circle class="l" cx="100" cy="64" r="5"/>' + '<path class="a" d="M100 64V34h16l-5 6 5 6h-16z"/>',
+  quizComplete: '<circle class="l" cx="60" cy="52" r="26"/>' + '<path class="a" d="M48 52l8 8 18-18"/>' + '<path class="s" d="M44 70l-8 30 16-10 8 14V74zM76 70l8 30-16-10-8 14V74z"/>'
 };
 var EMPTY_META = {
   search: { label: "Search", why: "No results yet: nothing has been searched, or no verse matched those words. Try a word like kingdom, or a reference like Romans 8:28.", actionLabel: "Try a word or a reference" },
@@ -75,37 +57,10 @@ NTApp.emptyStateHtml = function (key, opts) {
 };
 NTApp.illo = function (name) {
   if (EMPTY_ART[emptyKey(name)]) return NTApp.emptyArt(name);
-  if (name === "hero") return illoWrap(
-    '<path class="l" d="M16 168h208"/>' +
-    '<path class="s" d="M78 168a42 42 0 0 1 84 0z"/>' +
-    '<path class="l" d="M78 168a42 42 0 0 1 84 0"/>' +
-    '<path class="a" d="M120 96l3.2 7.3L131 106l-7.3 3.2L120 117l-3.2-7.8L109 106l7.8-2.7z"/>' +
-    '<path class="l" d="M44 168c14-10 28-10 42 0v24c-14-10-28-10-42 0z"/>' +
-    '<path class="l" d="M196 168c-14-10-28-10-42 0v24c14-10 28-10 42 0z"/>' +
-    '<path class="l" d="M86 168v24M154 168v24"/>',
-    "0 0 240 210");
-  if (name === "dove") return illoWrap(
-    '<circle class="s" cx="60" cy="60" r="34"/>' +
-    '<path class="a" d="M30 66c10-14 24-22 38-20 6-8 16-12 24-10-4 3-5 7-4 11 8 2 13 9 12 18-1 12-12 20-26 21-18 1-36-6-44-20z"/>' +
-    '<path class="l" d="M84 84c-6 10-16 16-28 18"/>' +
-    '<path class="l" d="M52 92c8 2 16 1 24-3"/>' +
-    '<circle cx="82" cy="58" r="2.5" fill="var(--card)"/>',
-    "0 0 120 120");
-  if (name === "lampstand") return illoWrap(
-    '<path class="l" d="M20 96h200"/>' +
-    '<path class="l" d="M30 96c0-26 14-40 30-44M210 96c0-26-14-40-30-44M90 96V58M150 96V58M60 96V74M180 96V74M120 96V50"/>' +
-    '<circle class="a" cx="30" cy="46" r="5"/><circle class="a" cx="60" cy="38" r="5"/>' +
-    '<circle class="a" cx="90" cy="50" r="5"/><circle class="a" cx="120" cy="42" r="5"/>' +
-    '<circle class="a" cx="150" cy="50" r="5"/><circle class="a" cx="180" cy="38" r="5"/>' +
-    '<circle class="a" cx="210" cy="46" r="5"/>' +
-    '<path class="l" d="M98 96h44l6 14H92z"/>',
-    "0 0 240 120");
-  if (name === "scroll") return illoWrap(
-    '<circle class="s" cx="60" cy="60" r="36"/>' +
-    '<rect class="l" x="34" y="34" width="52" height="52" rx="4"/>' +
-    '<path class="l" d="M34 44h-8M34 76h-8M86 44h8M86 76h8"/>' +
-    '<path class="a" d="M48 52h24M48 62h24M48 72h16"/>',
-    "0 0 120 120");
+  if (name === "hero") return illoWrap('<path class="l" d="M16 168h208"/>' + '<path class="s" d="M78 168a42 42 0 0 1 84 0z"/>' + '<path class="l" d="M78 168a42 42 0 0 1 84 0"/>' + '<path class="a" d="M120 96l3.2 7.3L131 106l-7.3 3.2L120 117l-3.2-7.8L109 106l7.8-2.7z"/>' + '<path class="l" d="M44 168c14-10 28-10 42 0v24c-14-10-28-10-42 0z"/>' + '<path class="l" d="M196 168c-14-10-28-10-42 0v24c14-10 28-10 42 0z"/>' + '<path class="l" d="M86 168v24M154 168v24"/>', "0 0 240 210");
+  if (name === "dove") return illoWrap('<circle class="s" cx="60" cy="60" r="34"/>' + '<path class="a" d="M30 66c10-14 24-22 38-20 6-8 16-12 24-10-4 3-5 7-4 11 8 2 13 9 12 18-1 12-12 20-26 21-18 1-36-6-44-20z"/>' + '<path class="l" d="M84 84c-6 10-16 16-28 18"/>' + '<path class="l" d="M52 92c8 2 16 1 24-3"/>' + '<circle cx="82" cy="58" r="2.5" fill="var(--card)"/>', "0 0 120 120");
+  if (name === "lampstand") return illoWrap('<path class="l" d="M20 96h200"/>' + '<path class="l" d="M30 96c0-26 14-40 30-44M210 96c0-26-14-40-30-44M90 96V58M150 96V58M60 96V74M180 96V74M120 96V50"/>' + '<circle class="a" cx="30" cy="46" r="5"/><circle class="a" cx="60" cy="38" r="5"/>' + '<circle class="a" cx="90" cy="50" r="5"/><circle class="a" cx="120" cy="42" r="5"/>' + '<circle class="a" cx="150" cy="50" r="5"/><circle class="a" cx="180" cy="38" r="5"/>' + '<circle class="a" cx="210" cy="46" r="5"/>' + '<path class="l" d="M98 96h44l6 14H92z"/>', "0 0 240 120");
+  if (name === "scroll") return illoWrap('<circle class="s" cx="60" cy="60" r="36"/>' + '<rect class="l" x="34" y="34" width="52" height="52" rx="4"/>' + '<path class="l" d="M34 44h-8M34 76h-8M86 44h8M86 76h8"/>' + '<path class="a" d="M48 52h24M48 62h24M48 72h16"/>', "0 0 120 120");
   return NTApp.illo("scroll");
 };
 /* US-185: chapter-head illustrations. John keeps its 21 unique per-chapter
@@ -339,14 +294,34 @@ function chapterHeadMergeAlt() {
    in this file (not rendered): app-icon-hero-book-dove.webp (800x800, hero/
    app-icon exploration; committed SVG/PNG icon set unchanged) and
    cover-revelation-throne-door.webp (400x600, Revelation cover exploration;
-   REV book-motif SVG remains the chapter-head art). */
+   REV book-motif SVG remains the chapter-head art).
+   Luna batch-2 WebP concepts (same manifest, approved:false retained):
+   medallion-paul-road -> characterArt("Paul") (mirrors Peter; still no
+   art slot in views-characters.js, so no live caller);
+   scene-loaves-and-fishes -> chapterHeadArt JHN6;
+   scene-sermon-on-the-mount -> chapterHeadArt MAT5 (both via
+   chapterHeadLuna, so the visible <figcaption> caption below applies);
+   spot-teachings-seedling-book -> NTApp.teachingsSpotArt("teachings")
+   helper only: views-teachings.js has no section-spot slot (only the
+   per-row parableArt figure), so no live caller and nothing renders yet.
+   NOT wired: cover-luke-road.webp and cover-matthew-star-house.webp
+   (400x600 book-cover explorations, kept in LUNA_IMAGES like the
+   Revelation cover above); the prerender/OG and chapter-head paths keep
+   using the SVG book motifs, so LUK/MAT SVG fallbacks are unchanged
+   except at the wired JHN6/MAT5 Luna heads. */
 var LUNA_IMAGES = {
   bethesda: { file: "place-bethesda-pool-concept.webp", width: 600, height: 338, alt: "Illustration (concept): a rectangular stone pool surrounded by colonnade arcs suggesting five porticoes, recalling the Pool of Bethesda (John 5). Concept artwork, not a photograph of the site." },
   manuscript: { file: "manuscript-mark-pages-concept.webp", width: 600, height: 338, alt: "Illustration (concept): two manuscript pages side by side with abstract decorative ink marks and a bookmark ribbon, for the Mark 16 longer ending (16:9-20). Concept artwork, not a facsimile photograph." },
   samaritan: { file: "scene-good-samaritan-road.webp", width: 800, height: 450, alt: "Illustration (concept): a winding road descending between hills toward a distant town, with a small donkey and a cloaked figure beside the road, recalling the Good Samaritan parable (Luke 10:25-37)." },
   peterMedallion: { file: "medallion-peter-net.webp", width: 320, height: 320, alt: "Illustration (concept): a circular medallion containing a fishing net gathered at the top with a small fish below, recalling Peter the fisherman. Symbolic motif, not a portrait." },
   appIcon: { file: "app-icon-hero-book-dove.webp", width: 800, height: 800, alt: "Illustration (concept): an open book with a small abstract dove above it." },
-  revelationCover: { file: "cover-revelation-throne-door.webp", width: 400, height: 600, alt: "Illustration (concept): a throne shape before a tall arched doorway with soft rays, recalling Revelation." }
+  revelationCover: { file: "cover-revelation-throne-door.webp", width: 400, height: 600, alt: "Illustration (concept): a throne shape before a tall arched doorway with soft rays, recalling Revelation." },
+  paulMedallion: { file: "medallion-paul-road.webp", width: 320, height: 320, alt: "Illustration (concept): a circular medallion containing a winding road as a single S-curve ribbon running from the bottom of the ring to a small horizon dot at the top, recalling Paul's journeys. Symbolic motif, not a portrait." },
+  loaves: { file: "scene-loaves-and-fishes.webp", width: 800, height: 410, alt: "Illustration (concept): a woven basket with five round loaves on top and two small fish beside it, recalling the feeding of the five thousand (John 6). Concept artwork, not a photograph." },
+  sermon: { file: "scene-sermon-on-the-mount.webp", width: 800, height: 400, alt: "Illustration (concept): a broad low hill with rows of tiny seated figures and one small cloaked figure standing above them seen from behind, recalling the Sermon on the Mount (Matthew 5). Concept artwork, not a photograph." },
+  teachingsSpot: { file: "spot-teachings-seedling-book.webp", width: 600, height: 338, alt: "Illustration (concept): a small seedling with two curved leaves rising from the centre of an open book, for the Teachings section. Concept artwork, not a photograph." },
+  lukeCover: { file: "cover-luke-road.webp", width: 400, height: 600, alt: "Illustration (concept): a winding road of milestones receding toward a distant horizon arch, recalling the journey motif in Luke." },
+  matthewCover: { file: "cover-matthew-star-house.webp", width: 400, height: 600, alt: "Illustration (concept): a simple house with a small four-point star above its roof, recalling the star over the house in Matthew." }
 };
 NTApp.LUNA_IMAGES = LUNA_IMAGES;
 function lunaImg(img, cls, style) {
@@ -361,7 +336,7 @@ function chapterHeadRef(bookId, ch) {
   if (!body || !max || n > max) return null;
   return { id: id, n: n, body: body };
 }
-/* Visible caption for Luna chapter-head concepts (JHN5/LUK10): plain EN
+/* Visible caption for Luna chapter-head concepts (JHN5/LUK10/JHN6/MAT5): plain EN
    text, matching the existing plain <figcaption> style in
    placeArtFigure; no i18n key, as adding one would need edits outside
    this file. The <figure class="chapter-head"> wrapper reuses the
@@ -373,6 +348,8 @@ function chapterHeadLuna(id, n) {
   var img = "";
   if (id === "JHN" && n === 5) img = lunaImg(LUNA_IMAGES.bethesda, "illo chapter-head");
   if (id === "LUK" && n === 10) img = lunaImg(LUNA_IMAGES.samaritan, "illo chapter-head");
+  if (id === "JHN" && n === 6) img = lunaImg(LUNA_IMAGES.loaves, "illo chapter-head");
+  if (id === "MAT" && n === 5) img = lunaImg(LUNA_IMAGES.sermon, "illo chapter-head");
   if (!img) return "";
   return '<figure class="chapter-head">' + img + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
 }
@@ -386,14 +363,19 @@ NTApp.chapterHeadArt = function (bookId, ch) {
   if (NTApp.esc) altTxt = NTApp.esc(altTxt);
   return '<svg class="illo chapter-head" viewBox="0 0 240 120" fill="none" role="img" aria-label="' + altTxt + '" focusable="false">' + ref.body + "</svg>";
 };
+function chapterHeadLunaAlt(id, n) {
+  var alt = { "JHN|5": LUNA_IMAGES.bethesda.alt, "LUK|10": LUNA_IMAGES.samaritan.alt, "JHN|6": LUNA_IMAGES.loaves.alt, "MAT|5": LUNA_IMAGES.sermon.alt };
+  var key = id + "|" + n;
+  return Object.prototype.hasOwnProperty.call(alt, key) ? alt[key] : null;
+}
 NTApp.chapterHeadAlt = function (bookId, ch) {
   var id = String(bookId || "").toUpperCase();
   var n = Number(ch);
   if (n !== Math.floor(n) || n < 1) return "";
   var max = BOOK_CHAPTERS[id];
   if (!max || n > max) return "";
-  if (id === "JHN" && n === 5) return LUNA_IMAGES.bethesda.alt;
-  if (id === "LUK" && n === 10) return LUNA_IMAGES.samaritan.alt;
+  var lunaAlt = chapterHeadLunaAlt(id, n);
+  if (lunaAlt !== null) return lunaAlt;
   return id === "JHN" ? (JOHN_HEAD_ALT["JHN" + n] || "") : bookHeadAltText(id, n);
 };
 /* US-041 hand-SVG slice. BLOCKED remainder: EPIC acceptance asks for real
@@ -484,13 +466,24 @@ NTApp.variantArt = function (key) {
 NTApp.variantArtKeys = function () { return Object.keys(VARIANT_ART); };
 /* Named helpers for Luna scenes with no live caller in this file yet:
    parableArt matches the TEACHINGS title "Good Samaritan" (Luke 10:25-37);
-   characterArt matches the CHARACTERS name "Peter" exactly. Both return ""
-   for anything else so callers can use them unguarded. */
+   characterArt matches the CHARACTERS names "Peter"/"Paul" exactly
+   (bare medallion image tag, mirroring batch 1; a future characters caller
+   adds any visible caption, as views-teachings.js does for parableArt);
+   teachingsSpotArt matches the section name "teachings" (or no argument)
+   and returns a <figure> with the same visible caption as chapter heads,
+   since no Teachings caller exists to add one. All return "" for
+   anything else so callers can use them unguarded. */
 NTApp.parableArt = function (title) {
   if (!/good samaritan/i.test(String(title || ""))) return "";
   return lunaImg(LUNA_IMAGES.samaritan, "illo scene-art", "max-width:480px;width:100%;height:auto");
 };
 NTApp.characterArt = function (name) {
-  if (String(name || "").trim().toLowerCase() !== "peter") return "";
-  return lunaImg(LUNA_IMAGES.peterMedallion, "luna-medallion", "width:96px;max-width:100%;height:auto");
+  var n = String(name || "").trim().toLowerCase();
+  if (n === "peter") return lunaImg(LUNA_IMAGES.peterMedallion, "luna-medallion", "width:96px;max-width:100%;height:auto");
+  if (n === "paul") return lunaImg(LUNA_IMAGES.paulMedallion, "luna-medallion", "width:96px;max-width:100%;height:auto");
+  return "";
+};
+NTApp.teachingsSpotArt = function (section) {
+  if (section && String(section).trim().toLowerCase() !== "teachings") return "";
+  return '<figure class="teachings-spot">' + lunaImg(LUNA_IMAGES.teachingsSpot, "illo teachings-spot") + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
 };

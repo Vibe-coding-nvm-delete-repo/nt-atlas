@@ -185,8 +185,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "de52f6d05493a54f513e19747151fde22a617fc650a4ce67e9abdcacc169ad3b",
-    "bytes": 101547,
+    "sha256": "0523ddc4af8c580b5b06da4487bbca96ef8377f008f0f08d202f41a33f73b581",
+    "bytes": 104712,
     "driver": "playwright-chromium"
   },
   "plans-390x844.png": {

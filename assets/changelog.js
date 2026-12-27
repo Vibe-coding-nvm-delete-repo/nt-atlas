@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-46", version: "Real Lighthouse numbers & third Luna batch", date: "Wave 46",
+    bullets: [
+      "Strict recount at this wave: 201 stories done, 27 feasible remainders, 25 blocked by design, tooling blockers cleared.",
+      "Real Lighthouse now runs in the documented local check and both pages fail its targets honestly (slow-phone LCP ~7s, layout shift above budget) — recorded as the performance work queue, with proxy numbers never substituted.",
+      "Social preview images now have a real recorded browser run (578 PNGs within limits), lectionary Old Testament readings link to covered passages, and a third Luna illustration batch ships."
+    ]
+  },
+  {
     id: "wave-45", version: "Full coverage & second Luna batch", date: "Wave 45",
     bullets: [
       "Smoke coverage now spans every view from disk and every view at both phone and desktop sizes (36 exact baselines), so layout regressions are caught wherever they land.",
@@ -81,9 +89,7 @@ var CHANGELOG_ENTRIES = [
   {
     id: "wave-40", version: "Book intros & offline pack", date: "Wave 40",
     bullets: [
-      "Every book page now opens with a full guided introduction (200+ words, drawn from the book's own summary data), and the sitemap is gated to match the generated page manifest exactly.",
-      "The portable data pack ships as a ZIP (USFM, checksums, licence and citation) with per-item ready status, and Diagnostics can verify the pack from cache alone in airplane mode.",
-      "Checker coverage grew: service-worker update simulation and a keyboard-only grading journey in the smoke tests, a documented Lighthouse-proxy measurement run, and a safe prerender-merge tool for publishing clean chapter URLs."
+      "Every book page now opens with a full guided introduction (200+ words, drawn from the book's own summary data), and the sitemap is gated to match the generated page manifest exactly.", "The portable data pack ships as a ZIP (USFM, checksums, licence and citation) with per-item ready status, and Diagnostics can verify the pack from cache alone in airplane mode.", "Checker coverage grew: service-worker update simulation and a keyboard-only grading journey in the smoke tests, a documented Lighthouse-proxy measurement run, and a safe prerender-merge tool for publishing clean chapter URLs."
     ]
   },
   { id: "wave-39", version: "Guardian queue & care scopes", date: "Wave 39",

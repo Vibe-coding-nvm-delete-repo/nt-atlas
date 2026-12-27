@@ -15,12 +15,17 @@
      and there are no external links (offline rule). Where the
      bundled OT-quotes index (NTApp.OT_QUOTES) records an NT passage
      quoting a verse inside the reading's range, the reference is
-     followed by a chip opening that NT passage in this reader
+     followed by chips opening those NT passages in this reader
      (same data-lectionary-open wiring as gospel/epistle); every
      other OT/psalm reference stays plain text labelled
      "(see your Bible)", because this reader contains only the
-     New Testament. NTApp.lectionaryOtTarget(ref) returns that
-     first valid {book,ch,start,end} NT target, or null.
+     New Testament. NTApp.lectionaryOtTargets(ref) returns every
+     distinct valid {book,ch,start,end} NT target in index order;
+     NTApp.lectionaryOtTarget(ref) returns the first, or null.
+   - Cycle: shipped entries carry NO Year A/B/C cycle fields
+     (NTApp.LECTIONARY_CYCLES is ["single"] only), so this file
+     offers no three-year cycle selector rather than inventing
+     RCL readings for years it does not ship.
    - Collects are SHORT ORIGINAL prayers written for this file in
      collect style and labelled "Collect (original)". No Revised
      Common Lectionary collect text is reproduced anywhere here.
@@ -47,6 +52,7 @@
 window.NTApp = window.NTApp || {};
 NTApp.LECTIONARY_EPOCH = "2026-01-04";
 NTApp.LECTIONARY_SEASONS = ["Advent", "Christmas", "Epiphany", "Lent", "Easter", "Ordinary Time"];
+NTApp.LECTIONARY_CYCLES = ["single"];
 NTApp.LECTIONARY = [
   { week: 1, season: "Advent", name: "Advent 1", gospel: { book: "MAT", ch: 1, start: 18, end: 25 }, epistle: { book: "ROM", ch: 13, start: 11, end: 14 }, ot: "Isaiah 2:1-5", psalm: "Psalm 122", collect: "God of the bright dawn, wake us from sleepy habits to watch, pray, and make ready a clean road for your coming. Amen.", theme: "Hope: awake, salvation is near" },
   { week: 2, season: "Advent", name: "Advent 2", gospel: { book: "LUK", ch: 1, start: 68, end: 79 }, epistle: { book: "PHP", ch: 4, start: 4, end: 9 }, ot: "Isaiah 11:1-10", psalm: "Psalm 72:7-19", collect: "Lord of peace, teach our anxious hearts your calm, and turn our worries into grateful prayer. Amen.", theme: "Peace: rejoice, do not be anxious" },
@@ -196,22 +202,30 @@ function lecNtTarget(ntRef) {
   var r = { book: id, ch: q.ch, start: q.vs, end: q.chEnd === q.ch ? q.ve : q.vs };
   return lecValid(r) ? r : null;
 }
-NTApp.lectionaryOtTarget = function (refStr) {
-  var want = lecParseRef(refStr), rows = NTApp.OT_QUOTES || [];
-  if (!want) return null;
+NTApp.lectionaryOtTargets = function (refStr) {
+  var want = lecParseRef(refStr), rows = NTApp.OT_QUOTES || [], out = [], seen = {};
+  if (!want) return out;
   for (var i = 0; i < rows.length; i++) {
     var parts = String(rows[i][1] || "").split(";");
     for (var j = 0; j < parts.length; j++) {
-      if (lecOverlaps(want, lecParseRef(parts[j]))) { var t = lecNtTarget(rows[i][0]); if (t) return t; }
+      if (lecOverlaps(want, lecParseRef(parts[j]))) {
+        var t = lecNtTarget(rows[i][0]);
+        if (!t) continue;
+        var key = t.book + "|" + t.ch + "|" + t.start + "|" + t.end;
+        if (!seen[key]) { seen[key] = 1; out.push(t); }
+      }
     }
   }
-  return null;
+  return out;
+};
+NTApp.lectionaryOtTarget = function (refStr) {
+  return NTApp.lectionaryOtTargets(refStr)[0] || null;
 };
 function lecOtHtml(refStr) {
-  var t = NTApp.lectionaryOtTarget(refStr);
+  var ts = NTApp.lectionaryOtTargets(refStr);
   var safe = NTApp.esc(refStr || "");
-  if (!t) return safe + " <span class='muted'>(see your Bible)</span>";
-  return safe + " " + lecChip(t) + " <span class='muted'>(NT passage quoting it; OT text in your Bible)</span>";
+  if (!ts.length) return safe + " <span class='muted'>(see your Bible)</span>";
+  return safe + " " + ts.map(lecChip).join(", ") + " <span class='muted'>(" + (ts.length > 1 ? "NT passages quoting it" : "NT passage quoting it") + "; OT text in your Bible)</span>";
 }
 function lecRow(entry, current) {
   var title = NTApp.esc(entry.season) + " - " + NTApp.esc(entry.name || entry.theme) + " (Week " + entry.week + ")";
@@ -229,7 +243,7 @@ function lecOfficeRow(entry, current) {
 NTApp.lectionaryHtml = function () {
   var cur = NTApp.lectionaryForDate(), office = NTApp.dailyOfficeForDate();
   return "<div class='card' id='lectionaryCard'><h3>Sunday lectionary - this week</h3>" +
-    "<p class='muted'>A single-year 52-Sunday cycle (Advent, Christmas, Epiphany, Lent, Easter, Ordinary Time) following the Revised Common Lectionary pattern, not the full three-year Lectionary. Gospel and epistle readings open in this reader. Old Testament and psalm readings are references only (no OT text is bundled and there are no external links): where a New Testament passage quotes a verse inside the reading, a chip opens that NT passage; every other OT or psalm reading is marked (see your Bible). Collects are original prayers written for this app, not RCL collect text.</p>" +
+    "<p class='muted'>A single-year 52-Sunday cycle (Advent, Christmas, Epiphany, Lent, Easter, Ordinary Time) following the Revised Common Lectionary pattern, not the full three-year Lectionary. Cycle: single-year only — the shipped data has no Year A/B/C cycle fields, so no three-year cycle selector is offered instead of inventing readings. Gospel and epistle readings open in this reader. Old Testament and psalm readings are references only (no OT text is bundled and there are no external links): where New Testament passages quote a verse inside the reading, chips open those NT passages; every other OT or psalm reading is marked (see your Bible). Collects are original prayers written for this app, not RCL collect text.</p>" +
     lecRow(cur, true) +
     "<p class='muted'>The week shown follows the calendar and cycles every 52 weeks. Tap a New Testament reading, or an Old Testament/psalm NT-quote chip, to open its chapter at the passage.</p>" +
     "<details><summary>All 52 Sundays</summary>" + NTApp.LECTIONARY.map(function (e) { return lecRow(e, e === cur); }).join("") + "</details>" +

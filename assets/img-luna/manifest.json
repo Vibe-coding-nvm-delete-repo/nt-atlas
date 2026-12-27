@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T15:11:59.772Z",
+  "generatedAt": "2026-12-27T16:20:46.124Z",
   "model": "gpt-6-luna low",
   "source": "tools/luna-prompts.json via tools/gen-luna-assets.mjs",
-  "note": "US-182 provenance registry. approved:false until human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review.",
-  "totalBytes": 70956,
-  "totalKB": 69.3,
+  "note": "US-182 provenance registry. approved:false until human review (US-180). Wired as labelled concept illustrations in app slots; approval pending human review.",
+  "totalBytes": 112262,
+  "totalKB": 109.6,
   "assets": [
     {
       "id": "luna-001",
@@ -44,6 +44,40 @@
       "error": ""
     },
     {
+      "id": "luna-017",
+      "slug": "chapter-john1-dawn-light",
+      "us": [
+        "US-185"
+      ],
+      "slot": "chapter-head illustration pilot for John chapter 1 (US-185 pilot book; no chapter-head asset exists yet, dawn light over water for the John 1 light theme)",
+      "file": "assets/img-luna/chapter-john1-dawn-light.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: One large pale dawn semicircle low on a horizon line above three wide accent-blue wavy horizontal water bands, with a single soft triangular light wedge spreading downward from the semicircle onto the water, flat minimal symbolism, centred composition with wide margins on a pale neutral background, wide format, no people, no faces, no text.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 15,
+      "bytes": 7766,
+      "width": 600,
+      "height": 338,
+      "sha256": "606c8ee2efb54631e4894eedb40a9b714876b667b06ca358c3e60a5176d86bd3",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:56:29.081Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
       "id": "luna-007",
       "slug": "cover-luke-road",
       "us": [
@@ -75,6 +109,41 @@
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
       "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
+      "id": "luna-013",
+      "slug": "cover-mark-desert-dawn",
+      "us": [
+        "US-184",
+        "US-191"
+      ],
+      "slot": "book-cover motif thumbnail for Mark (desert dawn, next book in canon order after the batch-2 Matthew cover; Revelation/Luke/Matthew already covered in batches 1-2)",
+      "file": "assets/img-luna/cover-mark-desert-dawn.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: Three wide layered desert dune arcs in pale stone tones with one small accent-blue dawn semicircle low on the horizon behind the dunes and a short straight pale path notch cutting through the nearest dune, flat minimal symbolism, centred composition with generous margins on a pale neutral background, portrait format, no people, no faces, no animals, no text.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 12,
+      "bytes": 2480,
+      "width": 400,
+      "height": 600,
+      "sha256": "9dce9939a393efe86b08cdad61bbe005446ecf4162e35d48bb43f89faef29a0e",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:54:25.702Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
       "status": "generated-pending-review",
       "error": ""
     },
@@ -149,6 +218,40 @@
       "error": ""
     },
     {
+      "id": "luna-018",
+      "slug": "legend-lampstand-motif",
+      "us": [
+        "US-191"
+      ],
+      "slot": "motif legend thumbnail for the lampstand (US-191; named in US-191 alongside dove and scroll, no standalone legend thumbnail exists yet), listed with a one-line meaning once approved",
+      "file": "assets/img-luna/legend-lampstand-motif.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A simple seven-branched lampstand made of one central vertical stem, three curved branch arcs on each side, small horizontal cup marks at the branch ends and one small accent-blue teardrop flame shape above the centre cup only, flat minimal geometric symbolism, centred composition with generous margins on a pale neutral background, square format, no text, no letters, no faces.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 8,
+      "bytes": 3854,
+      "width": 320,
+      "height": 320,
+      "sha256": "acc4cc9e3570addf1daf997b8caa8979777c5c392f663f0e0fc23b268ba6d53a",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:57:01.726Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
       "id": "luna-003",
       "slug": "manuscript-mark-pages-concept",
       "us": [
@@ -182,6 +285,41 @@
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
       "licence": "AI concept placeholder via gpt-6-luna low; US-041 acceptance needs a licensed facsimile; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
       "status": "skipped-existing",
+      "error": ""
+    },
+    {
+      "id": "luna-015",
+      "slug": "medallion-john-eagle",
+      "us": [
+        "US-187",
+        "US-191"
+      ],
+      "slot": "character medallion avatar motif for John (eagle wings, next major character after Peter net and Paul road in batches 1-2), initials are added by the UI text fallback, not baked into the image",
+      "file": "assets/img-luna/medallion-john-eagle.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A circular medallion containing a simple abstract eagle shown only as two symmetric curved wing arcs spreading from one small accent-blue diamond body shape, no head, no beak, no eye and no face detail, flat minimal icon inside a thin ring, pale neutral background, centred, square format, no text, no letters, no figure.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 8,
+      "bytes": 4070,
+      "width": 320,
+      "height": 320,
+      "sha256": "d5abab3e990180373953cd812ddd947f20bdaf095403b1b9b4ee60690b30fc1a",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:55:27.747Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; symbolic motif only, not a claimed portrait; pending human review (US-180); not wired into views yet",
+      "status": "generated-pending-review",
       "error": ""
     },
     {
@@ -291,6 +429,40 @@
       "error": ""
     },
     {
+      "id": "luna-014",
+      "slug": "scene-gethsemane-garden",
+      "us": [
+        "US-186"
+      ],
+      "slot": "reusable scene illustration for Gethsemane (the last scene named in US-186; Sermon on the Mount, Good Samaritan and loaves and fishes already covered), reused across Read/Teachings/Plans once approved",
+      "file": "assets/img-luna/scene-gethsemane-garden.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: Three simple olive trees made of short curved trunk arcs topped with flat round canopy circles standing behind one low horizontal stone wall band, a narrow pale path leading toward the trees, and one small accent-blue cloaked figure seen from behind kneeling beside the path with no face visible, flat minimal scene symbolism on a pale neutral background with wide margins, wide format, no text.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 20,
+      "bytes": 6600,
+      "width": 800,
+      "height": 450,
+      "sha256": "8e0fb944a5eff8c08cf1ee7549f27b3681547155fe9b5305924122359037e2be",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:54:55.464Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
       "id": "luna-005",
       "slug": "scene-good-samaritan-road",
       "us": [
@@ -332,7 +504,7 @@
       ],
       "slot": "reusable scene illustration for loaves and fishes (named in US-186), reused across Read/Teachings/Plans once approved",
       "file": "assets/img-luna/scene-loaves-and-fishes.webp",
-      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A simple woven basket shown as a flat trapezoid with five round oval loaves in a row on top and two small accent-blue fish silhouettes beside the basket, flat minimal symbolism on a pale neutral background with wide margins, centred composition, wide format, no people, no faces, no text.",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: Five large golden-brown round loaves with thick dark-brown outlines and diagonal score slashes on top, clearly visible and filling the centre of the frame, arranged in a row on a dark teal and cream woven cloth inside a brown woven basket shown as a flat trapezoid below them, and two teal fish silhouettes with dark outlines beside the basket, warm golden-brown and teal colours with strong contrast against the pale background, every loaf and fish shape bold and readable at thumbnail size, absolutely no white or pale loaves and no pale-on-white subject, flat minimal symbolism, centred composition, wide format, no people, no faces, no text.",
       "palette": [
         "#f5f5f7",
         "#ffffff",
@@ -345,12 +517,12 @@
       ],
       "targetFormat": "webp",
       "budgetKB": 20,
-      "bytes": 5576,
+      "bytes": 19048,
       "width": 800,
-      "height": 450,
-      "sha256": "fda4788ad059210dbab3fd7d0b309e587dd3e20b8df6d54c22e40ee798456c06",
+      "height": 410,
+      "sha256": "196bce8ed68f9666b6ed878457ec73c17522b59d962d4f3ce384c016dc7a7aa6",
       "model": "gpt-6-luna low",
-      "generatedAt": "2026-12-27T15:10:30.672Z",
+      "generatedAt": "2026-12-27T16:20:13.456Z",
       "approved": false,
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
@@ -389,6 +561,40 @@
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
       "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
+      "id": "luna-016",
+      "slug": "spot-parallels-two-columns",
+      "us": [
+        "US-188"
+      ],
+      "slot": "section-spot illustration for the Parallels tab (US-188; first tab named in US-188 not yet covered, Teachings spot was batch 2), to be unique per tab once approved",
+      "file": "assets/img-luna/spot-parallels-two-columns.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: Two tall simple pale column rectangles standing side by side with one accent-blue arc bridging their tops and two small matching accent-blue dots aligned at the same height on each column, flat minimal geometric symbolism, centred composition with wide margins on a pale neutral background, wide format, no text, no letters, no faces.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 15,
+      "bytes": 3064,
+      "width": 600,
+      "height": 338,
+      "sha256": "3beebab4c880e61200c7a77d9348bb79633631dc23a171baa06f3dd188bdb144",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:55:58.466Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
       "status": "generated-pending-review",
       "error": ""
     },
