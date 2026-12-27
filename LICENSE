@@ -1,18 +1,37 @@
-NT Atlas — licence status
+NT Atlas — licence status (US-249)
 
-All rights reserved by the NT Atlas maintainers unless a file states
-otherwise. No licence is granted for the bundled texts beyond their own
-terms (see NOTICE). A public licence (e.g. MIT for code) may be adopted
-by the maintainers; until filed here, do not redistribute.
+Licence selection pending maintainer decision.
 
-Copyright in the NT Atlas original notes, study data and code belongs
-to the NT Atlas maintainers. Third-party texts bundled with this
-project remain under their own terms, as inventoried in NOTICE: in
-particular the Berean Standard Bible text is free to copy and share as
-bundled [BSB-2020], and the King James Version wording used in the
-Compare pilot is public domain [KJV-1611]. Nothing in this file grants
-rights in those texts beyond their own terms.
+No licence is granted yet for the NT Atlas code, notes, study data or
+other original material in this repository, beyond the bundled
+third-party terms inventoried in NOTICE. Until a licence is filed in
+this file, this file grants nothing: all rights reserved by the NT
+Atlas maintainers. Do not copy, redistribute, modify or sublicense
+the code or data on the assumption that rights exist, and do not
+treat hosting, viewing or downloading the app as a licence grant.
 
-Choosing a public licence is a decision for the maintainers. Until
-such a licence is filed here, this file records the safe default — all
-rights reserved — and grants nothing.
+Third-party material keeps its own terms (see NOTICE for the full
+inventory, and the source records in assets/bibliography.js —
+NTApp.BIBLIOGRAPHY and NTApp.DATA_PACK — and assets/notices.js):
+
+- Berean Standard Bible text [BSB-2020]: "Free to copy and share as
+  bundled"; for wider reuse, check the publisher's terms.
+- King James Version pilot verses [KJV-1611]: public-domain wording,
+  Compare pilot only; the full KJV text is not bundled.
+- Strong's G-numbers [STR-1890]: reference keys only.
+- Revised Common Lectionary pattern [LEC-RCL]: pattern credit only;
+  no RCL text is reproduced.
+
+Nothing in this file grants rights in those materials beyond their
+own terms.
+
+What the maintainers must still decide (nothing below is chosen):
+1. Whether to publish the code under a public licence at all, and if
+   so, which licence text, version and copyright notice to file here.
+2. Whether the original notes and study data [NTA-2026] receive the
+   same licence as the code or a separate licence, and on what terms.
+3. How each bundled third-party text must be credited and passed
+   through on any redistribution, per its own terms in NOTICE.
+
+Until those decisions are filed here, the safe default stands: all
+rights reserved, and this file grants nothing.

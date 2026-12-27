@@ -5,6 +5,10 @@
    and wire buttons (ids ntCopyDiagBtn, ntDownloadDiagBtn, ntEraseAllBtn are
    already in the panel HTML; data-card buttons elsewhere may call
    NTApp.copyDiagnostics() / NTApp.downloadDiagnostics() / NTApp.eraseAllData()).
+   US-221 evidence pack: NTApp.buildEvidencePack() / NTApp.downloadEvidencePack()
+   and button #ntEvidencePackBtn. That button self-wires by delegation at the
+   bottom of this file, so do NOT also add it to the views-missing.js wiring
+   list (downloadEvidencePack also ignores repeat calls within 800ms).
    Privacy rule for this file: the bundle carries counts, sizes and device
    facts ONLY. It never copies the text of notes, chapter notes, prayers,
    journal or mnemonics, and it never fetches anything (no network): the
@@ -229,6 +233,139 @@ NTApp.downloadDiagnostics = function () {
   }
 };
 
+/* US-221: downloadable evidence pack for an IT/procurement reviewer.
+   JSON shape: generatedAt, app (name/version/buildId/dataPack), storageKeys
+   (every known or present nt-atlas key with purpose, size in chars and entry
+   count), storeSummary (counts only), settings (ui snapshot only), checks
+   (diagnostics-checks API result when one exists, else null), network,
+   updateMechanism and licence. Counts, sizes and device facts ONLY: note,
+   prayer, journal and mnemonic text is never read out, exactly as US-199. */
+function dgBuildInfo() {
+  if (typeof NTApp.BUILD_ID === "string" && NTApp.BUILD_ID) return { buildId: NTApp.BUILD_ID, source: "NTApp.BUILD_ID" };
+  try {
+    if (typeof BUILD_ID === "string" && BUILD_ID) return { buildId: BUILD_ID, source: "global BUILD_ID (sw.js)" };
+  } catch (e) { /* fall through to the data-pack version */ }
+  var pack = NTApp.DATA_PACK || {};
+  if (pack.version != null && String(pack.version)) return { buildId: null, source: "NTApp.DATA_PACK.version (service-worker BUILD_ID is not exposed to the page)" };
+  return { buildId: null, source: "not exposed to the page (no BUILD_ID or DATA_PACK version exposed)" };
+}
+function dgUiSnapshot() {
+  var ui = (NTApp.S && NTApp.S.ui) || {};
+  var out = { font: dgSafePref(ui.font), theme: dgSafePref(ui.theme), size: dgSafePref(ui.size) };
+  ["newLimit", "reviewLimit", "weeklyGoal", "comebackCap"].forEach(function (k) {
+    if (typeof ui[k] === "number" && isFinite(ui[k])) out[k] = ui[k];
+  });
+  if (typeof ui.comeback === "boolean") out.comeback = ui.comeback;
+  return out;
+}
+function dgStorageInventory() {
+  var seen = {}, keys = [];
+  DG_KNOWN_KEYS.forEach(function (e) { seen[e.key] = 1; keys.push(e.key); });
+  dgOwnKeys().forEach(function (k) { if (!seen[k]) keys.push(k); });
+  return keys.map(function (k) {
+    var size = dgSizeOf(k);
+    return { key: k, purpose: dgPurposeOf(k), present: size != null, sizeChars: size, entries: dgEntryCount(k) };
+  });
+}
+function dgLicenceInfo() {
+  var pack = NTApp.DATA_PACK;
+  if (!pack || !Array.isArray(pack.includes)) return null;
+  return pack.includes.map(function (g) {
+    return { group: String((g && g.group) || "unknown"), licence: String((g && g.licence) || "unknown") };
+  });
+}
+function dgChecksResult() {
+  var names = ["diagnosticsChecks", "runDiagnosticsChecks", "runChecks"];
+  for (var i = 0; i < names.length; i++) {
+    if (typeof NTApp[names[i]] !== "function") continue;
+    try {
+      var r = NTApp[names[i]]();
+      if (r && typeof r.then === "function") return { source: names[i], result: null, note: "checks API returned a promise; result not awaited" };
+      return { source: names[i], result: r === undefined ? null : r };
+    } catch (e) { return { source: names[i], result: null, error: "checks API failed" }; }
+  }
+  return null;
+}
+NTApp.buildEvidencePack = function () {
+  var build = dgBuildInfo(), cnt = dgStoreCounts(), pack = NTApp.DATA_PACK || {};
+  return {
+    pack: "NT Atlas evidence pack",
+    story: "US-221",
+    generatedAt: new Date().toISOString(),
+    contains: "build/version, storage inventory, counts and ui settings only — no notes, prayers or journal text",
+    app: {
+      name: "NT Atlas",
+      version: dgVersion(),
+      buildId: build.buildId,
+      buildIdSource: build.source,
+      dataPack: {
+        name: pack.name != null ? String(pack.name) : "unknown",
+        version: pack.version != null ? String(pack.version) : "unknown"
+      }
+    },
+    storageKeys: dgStorageInventory(),
+    storeSummary: {
+      cards: cnt.cards,
+      favs: cnt.favs,
+      prayers: cnt.prayers,
+      readChapters: cnt.readChapters,
+      bookmarks: dgEntryCount("nt-atlas-bookmarks-v1"),
+      highlights: dgEntryCount("nt-atlas-highlights-v1"),
+      mnemonics: dgEntryCount("nt-atlas-mnemonics")
+    },
+    settings: dgUiSnapshot(),
+    checks: dgChecksResult(),
+    storageErrorState: dgErrorState(),
+    network: {
+      outboundRequests: "none initiated by the app (no analytics, no tracking; works fully offline after load)",
+      accounts: "none",
+      subprocessors: "none"
+    },
+    updateMechanism: "Service-worker BUILD_ID cache versioning (sw.js): a new worker waits until the reader accepts the in-app update prompt, then activates and deletes old caches.",
+    licence: dgLicenceInfo()
+  };
+};
+var dgLastEvidenceAt = 0;
+NTApp.downloadEvidencePack = function () {
+  var now = Date.now();
+  if (now - dgLastEvidenceAt < 800) return true;
+  try {
+    if (typeof document === "undefined" || typeof Blob === "undefined" || typeof URL === "undefined") {
+      dgToast("Download unavailable in this browser.");
+      return false;
+    }
+    dgLastEvidenceAt = now;
+    var blob = new Blob([JSON.stringify(NTApp.buildEvidencePack(), null, 2)], { type: "application/json;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "nt-atlas-evidence-pack.json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    dgToast("Evidence pack downloaded (no notes or prayers in it).");
+    return true;
+  } catch (e) {
+    dgToast("Download failed in this browser.");
+    return false;
+  }
+};
+/* The evidence button lives in panel HTML rendered by other files, so wire
+   it by delegation here instead of relying on the views-missing.js list. */
+var dgEvidenceWired = false;
+function dgWireEvidenceBtn() {
+  if (dgEvidenceWired || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+  dgEvidenceWired = true;
+  document.addEventListener("click", function (ev) {
+    var t = ev && ev.target;
+    var btn = null;
+    if (t && typeof t.closest === "function") btn = t.closest("#ntEvidencePackBtn");
+    else if (t && t.id === "ntEvidencePackBtn") btn = t;
+    if (btn) NTApp.downloadEvidencePack();
+  });
+}
+dgWireEvidenceBtn();
+
 /* US-201: removes every nt-atlas* localStorage key (and nothing else).
    Returns how many keys were removed. Other in-memory copies in already
    loaded modules can re-save on the next edit, so the toast asks for a
@@ -288,5 +425,8 @@ NTApp.privacyPanelHtml = function () {
     "<pre id='ntDiagPreview' style='white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto'>" + dgEsc(NTApp.buildDiagnostics()) + "</pre>" +
     "<p><button type='button' id='ntCopyDiagBtn' data-action='copy-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Copy diagnostics</button> " +
     "<button type='button' id='ntDownloadDiagBtn' data-action='download-diagnostics' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Download diagnostics</button></p>" +
+    "<h4>Evidence pack (US-221)</h4>" +
+    "<p>For an IT or procurement reviewer: a JSON pack with the build/version, every storage key and its size, store counts, ui settings, network/account status, update mechanism and content licences. Counts and sizes only — no notes, prayers or journal text.</p>" +
+    "<p><button type='button' id='ntEvidencePackBtn' data-action='download-evidence-pack' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Download evidence pack</button></p>" +
     "</div>";
 };

@@ -39,6 +39,13 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-30", version: "ePub export, evidence pack & project docs", date: "Wave 30",
+    bullets: [
+      "Export the current book as an ePub for your ebook reader (headings, summaries and your chapter notes included; private notes stay out unless you include them), and download an evidence pack (storage inventory, counts and settings — never your notes or prayers) for support.",
+      "Every backup and import now states its scope plainly: backups cover all profiles; imports restore per profile (merge keeps your active profile, replace switches to the backup's active profile and warns about profiles it drops). LICENSE and NOTICE files document what is bundled and that the project licence choice is still the maintainer's to make; the ethics charter, code of conduct, contributing guide and credits registry are published."
+    ]
+  },
+  {
     id: "wave-29", version: "Care plans, guest sessions & full quiz coverage", date: "Wave 29",
     bullets: [
       "Care: pick a situation (grief, anxiety, illness, loneliness and more) to generate a care plan with passages and reasons, an opening line, listening questions and a printable participant page; dated check-in intentions can be completed or snoozed and surface when due.",

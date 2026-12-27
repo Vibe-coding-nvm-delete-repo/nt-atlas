@@ -1,55 +1,129 @@
-NT Atlas — NOTICE inventory
+NT Atlas — NOTICE inventory (US-249)
 
-This file inventories every bundled text, font and image class in NT
-Atlas with its licence position, so that reuse rights are unambiguous
-and no restricted asset ships unrecorded (US-249). Wording below
-matches the source records in assets/bibliography.js (NTApp.BIBLIOGRAPHY
-and NTApp.DATA_PACK) and the reader notices in assets/notices.js.
-Stable citation ids are given in brackets.
+This file inventories the bundled text, font and image classes in NT
+Atlas that have been mapped to a row below, with its licence position,
+so that reuse rights are as unambiguous as those rows allow. It does
+not guarantee that every bundled asset is mapped: anything without a
+row is licence-choice-pending under row 10, and no restricted asset
+should be assumed cleared merely because it ships. Wording below
+matches the source records in assets/bibliography.js
+(NTApp.BIBLIOGRAPHY and
+NTApp.DATA_PACK) and the reader notices in assets/notices.js; quoted
+phrases are those sources' own words. Stable citation ids are given
+in brackets. Where the repository states authorship or origin but no
+reuse licence, the row is marked licence-choice-pending — nothing is
+invented here, and no rights should be assumed (see LICENSE).
 
 1. Reader text — Berean Standard Bible (BSB) [BSB-2020]
    Bundled New Testament text (assets/nt-data.js), generated from the
    BSB USFX via eBible.org/open-bibles; NA28-based Greek text, 7,941
-   verses. Free to copy and share as bundled; for wider reuse, check
-   the publisher's terms.
+   verses. Source record: "Free to copy and share as bundled - cite
+   this id for the wording used." Reader notice adds: "for wider
+   reuse, check the publisher's terms."
 
 2. Compare pilot verses — King James Version (KJV) [KJV-1611]
-   Public-domain KJV wording for a handful of key verses in the
-   Compare pilot (assets/translations-compare.js) only. The full KJV
-   text is not bundled and is not the reader text.
+   "Public-domain KJV wording for a handful of key verses in the
+   Compare pilot (assets/translations-compare.js) only; the full KJV
+   text is not bundled and is not the reader text."
 
 3. Greek word keys — Strong's numbering [STR-1890]
-   Greek terms are keyed by Strong's G-numbers, with
+   "Greek terms are keyed by Strong's G-numbers with
    transliteration/gloss alignment (assets/greek-occurrences.js, cf.
-   meta.js GREEK), used as reference keys (data keys) only. Only the
-   numbering/alignment is Strong's-derived; definitions and notes in
-   this app are its own wording.
+   meta.js GREEK). Only the numbering/alignment is Strong's-derived;
+   definitions and notes here are this app's own wording." Reader
+   notice: "Greek terms use Strong's G-numbers as reference keys only."
 
 4. Original notes, study data and code — NT Atlas [NTA-2026]
-   This app's own verse notes, chapter summaries and study data,
-   keyed by passage (e.g. JHN|3|16), and the app code: original short
-   wording by the NT Atlas maintainers, all rights reserved (see
-   LICENSE). The notes are informed by the commentaries named per
-   book — credited, not copied [COM-TRAD] — and cite with the
-   data-pack version (NTApp.DATA_PACK.version); wording may be
-   revised between versions, so record the version with any quotation.
+   "This app's own verse notes, chapter summaries and study data,
+   keyed by passage (e.g. JHN|3|16). Cite with the data-pack version
+   (NTApp.DATA_PACK.version): wording may be revised between
+   versions, so record the version with any quotation." Author of
+   record: "NT Atlas maintainers". Licence-choice-pending: the
+   repository records original authorship but states no licence for
+   reusing this material; see LICENSE.
 
-5. Publisher links — outbound references only
-   Links to publisher sites (only when turned on in the app) are
-   outbound navigation to the publisher's own site, under its own
-   terms. No ESV, NRSVue or other publisher text is fetched into this
-   app or ships in this repository.
+5. Named commentaries behind the notes [COM-TRAD]
+   Per-book scholar lines and reading lists name real commentaries
+   (e.g. Carson, Keener, Fee, France, Moo, Bock, Beale). Source
+   record: "Summaries and one-line notes in this app are original
+   short wording informed by those traditions; they do not copy
+   commentary text. Check the originals before teaching or
+   publishing." Reader notice: "informed by the commentaries named
+   per book — credited, not copied."
 
 6. Lectionary pattern credit [LEC-RCL]
-   The Sunday pilot (assets/lectionary.js) follows the Revised Common
-   Lectionary pattern for its NT gospel/epistle readings only. This
-   is a pattern credit, not reproduced RCL text; OT/psalm/collect
-   readings are not included in this NT-only reader.
+   "The Sunday pilot (assets/lectionary.js) follows the Revised
+   Common Lectionary pattern for its NT gospel/epistle readings
+   only. It is a pattern credit, not reproduced RCL text; OT/psalm/
+   collect readings are not included in this NT-only reader."
 
-7. Fonts and icons — system fonts, self-drawn icons
+7. Publisher links — outbound references only
+   "Links to publisher sites (only when you turn them on) are
+   outbound navigation only; no ESV, NRSVue or other publisher text
+   ships in this app." Linked sites remain under their own terms.
+
+8. Fonts and icons — system fonts, self-drawn icons
    No third-party font or icon files are bundled. Text renders in
    system font stacks named in assets/style.css (e.g. -apple-system,
    "Segoe UI", Georgia, Verdana); there is no @font-face webfont.
    Icons are the app's own inline SVG set (assets/icons.js, 24x24
-   stroke style) plus the app's own icon image files; no third-party
-   icon files ship in this repository.
+   stroke style) plus the app's own icon image files (assets/icon.svg
+   and the PNGs generated from it by tools/make-icons.mjs).
+   Licence-choice-pending for reuse, as with other original material.
+
+9. Data-pack file map (NTApp.DATA_PACK, assets/bibliography.js)
+   text: assets/nt-data.js — "Berean Standard Bible text; free to
+     copy/share as bundled [BSB-2020]."
+   verse-notes: assets/verse-notes-gospels.js, assets/verse-notes-
+     acts.js, assets/verse-notes-paul.js, assets/verse-notes-paul2.js,
+     assets/verse-notes-hebrews.js, assets/verse-notes-revelation.js —
+     "NT Atlas original wording, informed by named commentaries
+     [COM-TRAD, NTA-2026]."
+   ot-quotes-and-cross-refs: assets/ot-quotes.js, assets/ot-quote.js,
+     assets/cross-refs.js — "NT Atlas original notes keyed by
+     passage [NTA-2026]."
+   translation-pilot: assets/translations-compare.js — "King James
+     Version pilot verses only; public domain [KJV-1611]."
+   glossary-and-lexicon: assets/glossary-terms.js, assets/lexicon.js,
+     assets/greek-occurrences.js — "Own wording; Strong's G-numbers
+     used as reference keys only [STR-1890]."
+   lectionary: assets/lectionary.js — "Pattern credit: Revised
+     Common Lectionary pattern, NT readings only; no RCL text
+     reproduced [LEC-RCL]."
+   bibliography: assets/bibliography.js — "Structured records in
+     this file; per-book notes above are original [COM-TRAD]."
+
+10. Anything not mapped above — licence-choice-pending
+    Bundled material with no row in this inventory has no recorded
+    licence and no licence is granted for it (see LICENSE). US-249
+    acceptance requires every bundled asset to map to a NOTICE row;
+    until a maintainer maps it here, treat it as unlicensed and do
+    not redistribute it.
+
+11. Decorative illustrations — assets/illustrations.js
+    "Decorative inline SVG illustrations (geometric, minimal)" plus,
+    for John 1-21, "small original geometric motif[s]" in the same
+    stroke style. The file states "Books other than JHN, and chapters
+    outside 1-21, return \"\" so the Reader shows no art rather than
+    borrowed art." This app's own artwork: licence-choice-pending
+    for reuse, as with other original material (see LICENSE).
+
+12. Ancient witnesses — assets/ancient-excerpts.js
+    Header honesty rule: q:"excerpt" "means the wording is condensed
+    from a public-domain translation (Whiston for Josephus, Church
+    and Brodribb for Tacitus, older public-domain renderings for
+    Pliny), lightly modernized here; some sentences are shortened - it
+    is not a fresh word-for-word critical translation, and no
+    quotation marks are used." q:"paraphrase" "means the summary
+    in modern plain English is this app's own wording. A paraphrase
+    is never presented as a verbatim quote from the ancient author."
+    Excerpts reuse public-domain translations as described;
+    paraphrases are original wording, licence-choice-pending.
+
+13. Hymn and song index — assets/hymns.js
+    "Licence-safe by construction: this file carries only titles, tune
+    names, passage references and short theme labels written for this
+    index. It carries no song lyrics, no chord charts and no external
+    links, so it works fully offline and reproduces no restricted
+    text." Titles/tunes/refs are reference data; the theme labels are
+    this app's own wording, licence-choice-pending for reuse.
