@@ -77,7 +77,7 @@ function loadAppData() {
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-difficult.js", "assets\\views-speeches.js", "assets\\views-map.js", "assets\\views-bookmarks.js", "assets\\views-trails.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\argument-outlines.js", "assets\\background-cards.js", "assets\\bibliography.js", "assets\\greek-occurrences.js", "assets\\ancient-excerpts.js", "assets\\difficult-passages.js", "assets\\textual-variants.js", "assets\\theme-trails.js", "assets\\evangelist-uniques.js", "assets\\paul-chronology.js", "assets\\acts-speeches.js", "assets\\allusions.js", "assets\\cross-refs.js", "assets\\places-map.js", "assets\\evangelist-itineraries.js", "assets\\character-arcs.js", "assets\\genealogies.js", "assets\\goto-resolve.js", "assets\\lexicon.js", "assets\\highlights.js", "assets\\bookmarks.js", "assets\\views-notes.js"]) {
+    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-difficult.js", "assets\\views-speeches.js", "assets\\views-map.js", "assets\\views-bookmarks.js", "assets\\views-trails.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\argument-outlines.js", "assets\\background-cards.js", "assets\\bibliography.js", "assets\\greek-occurrences.js", "assets\\ancient-excerpts.js", "assets\\difficult-passages.js", "assets\\textual-variants.js", "assets\\theme-trails.js", "assets\\evangelist-uniques.js", "assets\\paul-chronology.js", "assets\\acts-speeches.js", "assets\\allusions.js", "assets\\cross-refs.js", "assets\\places-map.js", "assets\\evangelist-itineraries.js", "assets\\character-arcs.js", "assets\\genealogies.js", "assets\\goto-resolve.js", "assets\\lexicon.js", "assets\\highlights.js", "assets\\bookmarks.js", "assets\\focus-mode.js", "assets\\reading-ruler.js", "assets\\verse-range.js", "assets\\verse-actions.js", "assets\\citation.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -130,7 +130,7 @@ function checkIndex() {
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/quote-tiers.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
-    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/textual-variants.js", "assets/theme-trails.js", "assets/evangelist-uniques.js", "assets/paul-chronology.js", "assets/acts-speeches.js", "assets/allusions.js", "assets/cross-refs.js", "assets/places-map.js", "assets/evangelist-itineraries.js", "assets/character-arcs.js", "assets/genealogies.js", "assets/goto-resolve.js", "assets/lexicon.js", "assets/highlights.js", "assets/bookmarks.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/textual-variants.js", "assets/theme-trails.js", "assets/evangelist-uniques.js", "assets/paul-chronology.js", "assets/acts-speeches.js", "assets/allusions.js", "assets/cross-refs.js", "assets/places-map.js", "assets/evangelist-itineraries.js", "assets/character-arcs.js", "assets/genealogies.js", "assets/goto-resolve.js", "assets/lexicon.js", "assets/highlights.js", "assets/bookmarks.js", "assets/focus-mode.js", "assets/reading-ruler.js", "assets/verse-range.js", "assets/verse-actions.js", "assets/citation.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
     "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-difficult.js", "assets/views-speeches.js", "assets/views-map.js", "assets/views-bookmarks.js", "assets/views-trails.js", "assets/views-terms.js", "assets/shortcuts.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
@@ -426,6 +426,15 @@ function checkWave8(app) {
   var bad = w8StoreOk(app);
   if (!bad) pass("wave8 stores: highlight/bookmark toggle round-trips in sandbox");
 }
+function checkWave9(app) {
+  var bad = 0;
+  if (typeof app.wireVerseActionsSheet !== "function" || typeof app.setRuler !== "function" || typeof app.buildCitation !== "function" || typeof app.toggleFocusMode !== "function") { fail("wave9 APIs missing"); return 1; }
+  var cit = app.buildCitation("JHN", 3, 16, 18);
+  if (!cit || cit.indexOf("John 3:16") < 0) { fail("wave9 citation build failed"); bad++; }
+  if (!app.stripHtml || app.stripHtml("<b>x</b>") !== "x") { fail("wave9 stripHtml failed"); bad++; }
+  if (!bad) pass("wave9 APIs: citation builder + stripHtml, sheet/ruler/focus present");
+  return bad;
+}
 function checkNewData(app) {
   checkSummaries(app);
   checkCharacters(app);
@@ -439,6 +448,7 @@ function checkNewData(app) {
   checkWave6(app);
   checkWave7(app);
   checkWave8(app);
+  checkWave9(app);
   checkHeadings(app);
 }
 console.log("== References ==");

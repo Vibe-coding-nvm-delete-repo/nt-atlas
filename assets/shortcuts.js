@@ -51,7 +51,7 @@ function moveByKey(list, e) {
   if (e.key === "Home") return focusVerseAt(list, 0);
   if (e.key === "End") return focusVerseAt(list, list.length - 1);
   if (e.key === "PageDown") return focusVerseAt(list, cur + PAGE_STEP);
-  if (e.key === "PageUp") return focusVerseAt(list, (cur < 0 ? PAGE_STEP : cur) - PAGE_STEP);
+  if (e.key === "PageUp") return cur < 0 ? false : focusVerseAt(list, cur - PAGE_STEP);
   return false;
 }
 function isNavKey(key) {
@@ -96,6 +96,8 @@ NTApp.shortcutsDialogHtml = function () {
     ["PageDown", "Reader: move 10 verses forward"],
     ["PageUp", "Reader: move 10 verses back"],
     ["g", "Reader: go to the go-to-verse / find box"],
+    ["Shift+click / Shift+Arrows", "Reader: select a verse range to copy or print"],
+    ["Long-press / Shift+Enter", "Reader: verse actions (copy, highlight, bookmark)"],
     ["/", "Search: jump to search and focus the search box"],
     ["ArrowLeft / ArrowRight, Home, End (tab bar)", "Move between tabs; first / last tab"],
     ["?", "Show or hide this shortcuts dialog"],

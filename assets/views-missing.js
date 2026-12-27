@@ -54,7 +54,19 @@ function dataCard() {
     "<div class='row'><button type='button' class='btn' id='importConfirm'>Confirm import</button>" +
     "<button type='button' class='btn' id='importCancel'>Cancel</button></div></div>" +
     "<p class='muted' id='dataMsg' aria-live='polite'></p>" +
-    "<p><button type='button' class='btn' id='importUndo' hidden>Undo last import</button></p>");
+    "<p><button type='button' class='btn' id='importUndo' hidden>Undo last import</button></p>" +
+    "<h4>Copy citation for a passage</h4>" +
+    "<p class='muted'>Clean plain text for handouts: the passage with verse numbers, its section notes, chapter context and named sources — no app navigation markup.</p>" +
+    "<div class='row'><label>Book <select id='citBook' aria-label='Citation book'>" + citBookOptions() + "</select></label> " +
+    "<label>Chapter <input type='number' id='citCh' min='1' value='3' style='width:4.5em' aria-label='Citation chapter'></label> " +
+    "<label>Verses <input type='number' id='citStart' min='1' value='16' style='width:4.5em' aria-label='Citation first verse'>–" +
+    "<input type='number' id='citEnd' min='1' value='18' style='width:4.5em' aria-label='Citation last verse'></label> " +
+    "<label class='muted'><input type='checkbox' id='citNotes' checked> Include notes</label> " +
+    "<label class='muted'><input type='checkbox' id='citContext' checked> Include context</label> " +
+    "<label class='muted'><input type='checkbox' id='citSources' checked> Include sources</label></div>" +
+    "<div class='row'><button type='button' class='btn' id='citCopy'>Copy citation</button>" +
+    "<button type='button' class='btn' id='citDownload'>Download citation (.txt)</button></div>" +
+    "<p><textarea id='citPreview' readonly rows='10' style='width:100%' aria-label='Citation preview' placeholder='Choose a passage above to preview the citation.'></textarea></p>");
 }
 NTApp.renderMissing = function () {
   var el = document.getElementById("view-missing");
@@ -363,8 +375,78 @@ function wireImport(el, msg) {
     });
   });
 }
+function citBookOptions() {
+  var books = NTApp.BOOKS || [{ id: "JHN", name: "John" }];
+  return books.map(function (b) {
+    return "<option value='" + b.id + "'" + (b.id === "JHN" ? " selected" : "") + ">" + NTApp.esc(b.name) + "</option>";
+  }).join("");
+}
+function citValues(el) {
+  function num(sel) { var n = el.querySelector(sel); return n ? Number(n.value) : NaN; }
+  function checked(sel) { var n = el.querySelector(sel); return !!(n && n.checked); }
+  var bookEl = el.querySelector("#citBook");
+  return {
+    book: bookEl ? bookEl.value : "",
+    ch: num("#citCh"), start: num("#citStart"), end: num("#citEnd"),
+    opts: { notes: checked("#citNotes"), context: checked("#citContext"), sources: checked("#citSources") }
+  };
+}
+function ensureCitation(el, msg, cb) {
+  if (NTApp.buildCitation) { cb(); return; }
+  el._citQueue = el._citQueue || [];
+  el._citQueue.push(cb);
+  if (el.dataset.citLoading) return;
+  el.dataset.citLoading = "1";
+  var s = document.createElement("script");
+  s.src = "assets/citation.js";
+  s.onload = function () {
+    var q = el._citQueue || [];
+    el._citQueue = [];
+    q.forEach(function (fn) { fn(); });
+  };
+  s.onerror = function () { msg.textContent = "Citation export failed to load. Check your connection and reload."; };
+  document.body.appendChild(s);
+}
+function rebuildCitPreview(el, msg) {
+  var v = citValues(el);
+  var text = NTApp.buildCitation(v.book, v.ch, v.start, v.end, v.opts);
+  el.querySelector("#citPreview").value = text || "";
+  ["#citCh", "#citStart", "#citEnd"].forEach(function (sel) { var f = el.querySelector(sel); if (f) { if (text) f.removeAttribute("aria-invalid"); else f.setAttribute("aria-invalid", "true"); } });
+  if (!text) msg.textContent = "Enter a valid passage (that chapter and verses exist) to build a citation.";
+  return text;
+}
+function wireCitation(el, msg) {
+  function refresh() {
+    ensureCitation(el, msg, function () {
+      if (rebuildCitPreview(el, msg) && msg.textContent.indexOf("Enter a valid passage") === 0) msg.textContent = "";
+    });
+  }
+  ["#citBook", "#citCh", "#citStart", "#citEnd", "#citNotes", "#citContext", "#citSources"].forEach(function (sel) {
+    var f = el.querySelector(sel);
+    if (f) { f.addEventListener("input", refresh); f.addEventListener("change", refresh); }
+  });
+  el.querySelector("#citCopy").addEventListener("click", function () {
+    ensureCitation(el, msg, function () {
+      var v = citValues(el);
+      NTApp.copyCitation(v.book, v.ch, v.start, v.end, v.opts).then(function (ok) {
+        msg.textContent = ok ? "Citation copied to the clipboard." : "Could not copy — check the passage and try again.";
+        if (ok && NTApp.toast) NTApp.toast("Citation copied");
+      });
+    });
+  });
+  el.querySelector("#citDownload").addEventListener("click", function () {
+    ensureCitation(el, msg, function () {
+      var v = citValues(el);
+      var ok = NTApp.downloadCitation(v.book, v.ch, v.start, v.end, v.opts);
+      msg.textContent = ok ? "Citation downloaded." : "Could not download — check the passage and try again.";
+      if (ok && NTApp.toast) NTApp.toast("Citation downloaded");
+    });
+  });
+  refresh();
+}
 function wireData(el) {
   var msg = el.querySelector("#dataMsg");
   wireExport(el, msg);
   wireImport(el, msg);
+  wireCitation(el, msg);
 }

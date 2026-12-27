@@ -172,6 +172,11 @@ function wireHeader() {
     applyUiPrefs();
     NTApp.persist();
   });
+  var focusBtn = document.getElementById("focusBtn");
+  if (focusBtn) focusBtn.addEventListener("click", function () {
+    if (NTApp.toggleFocusMode) NTApp.toggleFocusMode();
+    focusBtn.setAttribute("aria-pressed", NTApp.isFocusMode && NTApp.isFocusMode() ? "true" : "false");
+  });
 }
 NTApp.wireTabKeys = function (tabs) {
   return function (e) {
@@ -309,6 +314,7 @@ function wireServiceWorker() {
 function focusHashVerse(p) {
   if (p && p.v && NTApp.highlightVerse) NTApp.highlightVerse(p.v);
 }
+function wireBootExtras() { if (NTApp.wireShortcuts) NTApp.wireShortcuts(); if (NTApp.wireVerseActionsSheet) NTApp.wireVerseActionsSheet(); if (NTApp.wireVerseRange) NTApp.wireVerseRange(); if (NTApp.wireRuler) NTApp.wireRuler(); }
 function init() {
   if (!NTApp.NT || !NTApp.NT.MAT) {
     document.getElementById("view-overview").innerHTML =
@@ -324,7 +330,7 @@ function init() {
   applyUiPrefs();
   wireHeader();
   wireKeys();
-  if (NTApp.wireShortcuts) NTApp.wireShortcuts();
+  wireBootExtras();
   wireHash();
   NTApp.switchView(fromHash ? "read" : "overview");
   focusHashVerse(fromHash);

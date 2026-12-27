@@ -168,7 +168,7 @@ summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [data-tint="warm"] .chapter-text,[data-tint="cool"] .chapter-text{padding:.6em .8em;border-radius:12px}
 .chapter-text .para{margin:0 0 var(--read-para)}
 .sec-head{font-family:var(--font-ui);font-size:16px;font-weight:650;letter-spacing:-.01em;margin:1.6em 0 .55em;color:var(--ink);scroll-margin-top:calc(var(--anchor-offset) + 104px);line-height:1.35}
-.v{scroll-margin-top:calc(var(--anchor-offset) + 104px)}
+.v{scroll-margin-top:calc(var(--anchor-offset) + 104px);-webkit-touch-callout:none}
 .sec-meta{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:3px}
 /* easy-read spacing is now governed by the --read-lh/--read-ls vars above (defaults: lh 1.75, ls 0) */
 .chapter-text .vnum{font-size:.62em;color:var(--muted);vertical-align:super;margin-right:.09em;font-family:var(--font-ui);font-weight:600}
@@ -218,7 +218,7 @@ tbody tr:last-child td{border-bottom:none}
 .kv{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
 .kv .btn{flex:0 0 auto}
 #saveWarn{display:none;background:var(--card);color:var(--ink);border:1px solid var(--accent);border-radius:var(--r-md);padding:12px 16px;margin:10px auto;max-width:1180px;font-size:14px}
-#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);border-radius:999px;padding:11px 20px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;max-width:92vw;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--paper);border-radius:999px;padding:11px 20px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:10002;max-width:92vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .progress{height:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -278,6 +278,33 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 @media (max-width:420px){ .grid{grid-template-columns:1fr} }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition:none !important}
+}
+/* US-047 focus mode (assets/focus-mode.js sets data-focus on <html>): screen-only,
+   so print is unaffected. In #view-read the chapter text is the only direct child
+   kept (.bare-text > #chapterText.chapter-text); every other direct child is a
+   picker row, sticky bar, card, notes card or bottom bar. Inside the text itself,
+   verse numbers, section headings and cross-ref chips are hidden; the verse words
+   (including .term word buttons) stay. The header goes slim but [data-focus-toggle]
+   buttons and the floating .focus-exit pill stay reachable. */
+@media screen{
+.focus-exit{display:none}
+[data-focus="on"] header nav.tabs,
+[data-focus="on"] header .sub,
+[data-focus="on"] header .op,
+[data-focus="on"] header #themeBtn,
+[data-focus="on"] footer,
+[data-focus="on"] #updateBar{display:none}
+[data-focus="on"] #view-read>*:not(.bare-text),
+[data-focus="on"] #view-read .card,
+[data-focus="on"] #view-read .chap-prog,
+[data-focus="on"] #view-read .mini-bar,
+[data-focus="on"] #view-read .find-bar,
+[data-focus="on"] #view-read .reader-bottombar,
+[data-focus="on"] #view-read .vnote-inline,
+[data-focus="on"] .chapter-text .vnum,
+[data-focus="on"] .chapter-text .sec-head,
+[data-focus="on"] .chapter-text .xrefs{display:none !important}
+[data-focus="on"] .focus-exit{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:40;display:inline-flex;align-items:center;border-radius:999px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
 }
 @media print{
   :root,[data-theme="dark"]{--paper:#fff;--card:#fff;--card2:#eee;--ink:#000;--muted:#333;--line:#bbb;--accent:#000;--accent-ink:#fff;--accent-soft:#eee;--mark:#ccc}

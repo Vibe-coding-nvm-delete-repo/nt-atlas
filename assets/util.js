@@ -323,13 +323,44 @@ NTApp.chapterWords = function (bookId, ch) {
 NTApp.readingMinutes = function (bookId, ch) {
   return Math.max(1, Math.round(NTApp.chapterWords(bookId, ch) / 130));
 };
-NTApp.toast = function (msg) {
+/* US-054: toast(msg, opts) stays backward-compatible for existing 1-arg callers.
+   opts.undo (fn) renders an Undo button; opts.undoLabel overrides its label;
+   opts.duration (ms) overrides the auto-dismiss (default 2600, or 8000 with undo).
+   Single-toast element: a new toast replaces the old one and drops its undo.
+   The timer pauses while the toast is hovered/focused and resumes after. */
+function toastArm() {
+  var st = NTApp._toastState; if (!st) return;
+  window.clearTimeout(NTApp._toastTimer); st.start = Date.now();
+  NTApp._toastTimer = window.setTimeout(function () { var e = document.getElementById("toast"); if (e) e.classList.remove("show"); }, Math.max(st.left, 0));
+}
+function toastPause() {
+  var st = NTApp._toastState; if (!st) return;
+  st.left = Math.max(0, st.left - (Date.now() - st.start)); st.start = Date.now(); window.clearTimeout(NTApp._toastTimer);
+}
+NTApp.toast = function (msg, opts) {
   var el = document.getElementById("toast");
   if (!el) return;
+  opts = opts || {};
+  var undoFn = typeof opts.undo === "function" ? opts.undo : null;
   el.textContent = msg;
+  el.style.pointerEvents = undoFn ? "auto" : "";
+  if (undoFn) {
+    var btn = document.createElement("button"), label = opts.undoLabel || "Undo";
+    btn.type = "button"; btn.textContent = label; btn.setAttribute("aria-label", label);
+    btn.style.cssText = "margin-left:12px;padding:6px 14px;min-height:44px;border-radius:999px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer";
+    btn.addEventListener("click", function () {
+      window.clearTimeout(NTApp._toastTimer); el.classList.remove("show"); undoFn(); NTApp.toast("Undone");
+    });
+    el.appendChild(btn);
+  }
+  if (!NTApp._toastWired) {
+    NTApp._toastWired = true;
+    el.addEventListener("mouseenter", toastPause); el.addEventListener("focusin", toastPause);
+    el.addEventListener("mouseleave", toastArm); el.addEventListener("focusout", toastArm);
+  }
   el.classList.add("show");
-  window.clearTimeout(NTApp._toastTimer);
-  NTApp._toastTimer = window.setTimeout(function () { el.classList.remove("show"); }, 2600);
+  NTApp._toastState = { left: opts.duration > 0 ? opts.duration : (undoFn ? 8000 : 2600), start: Date.now() };
+  toastArm();
 };
 NTApp.copyText = function (text) {
   function fallback() {
