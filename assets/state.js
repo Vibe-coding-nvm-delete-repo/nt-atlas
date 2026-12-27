@@ -45,7 +45,7 @@ function verseExists(book, ch, v) {
   if (!NTApp.verses) return false;
   var vs = NTApp.verses(book, ch);
   return Object.prototype.hasOwnProperty.call(vs, String(v));
-}
+} NTApp.verseExists = verseExists;
 function validCardKey(k) {
   if (!NTApp.parseRef) return false;
   var p = NTApp.parseRef(k);

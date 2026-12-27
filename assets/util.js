@@ -280,7 +280,7 @@ NTApp.wireOpenChips = function (root) {
   root.querySelectorAll("[data-open]").forEach(function (b) {
     b.addEventListener("click", function () {
       var p = b.dataset.open.split("|");
-      NTApp.openBook(p[0], +p[1], p[2] ? +p[2] : undefined);
+      NTApp.openBook(p[0], +p[1], p[2] ? +p[2] : undefined); var fv = document.querySelector("#view-read .v"); if (fv) fv.focus();
     });
   });
 };

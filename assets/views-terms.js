@@ -53,6 +53,7 @@ function buildTermIndex() {
   (NTApp.GREEK || []).concat(TERM_EXTRA_GREEK).forEach(function (row) {
     e = { key: "greek:" + row[0], label: row[1], kind: "greek" };
     termAdd(idx, row[1], e);
+    termAdd(idx, String(row[2]).split(",")[0], e);
   });
   (NTApp.CHARACTERS || []).forEach(function (c, n) {
     e = { key: "character:" + n, label: c.n, kind: "character" };
@@ -84,6 +85,13 @@ function termFirstRef(text) {
   var first = String(text || "").split(";")[0].trim();
   return first ? [first] : [];
 }
+function greekForGloss(g) {
+  var row = findCard((NTApp.GREEK || []).concat(TERM_EXTRA_GREEK), function (x) {
+    var head = termFold(String(x[2]).split(",")[0]);
+    return head === termFold(g.term) || head === termFold(g.slug);
+  });
+  return row ? "greek:" + row[0] : null;
+}
 function glossaryCard(g) {
   var refs = [];
   (NTApp.DOCTRINES || []).forEach(function (d) {
@@ -92,15 +100,20 @@ function glossaryCard(g) {
     }
   });
   return { label: g.term, kind: "glossary", def: g.def, noteLabel: "Watch out:", note: g.confusion,
-    refs: refs, linkKey: "glossary:" + g.slug, linkLabel: "Open glossary entry in Doctrines" };
+    refs: refs, linkKey: "glossary:" + g.slug, linkLabel: "Open glossary entry in Doctrines", greekKey: greekForGloss(g) };
 }
 function doctrineCard(d, n) {
   var refs = String(d.p || "").split(";").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 2);
   return { label: d.t, kind: "doctrine", def: d.w, noteLabel: "Watch out:", note: d.c, refs: refs };
 }
+function greekOccRefs(strongs) {
+  var t = findCard(NTApp.GREEK_TERMS_25, function (x) { return String(x.s) === String(strongs); });
+  return t ? (t.occ || []) : [];
+}
 function greekCard(row) {
-  return { label: row[1], kind: "greek", def: row[2], strongs: "G" + row[0],
-    refs: TERM_GREEK_REFS[String(row[0])] || [] };
+  var refs = (TERM_GREEK_REFS[String(row[0])] || []).concat(greekOccRefs(row[0]));
+  refs = refs.filter(function (r, i, a) { return a.indexOf(r) === i; });
+  return { label: row[1], kind: "greek", def: row[2], strongs: "G" + row[0], refs: refs };
 }
 function characterCard(c, n) {
   return { label: c.n, kind: "character", def: c.w, noteLabel: "Key:", note: c.k,
@@ -136,6 +149,9 @@ NTApp.termPopoverHtml = function (termKey) {
     termEsc(c.label) + "'>Hear pronunciation</button>";
   if (c.linkKey) {
     h += " <button type='button' class='btn' data-term-open='" + termEsc(c.linkKey) + "'>" + termEsc(c.linkLabel) + "</button>";
+  }
+  if (c.greekKey) {
+    h += " <button type='button' class='btn' data-term='" + termEsc(c.greekKey) + "'>Greek word behind this</button>";
   }
   return h + "</p></div>";
 };
@@ -213,6 +229,14 @@ function closeTermPopover(returnFocus) {
   termTrigger = null;
 }
 NTApp.closeTermPopover = function () { closeTermPopover(true); };
+function termDocClick(e) {
+  var t = e.target || {};
+  if (handleTermAction(termAction(t), e)) return;
+  if (termChipJump(e, t)) return;
+  var trig = termClosest(t, "[data-term]");
+  if (trig) { e.preventDefault(); e.stopPropagation(); openTermPopover(trig, document.body); return; }
+  if (termPanel && !termPanel.contains(t)) closeTermPopover(false);
+}
 function openTermPopover(trigger, host) {
   var panel = ensureTermPanel(host);
   termTrigger = trigger;
@@ -224,7 +248,7 @@ function openTermPopover(trigger, host) {
     document.addEventListener("keydown", termKeydown, true);
   }
   if (!termOutside) {
-    termOutside = function (e) { if (termPanel && !termPanel.contains(e.target)) closeTermPopover(false); };
+    termOutside = termDocClick;
     document.addEventListener("click", termOutside, true);
   }
   var btn = panel.querySelector("[data-term-close]");

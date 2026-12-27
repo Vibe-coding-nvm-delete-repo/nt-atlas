@@ -77,7 +77,7 @@ function loadAppData() {
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\views-notes.js"]) {
+    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-difficult.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\argument-outlines.js", "assets\\background-cards.js", "assets\\bibliography.js", "assets\\greek-occurrences.js", "assets\\ancient-excerpts.js", "assets\\difficult-passages.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -130,9 +130,9 @@ function checkIndex() {
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
-    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
-    "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-terms.js", "assets/app.js"];
+    "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-difficult.js", "assets/views-terms.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
   else fail(`script order/set mismatch: ${scripts.join(", ")}`);
   for (const s of scripts) if (!existsSync(join(ROOT, s))) fail(`missing asset: ${s}`);
@@ -251,6 +251,64 @@ function checkHeadings(app) {
   if (!bad) pass("section headings carry verse anchors in data");
   else fail(`bad heading anchors: ${bad}`);
 }
+function w4ParseCross(app, s) { // endpoints must exist; interior verses absent in BSB (textual variants) tolerated
+  var x = /^(.+?)\s+(\d+):(\d+)-(\d+):(\d+)$/.exec(s);
+  if (!x) return null;
+  var xid = app.resolveBookId ? app.resolveBookId(x[1]) : null;
+  return xid ? { id: xid, ch: +x[2], v: +x[3], ch2: +x[4], v2: +x[5] } : null;
+}
+function w4Parse(app, ref) {
+  var s = String(ref || "").trim();
+  var p = w4ParseCross(app, s);
+  if (p) return p;
+  var m = /^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/.exec(s);
+  if (!m) return null;
+  var id = app.resolveBookId ? app.resolveBookId(m[1]) : null;
+  return id ? { id: id, ch: +m[2], v: m[3] ? +m[3] : 0, ch2: +m[2], v2: m[4] ? +m[4] : 0 } : null;
+}
+function w4EndsOk(app, p) { return (!p.v || app.verseExists(p.id, p.ch, p.v)) && (!p.v2 || app.verseExists(p.id, p.ch2, p.v2)); }
+function w4RefOk(app, ref) {
+  var p = w4Parse(app, ref);
+  if (!p) return false;
+  if (p.ch > app.chapterCount(p.id) || p.ch2 > app.chapterCount(p.id)) return false;
+  return w4EndsOk(app, p);
+}
+function w4RefsBad(app, refs, label) { var bad = refs.filter(function (r) { return !w4RefOk(app, r); }); if (bad.length) fail(label + " bad refs: " + bad.slice(0, 5).join(", ")); return bad.length; }
+function w4OutlineRefs(nodes, out) { (nodes || []).forEach(function (n) { if (n.r) out.push(n.r); if (n.kids) w4OutlineRefs(n.kids, out); }); return out; }
+function w4CountEq(label, got, want) { if (got !== want) { fail("wave4 " + label + ": " + got + " != " + want); return 1; } return 0; }
+function w4Counts(app) {
+  var bib = app.BIBLIO || {}, gr = app.GREEK_TERMS_25 || [];
+  var bibCount = Object.keys(bib).reduce(function (a, k) { return a + (bib[k] || []).length; }, 0);
+  var occN = gr.reduce(function (a, t) { return a + (t.occ || []).length; }, 0);
+  var bad = 0;
+  bad += w4CountEq("bg cards", (app.BG_CARDS || []).length, 65);
+  bad += w4CountEq("excerpts", (app.ANCIENT_EXCERPTS || []).length, 27);
+  bad += w4CountEq("biblio books", Object.keys(bib).length, 27);
+  bad += w4CountEq("biblio entries", bibCount, 134);
+  bad += w4CountEq("greek terms", gr.length, 25);
+  bad += w4CountEq("greek occ", occN, 200);
+  bad += w4CountEq("difficult", Object.keys(app.DIFFICULT || {}).length, 30);
+  if (Object.keys(app.OUTLINES || {}).length < 20) { fail("wave4 outlines: books=" + Object.keys(app.OUTLINES || {}).length + " < 20"); bad++; }
+  return bad;
+}
+function w4AllRefs(app) {
+  var bad = 0;
+  var bgRefs = []; (app.BG_CARDS || []).forEach(function (c) { bgRefs = bgRefs.concat(c.r || []); });
+  var exRefs = []; (app.ANCIENT_EXCERPTS || []).forEach(function (e) { exRefs = exRefs.concat(e.r || []); });
+  var occRefs = []; (app.GREEK_TERMS_25 || []).forEach(function (t) { occRefs = occRefs.concat(t.occ || []); });
+  var olRefs = []; Object.keys(app.OUTLINES || {}).forEach(function (k) { w4OutlineRefs(app.OUTLINES[k], olRefs); });
+  bad += w4RefsBad(app, bgRefs, "bg");
+  bad += w4RefsBad(app, exRefs, "excerpts");
+  bad += w4RefsBad(app, occRefs, "greek occ");
+  bad += w4RefsBad(app, olRefs, "outlines");
+  return bad;
+}
+function checkWave4(app) {
+  var bad = w4Counts(app) + w4AllRefs(app);
+  var dfBad = Object.keys(app.DIFFICULT || {}).filter(function (k) { var p = k.split("|"); return !app.verseExists(p[0], +p[1], +p[2]); });
+  if (dfBad.length) { fail("wave4 difficult keys not verse starts: " + dfBad.slice(0, 5).join(", ")); bad++; }
+  if (!bad) pass("wave4 data: bg/excerpts/biblio/greek/difficult/outlines counts + all refs resolve (endpoint policy)");
+}
 function checkNewData(app) {
   checkSummaries(app);
   checkCharacters(app);
@@ -259,6 +317,7 @@ function checkNewData(app) {
   checkQuotes(app);
   checkDoctrines(app);
   checkVerseNotes(app);
+  checkWave4(app);
   checkHeadings(app);
 }
 console.log("== References ==");
