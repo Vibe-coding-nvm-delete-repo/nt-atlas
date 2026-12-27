@@ -1,6 +1,7 @@
 "use strict";
 /* Overview view: totals, continue-reading, book grid by group, size chart, timeline, list hooks. */
 window.NTApp = window.NTApp || {};
+function rT(key, fallback) { if (typeof NTApp.t !== "function") return fallback; var v = NTApp.t(key); return v && v !== key ? v : fallback; }
 /* US-070 (overview scope): hero is informative here; the other illustrations.js
    scenes are decorative whenever this view uses them. Icons from NTApp.icon()
    already carry aria-hidden and always sit beside a text label. */
@@ -11,7 +12,7 @@ NTApp.ILLO_ALT = {
   scroll: "Illustration of an open scroll with lines of writing."
 };
 function overviewIllo(name) {
-  var svg = NTApp.illo(name), alt = NTApp.ILLO_ALT[name];
+  var svg = NTApp.illo(name), alt = name === "hero" ? rT("overview.illoHero", NTApp.ILLO_ALT[name]) : NTApp.ILLO_ALT[name];
   if (name === "hero" && alt) return svg.replace('aria-hidden="true"', 'role="img" aria-label="' + NTApp.esc(alt) + '"');
   return svg; /* decorative: illustrations.js svg keeps aria-hidden="true" */
 }
@@ -35,7 +36,7 @@ function clickSpeakGuarded(left) {
     if (typeof NTApp.toggleSpeak === "function") { NTApp.toggleSpeak(b); return; }
     if (typeof toggleSpeak === "function") { toggleSpeak(b); return; }
   } catch (e) { return; }
-  if (left > 0) window.setTimeout(function () { clickSpeakGuarded(left - 1); }, 50); else if (NTApp.toast) NTApp.toast("Listen is not available right now — open a chapter and tap Listen.");
+  if (left > 0) window.setTimeout(function () { clickSpeakGuarded(left - 1); }, 50); else if (NTApp.toast) NTApp.toast(rT("overview.listenUnavailable", "Listen is not available right now — open a chapter and tap Listen."));
 }
 /* US-125 welcome back: after an absence of 14+ days, the overview opens
    with last position, streak, and a single one-day catch-up step. The
@@ -99,11 +100,11 @@ function wbDueCount() {
   try { return typeof NTApp.dueInfo === "function" ? (NTApp.dueInfo().due || 0) : 0; } catch (e) { return 0; }
 }
 function wbCatchUpText(info) {
-  var tail = " — missed days do not need doubling up.";
-  if (info.due > 0) return "Review today's " + info.due + " due card" + (info.due === 1 ? "" : "s") + " — one short session is the whole catch-up" + tail;
-  if (NTApp.S.planStart && NTApp.S.planStart["90"]) return "Pick up today's reading in the plan card below" + tail;
-  if (info.leftOff) return "Read one chapter from where you left off (" + NTApp.esc(info.leftOff.label) + ")" + tail;
-  return "Start with one short chapter" + tail;
+  var tail = rT("overview.catchUpTail", " — missed days do not need doubling up.");
+  if (info.due > 0) return rT("overview.catchUpDuePre", "Review today's ") + info.due + rT("overview.catchUpDueCardMid", " due card") + (info.due === 1 ? "" : rT("overview.pluralS", "s")) + rT("overview.catchUpDueSuffix", " — one short session is the whole catch-up") + tail;
+  if (NTApp.S.planStart && NTApp.S.planStart["90"]) return rT("overview.catchUpPlan", "Pick up today's reading in the plan card below") + tail;
+  if (info.leftOff) return rT("overview.catchUpLeftOffPre", "Read one chapter from where you left off (") + NTApp.esc(info.leftOff.label) + rT("overview.catchUpLeftOffSuffix", ")") + tail;
+  return rT("overview.catchUpStart", "Start with one short chapter") + tail;
 }
 function welcomeBackInfo() {
   var gap = wbGapDays();
@@ -114,22 +115,22 @@ NTApp.welcomeBackInfo = welcomeBackInfo;
 function welcomeBackHtml() {
   var info = welcomeBackInfo();
   if (!info.show) return "";
-  var leftTxt = info.leftOff ? " You left off at <b>" + NTApp.esc(info.leftOff.label) + "</b>." : " You had not started a chapter yet.";
+  var leftTxt = info.leftOff ? rT("overview.leftOffPre", " You left off at <b>") + NTApp.esc(info.leftOff.label) + rT("overview.leftOffSuffix", "</b>.") : rT("overview.notStartedYet", " You had not started a chapter yet.");
   var streakTxt = ovStreakSuppressed() ? ""
     : info.streak > 0
-    ? " Your <b>" + info.streak + "-day streak</b> is still going — one chapter or review today keeps it alive."
-    : " Your streak has reset — no penalty, just start again today.";
-  var contLabel = info.leftOff ? "Continue: " + info.leftOff.label : "Start reading";
-  var memoBtn = info.due > 0 ? " <button type='button' class='btn tonal' id='welcomeMemoBtn'>" + NTApp.icon("refresh") + "Review due cards</button>" : "";
-  return "<div class='card welcome-back' id='welcomeBackCard'><h3>Welcome back</h3>" +
-    "<p>You've been away <b>" + info.gap + " day" + (info.gap === 1 ? "" : "s") + "</b>." + leftTxt + streakTxt + "</p>" +
-    "<p><b>One missed-day catch-up:</b> " + wbCatchUpText(info) + "</p>" +
+    ? rT("overview.streakAlivePre", " Your <b>") + info.streak + rT("overview.streakAliveMid", "-day streak</b> is still going — one chapter or review today keeps it alive.")
+    : rT("overview.streakReset", " Your streak has reset — no penalty, just start again today.");
+  var contLabel = info.leftOff ? rT("overview.continuePre", "Continue: ") + info.leftOff.label : rT("overview.startReading", "Start reading");
+  var memoBtn = info.due > 0 ? " <button type='button' class='btn tonal' id='welcomeMemoBtn'>" + NTApp.icon("refresh") + rT("overview.reviewDueCards", "Review due cards") + "</button>" : "";
+  return "<div class='card welcome-back' id='welcomeBackCard'><h3>" + rT("overview.welcomeBack", "Welcome back") + "</h3>" +
+    rT("overview.awayPre", "<p>You've been away <b>") + info.gap + rT("overview.dayWord", " day") + (info.gap === 1 ? "" : rT("overview.pluralS", "s")) + rT("overview.awaySuffix", "</b>.") + leftTxt + streakTxt + "</p>" +
+    rT("overview.catchUpHeadingPre", "<p><b>One missed-day catch-up:</b> ") + wbCatchUpText(info) + "</p>" +
     "<div class='row'><button type='button' class='btn primary' id='welcomeContinueBtn'>" + NTApp.icon("read") + NTApp.esc(contLabel) + "</button>" +
-    memoBtn + " <button type='button' class='btn' id='welcomeDismissBtn'>Dismiss</button></div></div>";
+    memoBtn + " <button type='button' class='btn' id='welcomeDismissBtn'>" + rT("overview.dismiss", "Dismiss") + "</button></div></div>";
 }
 NTApp.welcomeBackHtml = welcomeBackHtml;
 /* US-091: on-open due banner; "Later" sets NTApp._dueBannerDismissed for this session only (in-memory, never persisted — a reload shows it again while cards remain due). */
-function dueBannerHtml() { var due = wbDueCount(); if (NTApp._dueBannerDismissed || due <= 0 || simpleHomeOn()) return ""; return "<div class='card due-banner' id='dueBannerCard'><p><b>" + NTApp.icon("refresh") + " " + (due === 1 ? "1 card due" : due + " cards due") + "</b></p><div class='row'><button type='button' class='btn primary' id='dueReviewBtn' style='min-height:44px'>Review now</button> <button type='button' class='btn' id='dueLaterBtn' style='min-height:44px'>Later</button></div></div>"; }
+function dueBannerHtml() { var due = wbDueCount(); if (NTApp._dueBannerDismissed || due <= 0 || simpleHomeOn()) return ""; return "<div class='card due-banner' id='dueBannerCard'><p><b>" + NTApp.icon("refresh") + " " + (due === 1 ? rT("overview.cardDueOne", "1 card due") : due + rT("overview.cardsDueSuffix", " cards due")) + "</b></p><div class='row'><button type='button' class='btn primary' id='dueReviewBtn' style='min-height:44px'>" + rT("overview.reviewNow", "Review now") + "</button> <button type='button' class='btn' id='dueLaterBtn' style='min-height:44px'>" + rT("overview.later", "Later") + "</button></div></div>"; }
 NTApp.dueBannerHtml = dueBannerHtml;
 function wireWelcomeBackButtons(el) {
   var cont = el.querySelector("#welcomeContinueBtn");
@@ -148,15 +149,15 @@ function wireWelcomeBackButtons(el) {
 function simpleHomeHtml() {
   var on = simpleHomeOn(), t = lastChapter();
   var book = NTApp.bookById ? NTApp.bookById(t.book) : null;
-  var h = "<div class='card simple-home'><h2 style='font-size:20px;font-weight:650;letter-spacing:-.015em;margin:6px 0 8px'>Simple home</h2>" +
+  var h = "<div class='card simple-home'><h2 style='font-size:20px;font-weight:650;letter-spacing:-.015em;margin:6px 0 8px'>" + rT("overview.simpleHome", "Simple home") + "</h2>" +
     "<label style='display:flex;align-items:center;gap:10px;min-height:44px;font-size:1.05rem;cursor:pointer'>" +
-    "<input type='checkbox' id='simpleHomeChk' style='width:24px;height:24px;flex:0 0 auto'" + (on ? " checked" : "") + "> Simple home screen</label>";
-  if (!on) return h + "<p class='muted'>Turn this on for three large buttons: Read, Look Up, and Listen.</p></div>";
+    "<input type='checkbox' id='simpleHomeChk' style='width:24px;height:24px;flex:0 0 auto'" + (on ? " checked" : "") + ">" + rT("overview.simpleHomeScreen", " Simple home screen") + "</label>";
+  if (!on) return h + "<p class='muted'>" + rT("overview.simpleHomeOff", "Turn this on for three large buttons: Read, Look Up, and Listen.") + "</p></div>";
   var st = " style='min-height:56px;min-width:56px;font-size:1.2rem;padding:16px 22px'";
-  return h + "<div class='row' role='group' aria-label='Simple home actions'>" +
-    "<button type='button' class='btn primary' id='simpleReadBtn'" + st + " aria-label='Read " + NTApp.esc(book ? book.name + " " + t.ch : "Matthew 1") + "'>" + NTApp.icon("read") + "Read</button>" +
-    "<button type='button' class='btn primary' id='simpleLookupBtn'" + st + ">" + NTApp.icon("search") + "Look Up</button>" +
-    "<button type='button' class='btn primary' id='simpleListenBtn'" + st + " aria-label='Listen to " + NTApp.esc(book ? book.name + " " + t.ch : "Matthew 1") + "'>" + NTApp.icon("volume") + "Listen</button>" +
+  return h + "<div class='row' role='group' aria-label='" + rT("overview.simpleHomeActionsAria", "Simple home actions") + "'>" +
+    "<button type='button' class='btn primary' id='simpleReadBtn'" + st + " aria-label='" + rT("overview.readAriaPre", "Read ") + NTApp.esc(book ? book.name + " " + t.ch : "Matthew 1") + "'>" + NTApp.icon("read") + rT("view.read", "Read") + "</button>" +
+    "<button type='button' class='btn primary' id='simpleLookupBtn'" + st + ">" + NTApp.icon("search") + rT("overview.lookUp", "Look Up") + "</button>" +
+    "<button type='button' class='btn primary' id='simpleListenBtn'" + st + " aria-label='" + rT("overview.listenAriaPre", "Listen to ") + NTApp.esc(book ? book.name + " " + t.ch : "Matthew 1") + "'>" + NTApp.icon("volume") + rT("action.listen", "Listen") + "</button>" +
     "</div></div>";
 }
 function totalVerses() {
@@ -181,20 +182,20 @@ function heroHtml() {
   var p = NTApp.parseRef(ref);
   var txt = p ? NTApp.verseText(p.book, p.ch, p.v) : "";
   var last = NTApp.S.last;
-  var streakPill = ovStreakSuppressed() ? "" : "<span class='statpill'>" + NTApp.icon("flame") + " " + NTApp.streakDays() + " <span>day streak</span></span>";
+  var streakPill = ovStreakSuppressed() ? "" : "<span class='statpill'>" + NTApp.icon("flame") + " " + NTApp.streakDays() + " <span>" + rT("overview.dayStreak", "day streak") + "</span></span>";
   var h = "<div class='hero'><div class='hero-grid'><div>" +
-    "<h2 tabindex='-1'>Everything in the New Testament, made visible.</h2>" +
-    "<p class='hero-sub'>Every book, chapter, teaching, character, and place - with scholar-guided summaries and tools that help it stick.</p>" +
-    "<div class='row'><button type='button' class='btn primary ov-start'>" + NTApp.icon("read") + "Start reading</button>" +
-    "<button type='button' class='btn tonal ov-quiz'>" + NTApp.icon("refresh") + "Quiz me</button></div>" +
+    "<h2 tabindex='-1'>" + rT("overview.heroTitle", "Everything in the New Testament, made visible.") + "</h2>" +
+    "<p class='hero-sub'>" + rT("overview.heroSub", "Every book, chapter, teaching, character, and place - with scholar-guided summaries and tools that help it stick.") + "</p>" +
+    "<div class='row'><button type='button' class='btn primary ov-start'>" + NTApp.icon("read") + rT("overview.startReading", "Start reading") + "</button>" +
+    "<button type='button' class='btn tonal ov-quiz'>" + NTApp.icon("refresh") + rT("overview.quizMe", "Quiz me") + "</button></div>" +
     "<div class='statrow'>" +
-    "<span class='statpill'>27 <span>books</span></span><span class='statpill'>260 <span>chapters</span></span>" +
-    "<span class='statpill'>" + totalVerses().toLocaleString() + " <span>verses</span></span>" +
+    "<span class='statpill'>27 <span>" + rT("overview.booksWord", "books") + "</span></span><span class='statpill'>260 <span>" + rT("overview.chaptersWord", "chapters") + "</span></span>" +
+    "<span class='statpill'>" + totalVerses().toLocaleString() + " <span>" + rT("overview.versesWord", "verses") + "</span></span>" +
     streakPill + "</div>" +
-    "<div class='daily'><span class='ref'>Verse of the day - " + NTApp.esc(ref || "not available right now") + "</span>" +
-    "<p class='txt'>" + NTApp.esc(txt || (ref ? "Verse text is unavailable right now — open the passage to read it." : "No verse of the day is available right now.")) + "</p>" +
-    "<button type='button' class='btn tonal' id='dailyCopy'>" + NTApp.icon("copy") + "Copy verse</button> " +
-    (last && NTApp.bookById(last.book) ? "<button type='button' class='btn' id='resumeBtn'>Continue: " +
+    "<div class='daily'><span class='ref'>" + rT("overview.verseOfDayPre", "Verse of the day - ") + NTApp.esc(ref || rT("overview.notAvailableNow", "not available right now")) + "</span>" +
+    "<p class='txt'>" + NTApp.esc(txt || (ref ? rT("overview.verseUnavailable", "Verse text is unavailable right now — open the passage to read it.") : rT("overview.noVerseOfDay", "No verse of the day is available right now."))) + "</p>" +
+    "<button type='button' class='btn tonal' id='dailyCopy'>" + NTApp.icon("copy") + rT("overview.copyVerse", "Copy verse") + "</button> " +
+    (last && NTApp.bookById(last.book) ? "<button type='button' class='btn' id='resumeBtn'>" + rT("overview.continuePre", "Continue: ") +
       NTApp.esc(NTApp.bookById(last.book).name + " " + last.ch) + "</button>" : "") +
     "</div></div><div>" + overviewIllo("hero") + "</div></div></div>";
   return h;
@@ -203,14 +204,14 @@ function planTodayHtml() {
   if (typeof NTApp.activePlanToday === "function") { var active = NTApp.activePlanToday(); if (active) return active; }
   var start = NTApp.S.planStart && NTApp.S.planStart["90"]; 
   if (!start || typeof planDays !== "function") {
-    return "<p class='muted'>No plan started yet.</p><button type='button' class='btn tonal' id='todayPlanBtn'>Start a reading plan</button>";
+    return "<p class='muted'>" + rT("overview.noPlanYet", "No plan started yet.") + "</p><button type='button' class='btn tonal' id='todayPlanBtn'>" + rT("overview.startPlan", "Start a reading plan") + "</button>";
   }
   var idx = Math.min(90, Math.floor((Date.now() - start) / 86400000) + 1);
   var day = planDays(90)[idx - 1] || [];
   var label = day.map(function (x) { var p = x.split("|"); return NTApp.bookById(p[0]).name + " " + p[1]; }).join(", ");
   var first = day[0] ? day[0].split("|") : null;
-  var btn = first ? "<button type='button' class='btn tonal' id='todayReadBtn' data-book='" + first[0] + "' data-ch='" + first[1] + "'>" + NTApp.icon("read") + "Read today's chapters</button>" : "";
-  return "<p><b>Day " + idx + " of 90</b><br><span class='muted'>" + NTApp.esc(label) + "</span></p>" + btn;
+  var btn = first ? "<button type='button' class='btn tonal' id='todayReadBtn' data-book='" + first[0] + "' data-ch='" + first[1] + "'>" + NTApp.icon("read") + rT("overview.readTodayChapters", "Read today's chapters") + "</button>" : "";
+  return "<p><b>" + rT("overview.dayPre", "Day ") + idx + rT("overview.of90Suffix", " of 90") + "</b><br><span class='muted'>" + NTApp.esc(label) + "</span></p>" + btn;
 }
 function recentPair(e) {
   return { b: e.b || e.book, c: Number(e.c !== undefined ? e.c : e.ch) };
@@ -235,46 +236,46 @@ function recentHtml() {
   var btns = recentEntries().map(function (e) {
     return "<button type='button' class='chip' data-open='" + e.b + "|" + e.c + "'>" + NTApp.esc(NTApp.bookById(e.b).name + " " + e.c) + "</button>";
   }).join(" ");
-  return btns ? "<div class='card'><h3>Recently read</h3><p>" + btns + "</p></div>" : "<div class='card'><h3>Recently read</h3><p class='muted'>No chapters read yet — passages you open will appear here so you can jump back to them.</p><button type='button' class='btn tonal ov-start'>Start reading</button></div>";
+  return btns ? "<div class='card'><h3>" + rT("overview.recentlyRead", "Recently read") + "</h3><p>" + btns + "</p></div>" : "<div class='card'><h3>" + rT("overview.recentlyRead", "Recently read") + "</h3><p class='muted'>" + rT("overview.noRecent", "No chapters read yet — passages you open will appear here so you can jump back to them.") + "</p><button type='button' class='btn tonal ov-start'>" + rT("overview.startReading", "Start reading") + "</button></div>";
 }
 function todayCard() {
   var pct = Math.round(totalRead() / totalChapters() * 100);
   var wkGoal = (NTApp.S.ui || {}).weeklyGoal || 5;
   var wk = NTApp.weeklyActiveCount();
-  var wkTxt = wk + " distinct active days in the last 7 days (goal " + wkGoal + ")" + (wk >= wkGoal ? " - goal met" : "") + (ovStreakSuppressed() ? "." : ". " + NTApp.freezesRemaining() + " streak freeze(s) remaining.");
-  var streakHead = ovStreakSuppressed() ? "" : "<p><b>" + NTApp.icon("flame") + " " + NTApp.streakDays() + "-day streak</b></p>";
+  var wkTxt = wk + rT("overview.activeDaysMid", " distinct active days in the last 7 days (goal ") + wkGoal + rT("overview.goalParenSuffix", ")") + (wk >= wkGoal ? rT("overview.goalMet", " - goal met") : "") + (ovStreakSuppressed() ? rT("overview.periodOnly", ".") : rT("overview.freezesPre", ". ") + NTApp.freezesRemaining() + rT("overview.freezesSuffix", " streak freeze(s) remaining."));
+  var streakHead = ovStreakSuppressed() ? "" : "<p><b>" + NTApp.icon("flame") + " " + NTApp.streakDays() + rT("overview.dayStreakSuffix", "-day streak") + "</b></p>";
   var due = NTApp.dueInfo();
-  var dueTxt = due.due > 0 ? due.due + " card(s) due now" :
-    (due.nextInMins ? "Next card in about " + due.nextInMins + " min" : "No cards yet");
-  var h = "<div class='card'><h3>Today</h3>" +
+  var dueTxt = due.due > 0 ? due.due + rT("overview.cardsDueNowSuffix", " card(s) due now") :
+    (due.nextInMins ? rT("overview.nextCardPre", "Next card in about ") + due.nextInMins + rT("overview.nextCardSuffix", " min") : rT("overview.noCardsYet", "No cards yet"));
+  var h = "<div class='card'><h3>" + rT("overview.todayTitle", "Today") + "</h3>" +
     "<div class='progress' aria-hidden='true'><div style='width:" + pct + "%'></div></div>" +
-    "<p class='muted' style='margin:6px 0 14px'>" + totalRead() + " of " + totalChapters() + " chapters read (" + pct + "%) - " +
-    NTApp.readLast7() + " in the last 7 days.</p>" +
+    "<p class='muted' style='margin:6px 0 14px'>" + totalRead() + rT("overview.ofMid", " of ") + totalChapters() + rT("overview.chaptersReadMid", " chapters read (") + pct + rT("overview.pctSuffix", "%) - ") +
+    NTApp.readLast7() + rT("overview.last7Suffix", " in the last 7 days.") + "</p>" +
     "<div class='three'><div><p><b>" + NTApp.icon("refresh") + " " + NTApp.esc(dueTxt) + "</b></p>" +
-    "<button type='button' class='btn tonal' id='todayMemoBtn'>Go to flashcards</button></div>" +
+    "<button type='button' class='btn tonal' id='todayMemoBtn'>" + rT("overview.goFlashcards", "Go to flashcards") + "</button></div>" +
     "<div>" + streakHead +
-    "<p class='muted'>Chapters read this week: " + NTApp.readLast7() + ".<br>" + NTApp.esc(wkTxt) + "</p></div>" +
-    "<div><p><b>" + NTApp.icon("calendar") + " Reading plan</b></p>" + planTodayHtml() + "</div></div></div>";
+    "<p class='muted'>" + rT("overview.weekPre", "Chapters read this week: ") + NTApp.readLast7() + rT("overview.weekSuffix", ".<br>") + NTApp.esc(wkTxt) + "</p></div>" +
+    "<div><p><b>" + NTApp.icon("calendar") + rT("overview.readingPlan", " Reading plan") + "</b></p>" + planTodayHtml() + "</div></div></div>";
   return h;
 }
 function bookCard(b) {
   var read = NTApp.readCount(b.id);
   var total = NTApp.chapterCount(b.id);
   var pct = total ? Math.round(read / total * 100) : 0;
-  var doneBadge = read === total ? " <span class='badge done'>Finished</span>" : "";
+  var doneBadge = read === total ? " <span class='badge done'>" + rT("overview.finishedBadge", "Finished") + "</span>" : "";
   var bar = read > 0 ? "<span class='bookprog'><span style='width:" + pct + "%'></span></span>" : "";
   return "<button type='button' class='bookcard' data-open='" + b.id + "'><span><span class='bname'>" + NTApp.esc(b.name) + doneBadge + "</span>" +
-    "<span class='bmeta'>" + total + " chapters - " + NTApp.vcount(b.id).toLocaleString() + " verses - " + read + "/" + total + " read<br>" +
+    "<span class='bmeta'>" + total + rT("overview.bookChaptersMid", " chapters - ") + NTApp.vcount(b.id).toLocaleString() + rT("overview.bookVersesMid", " verses - ") + read + "/" + total + rT("overview.bookReadSuffix", " read<br>") +
     NTApp.esc(b.audience) + "</span>" + bar + "</span><span class='chev'>" + NTApp.icon("arrowR") + "</span></button>";
 }
 var GROUP_ICONS = { "Gospels": "crown", "History": "flame", "Paul's letters": "mail", "General letters": "users", "Prophecy": "sun" };
 function booksCard() {
-  var h = "<div class='card'><h3>The 27 books, by group</h3>";
+  var h = "<div class='card'><h3>" + rT("overview.booksByGroup", "The 27 books, by group") + "</h3>";
   NTApp.GROUPS.forEach(function (g) {
     h += "<p style='margin:14px 0 6px'><b>" + NTApp.icon(GROUP_ICONS[g] || "read") + " " + NTApp.esc(g) + "</b> <span class='muted'>" +
       NTApp.esc(NTApp.GROUP_HOOKS[g]) + "</span></p><div class='grid'>";
     NTApp.BOOKS.filter(function (b) { return b.group === g; }).forEach(function (b) {
-      h += "<span style='display:block'>" + bookCard(b) + "<button type='button' class='btn tonal' style='margin-top:4px' data-reset-book='" + b.id + "'>Reset progress for " + NTApp.esc(b.name) + "</button></span>";
+      h += "<span style='display:block'>" + bookCard(b) + "<button type='button' class='btn tonal' style='margin-top:4px' data-reset-book='" + b.id + "'>" + rT("overview.resetProgressPre", "Reset progress for ") + NTApp.esc(b.name) + "</button></span>";
     });
     h += "</div>";
   });
@@ -283,7 +284,7 @@ function booksCard() {
 function sizeCard() {
   var sorted = NTApp.BOOKS.slice().sort(function (a, b) { return NTApp.vcount(b.id) - NTApp.vcount(a.id); });
   var max = NTApp.vcount(NTApp.NT_ORDER[2]); /* Luke, the longest book */
-  var h = "<div class='card'><h3>How long is each book? (verses)</h3><p class='muted'>Longest first. Luke is the longest; Philemon, 2 and 3 John are postcards.</p>";
+  var h = "<div class='card'><h3>" + rT("overview.sizeTitle", "How long is each book? (verses)") + "</h3><p class='muted'>" + rT("overview.sizeSub", "Longest first. Luke is the longest; Philemon, 2 and 3 John are postcards.") + "</p>";
   sorted.forEach(function (b) {
     var w = Math.max(2, Math.round(NTApp.vcount(b.id) / max * 100));
     h += "<div class='bar-row'><span>" + NTApp.esc(b.name) + "</span>" +
@@ -293,22 +294,22 @@ function sizeCard() {
   return h + "</div>";
 }
 function timelineCard() {
-  var h = "<div class='card'><h3>Timeline: from Bethlehem to Patmos (roughly 100 years)</h3><div class='scrollx'><div class='tl-wrap'><div class='tl'><div class='tl-line'></div>";
+  var h = "<div class='card'><h3>" + rT("overview.timelineTitle", "Timeline: from Bethlehem to Patmos (roughly 100 years)") + "</h3><div class='scrollx'><div class='tl-wrap'><div class='tl'><div class='tl-line'></div>";
   NTApp.TIMELINE.forEach(function (t, i) {
     var left = 4 + (i / (NTApp.TIMELINE.length - 1)) * 92;
     var side = i % 2 === 0 ? "up" : "down";
     h += "<div class='tl-ev " + side + "' style='left:" + left + "%'><div class='tl-dot'></div>" +
       "<div class='tl-lab'><b>" + NTApp.esc(t[0]) + "</b><div class='muted'>" + NTApp.esc(t[1]) + "</div></div></div>";
   });
-  h += "</div></div></div><p class='muted'>Labels alternate above and below the line so nothing overlaps. On a phone this scrolls sideways, or stacks vertically on narrow screens. Dates are the usual scholarly ranges, not certainties.</p></div>";
+  h += "</div></div></div><p class='muted'>" + rT("overview.timelineNote", "Labels alternate above and below the line so nothing overlaps. On a phone this scrolls sideways, or stacks vertically on narrow screens. Dates are the usual scholarly ranges, not certainties.") + "</p></div>";
   return h;
 }
 function listCard() {
-  return "<div class='card'><h3>Learn the list in 2 minutes</h3>" +
+  return "<div class='card'><h3>" + rT("overview.listTitle", "Learn the list in 2 minutes") + "</h3>" +
     "<p class='biglist'>Matthew, Mark, Luke, John, Acts, Romans, 1-2 Corinthians, Galatians, Ephesians, Philippians, Colossians, 1-2 Thessalonians, 1-2 Timothy, Titus, Philemon, Hebrews, James, 1-2 Peter, 1-2-3 John, Jude, Revelation.</p>" +
-    "<p class='muted'>Memory hooks: <b>4 Gospels, 1 History (Acts), 13 Paul letters (Romans through Philemon), 8 General letters (Hebrews through Jude), 1 Prophecy (Revelation).</b> In Paul's middle four: <b>E</b>ach <b>P</b>erson <b>C</b>omes <b>P</b>repared (Ephesians, Philippians, Colossians, Philemon).</p>" +
-    "<div class='row'><button type='button' class='btn ov-quiz'>Quiz me on the list</button>" +
-    "<button type='button' class='btn primary ov-start'>Start reading: Matthew 1</button></div></div>";
+    "<p class='muted'>" + rT("overview.listHooks", "Memory hooks: <b>4 Gospels, 1 History (Acts), 13 Paul letters (Romans through Philemon), 8 General letters (Hebrews through Jude), 1 Prophecy (Revelation).</b> In Paul's middle four: <b>E</b>ach <b>P</b>erson <b>C</b>omes <b>P</b>repared (Ephesians, Philippians, Colossians, Philemon).") + "</p>" +
+    "<div class='row'><button type='button' class='btn ov-quiz'>" + rT("overview.quizListBtn", "Quiz me on the list") + "</button>" +
+    "<button type='button' class='btn primary ov-start'>" + rT("overview.startReadingMattPre", "Start reading: ") + "Matthew 1</button></div></div>";
 }
 function wireOverviewButtons(el) {
   wireWelcomeBackButtons(el);
@@ -344,7 +345,7 @@ function wireOverviewButtons(el) {
       var p = NTApp.parseRef(ref);
       if (!p) return;
       var text = ref + " - " + NTApp.verseText(p.book, p.ch, p.v) + " (Berean Standard Bible)";
-      NTApp.copyText(text).then(function (ok) { NTApp.toast(ok ? "Verse copied" : "Copy failed in this browser"); });
+      NTApp.copyText(text).then(function (ok) { NTApp.toast(ok ? rT("overview.verseCopied", "Verse copied") : rT("overview.copyFailed", "Copy failed in this browser")); });
     }); });
   }
   function wireTodayButtons(el) {
@@ -359,7 +360,7 @@ function wireOverviewButtons(el) {
     el.querySelectorAll("[data-reset-book]").forEach(function (b) {
       b.addEventListener("click", function () {
         var bk = NTApp.bookById(b.dataset.resetBook);
-        if (window.confirm("Reset progress for " + (bk ? bk.name : b.dataset.resetBook) + "? This clears only that book's read chapters and cards.")) {
+        if (window.confirm(rT("overview.resetProgressPre", "Reset progress for ") + (bk ? bk.name : b.dataset.resetBook) + rT("overview.resetConfirmSuffix", "? This clears only that book's read chapters and cards."))) {
           NTApp.resetBook(b.dataset.resetBook);
           NTApp.renderOverview();
         }
@@ -371,8 +372,8 @@ function dueCheckinsHtml() {
   if (!NTApp.dueCheckins) return "";
   var due = NTApp.dueCheckins();
   if (!due.length) return "";
-  var items = due.map(function (c) { return "<li>" + NTApp.esc(c.text) + " <span class='muted'>(" + NTApp.esc(c.due || "") + ")</span> <button type='button' class='btn sm' data-checkin-done='" + NTApp.esc(c.id) + "' style='min-height:44px'>Complete</button> <button type='button' class='btn sm' data-checkin-snooze='" + NTApp.esc(c.id) + "' style='min-height:44px'>Snooze</button></li>"; }).join("");
-  return "<div class='card' id='dueCheckinsCard'><h3>Check-ins due</h3><ul>" + items + "</ul></div>";
+  var items = due.map(function (c) { return "<li>" + NTApp.esc(c.text) + " <span class='muted'>(" + NTApp.esc(c.due || "") + ")</span> <button type='button' class='btn sm' data-checkin-done='" + NTApp.esc(c.id) + "' style='min-height:44px'>" + rT("overview.completeBtn", "Complete") + "</button> <button type='button' class='btn sm' data-checkin-snooze='" + NTApp.esc(c.id) + "' style='min-height:44px'>" + rT("overview.snoozeBtn", "Snooze") + "</button></li>"; }).join("");
+  return "<div class='card' id='dueCheckinsCard'><h3>" + rT("overview.checkinsTitle", "Check-ins due") + "</h3><ul>" + items + "</ul></div>";
 }
 function ovRenderOverviewBody() {
   var el = document.getElementById("view-overview");

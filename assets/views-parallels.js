@@ -142,9 +142,11 @@ function parallelIndex() {
 function parallelDraw(el) {
   var sel = parallelIndex();
   var ep = NTApp.PARALLEL_EPISODES[sel];
+  var spot = (typeof NTApp.parallelsSpotArt === "function") ? NTApp.parallelsSpotArt("parallels") : "";
   el.innerHTML = "<h2 tabindex='-1'>Parallel passages — same episode, side by side</h2>" +
     "<p class='muted'>Pilot (US-029): seven classic episodes in live text. Pick an episode, read the accounts side by side, " +
     "then use the card below each set — what is shared, and what each writer alone emphasizes. Tap a reference to open it in the Reader.</p>" +
+    spot +
     "<p id='parallelSelector'>" + parallelSelectorHtml(sel) + "</p>" +
     "<div id='parallelBody'>" + parallelEpisodeHtml(ep) + "</div>" +
     "<p class='muted'>Text: Berean Standard Bible, as bundled. Where a verse is absent from this edition it is skipped, not invented.</p>";

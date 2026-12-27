@@ -76,114 +76,48 @@ NTApp.illo = function (name) {
    entries on each call (chapterHeadMergeAlt) and wraps the SVG with
    role="img" (art-off hiding is the existing .chapter-head CSS pattern). */
 var JOHN_HEAD_ART = {
-  1: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M36 18l7 9M58 12v11M80 18l-7 9"/>' +
-    '<path class="a" d="M58 30l3.4 7.6L69 41l-7.6 3.4L58 52l-3.4-7.6L47 41l7.6-3.4z"/>' +
-    '<path class="s" d="M120 88c0-12 12-20 28-20s28 8 28 20-12 12-28 12-28 0-28-12z"/>' +
-    '<path class="l" d="M174 78c7-3 13 2 12 9-1 6-7 9-12 7M186 82l6 4M134 99v-9M162 99v-9"/>' +
-    '<path class="l" d="M204 100V26M204 26h30l-9 11 9 11h-30"/>',
-  2: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M40 100V78c0-5 3-8 8-8s8 3 8 8v22zM68 100V74c0-5 3-8 8-8s8 3 8 8v26zM96 100V78c0-5 3-8 8-8s8 3 8 8v22z"/>' +
-    '<path class="a" d="M150 62h36c0 12-7 20-18 20s-18-8-18-20z"/>' +
-    '<path class="l" d="M168 82v12M156 100h24"/>' +
-    '<path class="l" d="M124 44c18 4 30 10 40 16"/>' +
-    '<path class="a" d="M140 58l3 6-3 4-3-4zM154 68l3 6-3 4-3-4z"/>',
-  3: '<path class="s" d="M16 100C70 76 170 76 224 100z"/>' +
-    '<path class="a" d="M176 18a22 22 0 1 0 14 38 17 17 0 1 1-14-38z"/>' +
-    '<path class="a" d="M48 22l2.5 5L56 29l-5.5 2L48 36l-2.5-5L40 29l5.5-2zM96 14l2.5 5 5.5 2-5.5 2L96 28l-2.5-5L88 21l5.5-2z"/>' +
-    '<path class="l" d="M28 62h52c10 0 16-6 14-13-2-6-10-8-15-4M120 78h64c10 0 15-6 13-12-2-6-9-7-13-3M52 84h38"/>',
-  4: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M72 100V32M168 100V32M64 32h112"/>' +
-    '<path class="l" d="M78 70h84M84 70v30h72V70M84 70c10-8 62-8 72 0-10 8-62 8-72 0"/>' +
-    '<path class="l" d="M120 34v28M108 44h24l-4 18h-16z"/>' +
-    '<circle class="a" cx="192" cy="20" r="9"/>' +
-    '<path class="s" d="M54 100v-14c0-4 3-6 7-6s7 2 7 6v14z"/>',
-  5: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M48 100V36M76 100V36M164 100V36M192 100V36M36 36h168"/>' +
-    '<path class="l" d="M88 100v-12h64v12M100 88v-10h40v10"/>' +
-    '<path class="l" d="M70 84c8-6 18-6 26 0M146 84c8-6 18-6 26 0M104 68c8-6 24-6 32 0"/>' +
-    '<path class="a" d="M120 44l6 10c0 5-3 8-6 8s-6-3-6-8z"/>',
-  6: '<path class="l" d="M16 98c14-12 28-12 42 0s28 10 42 0 28-12 42 0 28 12 42 0 28-10 40-2"/>' +
-    '<path class="l" d="M80 66h80M88 66l10 20h44l10-20"/>' +
-    '<path class="l" d="M120 66V28M120 30l26 26h-26"/>' +
-    '<path class="s" d="M52 52c0-7 8-11 16-11s16 4 16 11-8 9-16 9-16-2-16-9zM92 44c0-7 8-11 16-11s16 4 16 11-8 9-16 9-16-2-16-9z"/>' +
-    '<path class="a" d="M164 52c10-8 22-8 30 0l12 8-12 8c-8 8-20 8-30 0-4-5-4-11 0-16z"/>',
-  7: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M76 100V56l44-26 44 26v44M120 30v70M96 100l24-34 24 34"/>' +
-    '<path class="l" d="M120 30c-14-14-30-20-46-18M120 30c14-14 30-20 46-18M120 30c-4-16-2-28 4-38"/>' +
-    '<path class="l" d="M16 110c14-8 28-8 42 0s28 8 42 0 28-8 42 0 28 8 42 0 24-6 40-2"/>' +
-    '<path class="a" d="M56 44l4 7c0 3-2 5-4 5s-4-2-4-5zM184 44l4 7c0 3-2 5-4 5s-4-2-4-5z"/>',
-  8: '<path class="l" d="M16 100h208"/>' +
-    '<circle class="s" cx="120" cy="46" r="30"/>' +
-    '<path class="l" d="M104 100h32M120 100V48M98 48l22-20 22 20z"/>' +
-    '<path class="a" d="M120 28c5 7 7 10 5 15-2 4-8 4-10 0-2-5 0-8 5-15z"/>' +
-    '<path class="l" d="M120 18v-8M86 30l-8-8M154 30l8-8"/>',
-  9: '<path class="l" d="M52 60c18-24 46-36 68-36s50 12 68 36c-18 24-46 36-68 36s-50-12-68-36z"/>' +
-    '<circle class="a" cx="120" cy="60" r="16"/>' +
-    '<circle cx="120" cy="60" r="6" fill="var(--card)"/>' +
-    '<path class="l" d="M84 18l6 10M120 10v12M156 18l-6 10"/>' +
-    '<path class="a" d="M196 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
-  10: '<path class="l" d="M16 100h208"/>' +
-    '<path class="s" d="M56 78c0-14 14-24 32-24s32 10 32 24-14 18-32 18-32-4-32-18z"/>' +
-    '<path class="l" d="M118 64c8-5 17-1 17 7-1 7-9 10-15 6M72 96v-10M102 96v-10"/>' +
-    '<path class="l" d="M168 100V34c0-10 8-16 16-14 7 2 10 9 6 14"/>' +
-    '<path class="l" d="M196 100V52M220 100V52M192 64h32M192 84h32"/>',
-  11: '<path class="s" d="M24 100c10-40 44-64 96-64s86 24 96 64z"/>' +
-    '<path class="l" d="M96 100V66c0-14 10-24 24-24s24 10 24 24v34"/>' +
-    '<path class="a" d="M108 100V72c0-9 5-16 12-16s12 7 12 16v28z"/>' +
-    '<circle class="l" cx="168" cy="92" r="10"/>' +
-    '<path class="a" d="M120 12v10M92 18l6 9M148 18l-6 9"/>',
-  12: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M100 100V84c0-6 4-10 4-16 0-9 7-14 16-14s16 5 16 14c0 6 4 10 4 16v16zM110 54h20"/>' +
-    '<path class="l" d="M126 40c4 8 4 12 2 18"/>' +
-    '<path class="a" d="M124 62l4 7c0 3-2 5-4 5s-4-2-4-5z"/>' +
-    '<path class="l" d="M176 100c0-24 8-42 26-54M202 46c-10-8-22-12-34-12M202 46c2-12 8-22 18-28M202 46c12-6 24-6 34-2"/>',
-  13: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M72 62h96c0 20-14 34-48 34s-48-14-48-34z"/>' +
-    '<path class="s" d="M84 62c10-10 62-10 72 0-10 6-62 6-72 0z"/>' +
-    '<path class="l" d="M156 62v26c8 0 14-4 16-10M156 88h16"/>' +
-    '<path class="a" d="M108 30l5 9c0 4-2 6-5 6s-5-2-5-6zM132 30l5 9c0 4-2 6-5 6s-5-2-5-6z"/>' +
-    '<path class="l" d="M92 96l-6 8M148 96l6 8"/>',
-  14: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M104 100l12-44M136 100l-12-44M108 78h24M112 64h16"/>' +
-    '<path class="s" d="M88 66V42l32-20 32 20v24z"/>' +
-    '<path class="a" d="M112 66V52h16v14z"/>' +
-    '<circle class="a" cx="196" cy="26" r="10"/>',
-  15: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M36 100c10-28 26-44 52-52 30-9 62-4 92 10M60 84c-6-14-18-24-32-28M108 52c2-14 10-24 24-30"/>' +
-    '<path class="a" d="M120 62m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM106 76m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM134 76m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM120 90m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z"/>' +
-    '<path class="l" d="M84 40c-10-2-18 2-22 10 8 4 18 2 24-4zM150 34c8-8 18-10 26-6-3 9-12 14-22 12z"/>' +
-    '<path class="l" d="M176 40c10 0 16 6 14 14-2 7-10 10-16 6"/>',
-  16: '<path class="s" d="M16 100c40-22 80-26 120-12 34 12 64 10 88-4v16H16z"/>' +
-    '<path class="a" d="M96 88a24 24 0 0 1 48 0z"/>' +
-    '<path class="l" d="M120 44V30M88 52l-10-10M152 52l10-10"/>' +
-    '<path class="l" d="M168 22c16 2 28 10 34 24M186 30c-2-8 0-14 6-18M196 38c6-6 14-8 20-6M190 36c-6-6-8-14-6-22"/>',
-  17: '<path class="l" d="M40 108h160"/>' +
-    '<circle class="s" cx="120" cy="70" r="36"/>' +
-    '<path class="l" d="M78 100c-4-30 6-52 28-66M162 100c4-30-6-52-28-66M104 88c2-16 8-28 16-36M136 88c-2-16-8-28-16-36M70 100h28M142 100h28"/>' +
-    '<path class="a" d="M120 12l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/>',
-  18: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M60 100c2-22-2-40-10-56M50 44c-12-8-24-10-34-6M50 44c8-14 20-22 34-24M58 62c-14-4-26-4-36 2"/>' +
-    '<path class="s" d="M16 36m-14 0a14 14 0 1 0 28 0a14 14 0 1 0-28 0zM44 24m-16 0a16 16 0 1 0 32 0a16 16 0 1 0-32 0zM74 32m-14 0a14 14 0 1 0 28 0a14 14 0 1 0-28 0z"/>' +
-    '<path class="l" d="M128 8h96M150 14v18M196 30v18"/>' +
-    '<circle class="a" cx="150" cy="40" r="7"/>' +
-    '<circle class="a" cx="196" cy="56" r="7"/>',
-  19: '<path class="s" d="M16 100c36-24 72-30 104-18 36 13 72 10 104-6v24H16z"/>' +
-    '<path class="l" d="M120 84V28M100 44h40M64 90V44M48 58h32M176 90V44M160 58h32"/>' +
-    '<circle class="a" cx="196" cy="24" r="10"/>' +
-    '<path class="l" d="M40 22c5-5 10-5 14 0M54 22c4-5 9-5 14 0"/>',
-  20: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M40 100c0-10 2-16 6-22M34 82c-6-2-8-8-6-14 6 0 10 4 10 10M60 100c-2-8-1-14 2-20"/>' +
-    '<path class="l" d="M120 100V58c0-16 12-28 28-28s28 12 28 28v42"/>' +
-    '<circle class="l" cx="104" cy="92" r="9"/>' +
-    '<path class="a" d="M36 52a20 20 0 0 1 40 0z"/>' +
-    '<path class="l" d="M24 30l8 8M88 30l-8 8M56 12v10"/>',
-  21: '<path class="l" d="M16 100h208"/>' +
-    '<path class="l" d="M156 72h68l-12 18h-44zM152 72h76M190 72V36M190 38l20 20h-20"/>' +
-    '<path class="a" d="M64 78c10-9 24-9 34 0l12 8-12 8c-10 9-24 9-34 0-4-5-4-11 0-16z"/>' +
-    '<path class="a" d="M116 100c-3-12 1-22 9-30 1 7 4 11 9 13-1-7 2-12 8-17 7 11 10 20 8 29-2 7-9 11-18 11h-12c-5 0-8-2-9-6z"/>' +
-    '<path class="l" d="M104 102l52-6M104 96l52 6"/>' +
-    '<circle class="a" cx="36" cy="24" r="9"/>'
+  1: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M36 18l7 9M58 12v11M80 18l-7 9"/>' + '<path class="a" d="M58 30l3.4 7.6L69 41l-7.6 3.4L58 52l-3.4-7.6L47 41l7.6-3.4z"/>' +
+    '<path class="s" d="M120 88c0-12 12-20 28-20s28 8 28 20-12 12-28 12-28 0-28-12z"/>' + '<path class="l" d="M174 78c7-3 13 2 12 9-1 6-7 9-12 7M186 82l6 4M134 99v-9M162 99v-9"/>' + '<path class="l" d="M204 100V26M204 26h30l-9 11 9 11h-30"/>',
+  2: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M40 100V78c0-5 3-8 8-8s8 3 8 8v22zM68 100V74c0-5 3-8 8-8s8 3 8 8v26zM96 100V78c0-5 3-8 8-8s8 3 8 8v22z"/>' + '<path class="a" d="M150 62h36c0 12-7 20-18 20s-18-8-18-20z"/>' +
+    '<path class="l" d="M168 82v12M156 100h24"/>' + '<path class="l" d="M124 44c18 4 30 10 40 16"/>' + '<path class="a" d="M140 58l3 6-3 4-3-4zM154 68l3 6-3 4-3-4z"/>',
+  3: '<path class="s" d="M16 100C70 76 170 76 224 100z"/>' + '<path class="a" d="M176 18a22 22 0 1 0 14 38 17 17 0 1 1-14-38z"/>' +
+    '<path class="a" d="M48 22l2.5 5L56 29l-5.5 2L48 36l-2.5-5L40 29l5.5-2zM96 14l2.5 5 5.5 2-5.5 2L96 28l-2.5-5L88 21l5.5-2z"/>' + '<path class="l" d="M28 62h52c10 0 16-6 14-13-2-6-10-8-15-4M120 78h64c10 0 15-6 13-12-2-6-9-7-13-3M52 84h38"/>',
+  4: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M72 100V32M168 100V32M64 32h112"/>' + '<path class="l" d="M78 70h84M84 70v30h72V70M84 70c10-8 62-8 72 0-10 8-62 8-72 0"/>' +
+    '<path class="l" d="M120 34v28M108 44h24l-4 18h-16z"/>' + '<circle class="a" cx="192" cy="20" r="9"/>' + '<path class="s" d="M54 100v-14c0-4 3-6 7-6s7 2 7 6v14z"/>',
+  5: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M48 100V36M76 100V36M164 100V36M192 100V36M36 36h168"/>' + '<path class="l" d="M88 100v-12h64v12M100 88v-10h40v10"/>' +
+    '<path class="l" d="M70 84c8-6 18-6 26 0M146 84c8-6 18-6 26 0M104 68c8-6 24-6 32 0"/>' + '<path class="a" d="M120 44l6 10c0 5-3 8-6 8s-6-3-6-8z"/>',
+  6: '<path class="l" d="M16 98c14-12 28-12 42 0s28 10 42 0 28-12 42 0 28 12 42 0 28-10 40-2"/>' + '<path class="l" d="M80 66h80M88 66l10 20h44l10-20"/>' + '<path class="l" d="M120 66V28M120 30l26 26h-26"/>' +
+    '<path class="s" d="M52 52c0-7 8-11 16-11s16 4 16 11-8 9-16 9-16-2-16-9zM92 44c0-7 8-11 16-11s16 4 16 11-8 9-16 9-16-2-16-9z"/>' + '<path class="a" d="M164 52c10-8 22-8 30 0l12 8-12 8c-8 8-20 8-30 0-4-5-4-11 0-16z"/>',
+  7: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M76 100V56l44-26 44 26v44M120 30v70M96 100l24-34 24 34"/>' + '<path class="l" d="M120 30c-14-14-30-20-46-18M120 30c14-14 30-20 46-18M120 30c-4-16-2-28 4-38"/>' +
+    '<path class="l" d="M16 110c14-8 28-8 42 0s28 8 42 0 28-8 42 0 28 8 42 0 24-6 40-2"/>' + '<path class="a" d="M56 44l4 7c0 3-2 5-4 5s-4-2-4-5zM184 44l4 7c0 3-2 5-4 5s-4-2-4-5z"/>',
+  8: '<path class="l" d="M16 100h208"/>' + '<circle class="s" cx="120" cy="46" r="30"/>' + '<path class="l" d="M104 100h32M120 100V48M98 48l22-20 22 20z"/>' +
+    '<path class="a" d="M120 28c5 7 7 10 5 15-2 4-8 4-10 0-2-5 0-8 5-15z"/>' + '<path class="l" d="M120 18v-8M86 30l-8-8M154 30l8-8"/>',
+  9: '<path class="l" d="M52 60c18-24 46-36 68-36s50 12 68 36c-18 24-46 36-68 36s-50-12-68-36z"/>' + '<circle class="a" cx="120" cy="60" r="16"/>' + '<circle cx="120" cy="60" r="6" fill="var(--card)"/>' +
+    '<path class="l" d="M84 18l6 10M120 10v12M156 18l-6 10"/>' + '<path class="a" d="M196 30l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>',
+  10: '<path class="l" d="M16 100h208"/>' + '<path class="s" d="M56 78c0-14 14-24 32-24s32 10 32 24-14 18-32 18-32-4-32-18z"/>' + '<path class="l" d="M118 64c8-5 17-1 17 7-1 7-9 10-15 6M72 96v-10M102 96v-10"/>' +
+    '<path class="l" d="M168 100V34c0-10 8-16 16-14 7 2 10 9 6 14"/>' + '<path class="l" d="M196 100V52M220 100V52M192 64h32M192 84h32"/>',
+  11: '<path class="s" d="M24 100c10-40 44-64 96-64s86 24 96 64z"/>' + '<path class="l" d="M96 100V66c0-14 10-24 24-24s24 10 24 24v34"/>' + '<path class="a" d="M108 100V72c0-9 5-16 12-16s12 7 12 16v28z"/>' +
+    '<circle class="l" cx="168" cy="92" r="10"/>' + '<path class="a" d="M120 12v10M92 18l6 9M148 18l-6 9"/>',
+  12: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M100 100V84c0-6 4-10 4-16 0-9 7-14 16-14s16 5 16 14c0 6 4 10 4 16v16zM110 54h20"/>' + '<path class="l" d="M126 40c4 8 4 12 2 18"/>' +
+    '<path class="a" d="M124 62l4 7c0 3-2 5-4 5s-4-2-4-5z"/>' + '<path class="l" d="M176 100c0-24 8-42 26-54M202 46c-10-8-22-12-34-12M202 46c2-12 8-22 18-28M202 46c12-6 24-6 34-2"/>',
+  13: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M72 62h96c0 20-14 34-48 34s-48-14-48-34z"/>' + '<path class="s" d="M84 62c10-10 62-10 72 0-10 6-62 6-72 0z"/>' +
+    '<path class="l" d="M156 62v26c8 0 14-4 16-10M156 88h16"/>' + '<path class="a" d="M108 30l5 9c0 4-2 6-5 6s-5-2-5-6zM132 30l5 9c0 4-2 6-5 6s-5-2-5-6z"/>' + '<path class="l" d="M92 96l-6 8M148 96l6 8"/>',
+  14: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M104 100l12-44M136 100l-12-44M108 78h24M112 64h16"/>' + '<path class="s" d="M88 66V42l32-20 32 20v24z"/>' +
+    '<path class="a" d="M112 66V52h16v14z"/>' + '<circle class="a" cx="196" cy="26" r="10"/>',
+  15: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M36 100c10-28 26-44 52-52 30-9 62-4 92 10M60 84c-6-14-18-24-32-28M108 52c2-14 10-24 24-30"/>' +
+    '<path class="a" d="M120 62m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM106 76m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM134 76m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0zM120 90m-9 0a9 9 0 1 0 18 0a9 9 0 1 0-18 0z"/>' + '<path class="l" d="M84 40c-10-2-18 2-22 10 8 4 18 2 24-4zM150 34c8-8 18-10 26-6-3 9-12 14-22 12z"/>' + '<path class="l" d="M176 40c10 0 16 6 14 14-2 7-10 10-16 6"/>',
+  16: '<path class="s" d="M16 100c40-22 80-26 120-12 34 12 64 10 88-4v16H16z"/>' + '<path class="a" d="M96 88a24 24 0 0 1 48 0z"/>' +
+    '<path class="l" d="M120 44V30M88 52l-10-10M152 52l10-10"/>' + '<path class="l" d="M168 22c16 2 28 10 34 24M186 30c-2-8 0-14 6-18M196 38c6-6 14-8 20-6M190 36c-6-6-8-14-6-22"/>',
+  17: '<path class="l" d="M40 108h160"/>' + '<circle class="s" cx="120" cy="70" r="36"/>' +
+    '<path class="l" d="M78 100c-4-30 6-52 28-66M162 100c4-30-6-52-28-66M104 88c2-16 8-28 16-36M136 88c-2-16-8-28-16-36M70 100h28M142 100h28"/>' + '<path class="a" d="M120 12l4 9 9 4-9 4-4 9-4-9-9-4 9-4z"/>',
+  18: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M60 100c2-22-2-40-10-56M50 44c-12-8-24-10-34-6M50 44c8-14 20-22 34-24M58 62c-14-4-26-4-36 2"/>' + '<path class="s" d="M16 36m-14 0a14 14 0 1 0 28 0a14 14 0 1 0-28 0zM44 24m-16 0a16 16 0 1 0 32 0a16 16 0 1 0-32 0zM74 32m-14 0a14 14 0 1 0 28 0a14 14 0 1 0-28 0z"/>' +
+    '<path class="l" d="M128 8h96M150 14v18M196 30v18"/>' + '<circle class="a" cx="150" cy="40" r="7"/>' + '<circle class="a" cx="196" cy="56" r="7"/>',
+  19: '<path class="s" d="M16 100c36-24 72-30 104-18 36 13 72 10 104-6v24H16z"/>' + '<path class="l" d="M120 84V28M100 44h40M64 90V44M48 58h32M176 90V44M160 58h32"/>' +
+    '<circle class="a" cx="196" cy="24" r="10"/>' + '<path class="l" d="M40 22c5-5 10-5 14 0M54 22c4-5 9-5 14 0"/>',
+  20: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M40 100c0-10 2-16 6-22M34 82c-6-2-8-8-6-14 6 0 10 4 10 10M60 100c-2-8-1-14 2-20"/>' + '<path class="l" d="M120 100V58c0-16 12-28 28-28s28 12 28 28v42"/>' +
+    '<circle class="l" cx="104" cy="92" r="9"/>' + '<path class="a" d="M36 52a20 20 0 0 1 40 0z"/>' + '<path class="l" d="M24 30l8 8M88 30l-8 8M56 12v10"/>',
+  21: '<path class="l" d="M16 100h208"/>' + '<path class="l" d="M156 72h68l-12 18h-44zM152 72h76M190 72V36M190 38l20 20h-20"/>' + '<path class="a" d="M64 78c10-9 24-9 34 0l12 8-12 8c-10 9-24 9-34 0-4-5-4-11 0-16z"/>' +
+    '<path class="a" d="M116 100c-3-12 1-22 9-30 1 7 4 11 9 13-1-7 2-12 8-17 7 11 10 20 8 29-2 7-9 11-18 11h-12c-5 0-8-2-9-6z"/>' + '<path class="l" d="M104 102l52-6M104 96l52 6"/>' + '<circle class="a" cx="36" cy="24" r="9"/>'
 };
 var JOHN_HEAD_ALT = {
   JHN1: "Illustration for John 1: a lamb beneath a banner and a bright star, recalling the Lamb of God and the Word made flesh.",
@@ -308,7 +242,23 @@ function chapterHeadMergeAlt() {
    (400x600 book-cover explorations, kept in LUNA_IMAGES like the
    Revelation cover above); the prerender/OG and chapter-head paths keep
    using the SVG book motifs, so LUK/MAT SVG fallbacks are unchanged
-   except at the wired JHN6/MAT5 Luna heads. */
+   except at the wired JHN6/MAT5 Luna heads.
+   Luna batch-3 WebP concepts (same manifest, approved:false retained):
+   scene-gethsemane-garden -> chapterHeadArt MAT26 + LUK22 (both Gethsemane
+   chapters; the chapterHeadLuna per-chapter slot pattern supports one
+   image at several chapters, so both are wired, MRK14 is not);
+   chapter-john1-dawn-light -> chapterHeadArt JHN1 (the John 1 SVG scene
+   stays in JOHN_HEAD_ART as the fallback body, simply no longer rendered
+   at JHN1); medallion-john-eagle -> characterArt("John") (mirrors
+   Peter/Paul: bare medallion tag, still no live caller in
+   views-characters.js, so a future caller adds any visible caption);
+   spot-parallels-two-columns -> NTApp.parallelsSpotArt("parallels")
+   helper, called guarded from views-parallels.js with its caption figure.
+   NOT wired in batch 3: cover-mark-desert-dawn.webp (400x600 Mark cover
+   exploration) and legend-lampstand-motif.webp (320x320 lampstand legend
+   thumbnail), both kept in LUNA_IMAGES like the other covers, with no
+   caller; the MRK book-motif SVG and the lampstand SVG motif remain the
+   rendered art at those slots. */
 var LUNA_IMAGES = {
   bethesda: { file: "place-bethesda-pool-concept.webp", width: 600, height: 338, alt: "Illustration (concept): a rectangular stone pool surrounded by colonnade arcs suggesting five porticoes, recalling the Pool of Bethesda (John 5). Concept artwork, not a photograph of the site." },
   manuscript: { file: "manuscript-mark-pages-concept.webp", width: 600, height: 338, alt: "Illustration (concept): two manuscript pages side by side with abstract decorative ink marks and a bookmark ribbon, for the Mark 16 longer ending (16:9-20). Concept artwork, not a facsimile photograph." },
@@ -321,7 +271,13 @@ var LUNA_IMAGES = {
   sermon: { file: "scene-sermon-on-the-mount.webp", width: 800, height: 400, alt: "Illustration (concept): a broad low hill with rows of tiny seated figures and one small cloaked figure standing above them seen from behind, recalling the Sermon on the Mount (Matthew 5). Concept artwork, not a photograph." },
   teachingsSpot: { file: "spot-teachings-seedling-book.webp", width: 600, height: 338, alt: "Illustration (concept): a small seedling with two curved leaves rising from the centre of an open book, for the Teachings section. Concept artwork, not a photograph." },
   lukeCover: { file: "cover-luke-road.webp", width: 400, height: 600, alt: "Illustration (concept): a winding road of milestones receding toward a distant horizon arch, recalling the journey motif in Luke." },
-  matthewCover: { file: "cover-matthew-star-house.webp", width: 400, height: 600, alt: "Illustration (concept): a simple house with a small four-point star above its roof, recalling the star over the house in Matthew." }
+  matthewCover: { file: "cover-matthew-star-house.webp", width: 400, height: 600, alt: "Illustration (concept): a simple house with a small four-point star above its roof, recalling the star over the house in Matthew." },
+  gethsemane: { file: "scene-gethsemane-garden.webp", width: 800, height: 450, alt: "Illustration (concept): three olive trees behind a low stone wall with a narrow path and a small cloaked figure kneeling beside it seen from behind, recalling Gethsemane (Matthew 26; Luke 22). Concept artwork, not a photograph." },
+  john1Dawn: { file: "chapter-john1-dawn-light.webp", width: 600, height: 338, alt: "Illustration (concept): a pale dawn semicircle low on a horizon above three wavy water bands, recalling the light theme of John 1. Concept artwork, not a photograph." },
+  johnMedallion: { file: "medallion-john-eagle.webp", width: 320, height: 320, alt: "Illustration (concept): a circular medallion containing two symmetric curved wing arcs spreading from a small diamond body shape, recalling John the eagle. Symbolic motif, not a portrait." },
+  parallelsSpot: { file: "spot-parallels-two-columns.webp", width: 600, height: 338, alt: "Illustration (concept): two tall pale columns side by side bridged by an arc at the top, for the Parallels section. Concept artwork, not a photograph." },
+  markCover: { file: "cover-mark-desert-dawn.webp", width: 400, height: 600, alt: "Illustration (concept): three layered desert dune arcs with a small dawn semicircle behind them, recalling Mark." },
+  legendLampstand: { file: "legend-lampstand-motif.webp", width: 320, height: 320, alt: "Illustration (concept): a seven-branched lampstand with curved branches and one small flame above the centre cup." }
 };
 NTApp.LUNA_IMAGES = LUNA_IMAGES;
 function lunaImg(img, cls, style) {
@@ -336,7 +292,7 @@ function chapterHeadRef(bookId, ch) {
   if (!body || !max || n > max) return null;
   return { id: id, n: n, body: body };
 }
-/* Visible caption for Luna chapter-head concepts (JHN5/LUK10/JHN6/MAT5): plain EN
+/* Visible caption for Luna chapter-head concepts (JHN5/LUK10/JHN6/MAT5/JHN1/MAT26/LUK22): plain EN
    text, matching the existing plain <figcaption> style in
    placeArtFigure; no i18n key, as adding one would need edits outside
    this file. The <figure class="chapter-head"> wrapper reuses the
@@ -344,14 +300,11 @@ function chapterHeadRef(bookId, ch) {
    and the <img> keeps its width/height + .chapter-head class, so the
    reserved aspect-ratio space is unchanged. */
 var LUNA_CHAPTER_CAPTION = "Concept illustration — not a photograph";
+var LUNA_CHAPTER_IMAGES = { "JHN|5": LUNA_IMAGES.bethesda, "LUK|10": LUNA_IMAGES.samaritan, "JHN|6": LUNA_IMAGES.loaves, "MAT|5": LUNA_IMAGES.sermon, "JHN|1": LUNA_IMAGES.john1Dawn, "MAT|26": LUNA_IMAGES.gethsemane, "LUK|22": LUNA_IMAGES.gethsemane };
 function chapterHeadLuna(id, n) {
-  var img = "";
-  if (id === "JHN" && n === 5) img = lunaImg(LUNA_IMAGES.bethesda, "illo chapter-head");
-  if (id === "LUK" && n === 10) img = lunaImg(LUNA_IMAGES.samaritan, "illo chapter-head");
-  if (id === "JHN" && n === 6) img = lunaImg(LUNA_IMAGES.loaves, "illo chapter-head");
-  if (id === "MAT" && n === 5) img = lunaImg(LUNA_IMAGES.sermon, "illo chapter-head");
-  if (!img) return "";
-  return '<figure class="chapter-head">' + img + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
+  var key = id + "|" + n;
+  if (!Object.prototype.hasOwnProperty.call(LUNA_CHAPTER_IMAGES, key)) return "";
+  return '<figure class="chapter-head">' + lunaImg(LUNA_CHAPTER_IMAGES[key], "illo chapter-head") + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
 }
 NTApp.chapterHeadArt = function (bookId, ch) {
   var ref = chapterHeadRef(bookId, ch);
@@ -364,9 +317,8 @@ NTApp.chapterHeadArt = function (bookId, ch) {
   return '<svg class="illo chapter-head" viewBox="0 0 240 120" fill="none" role="img" aria-label="' + altTxt + '" focusable="false">' + ref.body + "</svg>";
 };
 function chapterHeadLunaAlt(id, n) {
-  var alt = { "JHN|5": LUNA_IMAGES.bethesda.alt, "LUK|10": LUNA_IMAGES.samaritan.alt, "JHN|6": LUNA_IMAGES.loaves.alt, "MAT|5": LUNA_IMAGES.sermon.alt };
   var key = id + "|" + n;
-  return Object.prototype.hasOwnProperty.call(alt, key) ? alt[key] : null;
+  return Object.prototype.hasOwnProperty.call(LUNA_CHAPTER_IMAGES, key) ? LUNA_CHAPTER_IMAGES[key].alt : null;
 }
 NTApp.chapterHeadAlt = function (bookId, ch) {
   var id = String(bookId || "").toUpperCase();
@@ -464,15 +416,16 @@ NTApp.variantArt = function (key) {
   return placeArtWrap(VARIANT_MOTIFS[v.motif], "Manuscript-page medallion illustration for " + v.label + ". " + NTApp.placeArtCredit() + " Not a facsimile photograph.");
 };
 NTApp.variantArtKeys = function () { return Object.keys(VARIANT_ART); };
-/* Named helpers for Luna scenes with no live caller in this file yet:
+/* Named helpers for Luna scenes:
    parableArt matches the TEACHINGS title "Good Samaritan" (Luke 10:25-37);
-   characterArt matches the CHARACTERS names "Peter"/"Paul" exactly
+   characterArt matches the CHARACTERS names "Peter"/"Paul"/"John" exactly
    (bare medallion image tag, mirroring batch 1; a future characters caller
    adds any visible caption, as views-teachings.js does for parableArt);
    teachingsSpotArt matches the section name "teachings" (or no argument)
    and returns a <figure> with the same visible caption as chapter heads,
-   since no Teachings caller exists to add one. All return "" for
-   anything else so callers can use them unguarded. */
+   since no Teachings caller exists to add one; parallelsSpotArt mirrors
+   it for "parallels" and IS called (guarded) from views-parallels.js.
+   All return "" for anything else so callers can use them unguarded. */
 NTApp.parableArt = function (title) {
   if (!/good samaritan/i.test(String(title || ""))) return "";
   return lunaImg(LUNA_IMAGES.samaritan, "illo scene-art", "max-width:480px;width:100%;height:auto");
@@ -481,9 +434,14 @@ NTApp.characterArt = function (name) {
   var n = String(name || "").trim().toLowerCase();
   if (n === "peter") return lunaImg(LUNA_IMAGES.peterMedallion, "luna-medallion", "width:96px;max-width:100%;height:auto");
   if (n === "paul") return lunaImg(LUNA_IMAGES.paulMedallion, "luna-medallion", "width:96px;max-width:100%;height:auto");
+  if (n === "john") return lunaImg(LUNA_IMAGES.johnMedallion, "luna-medallion", "width:96px;max-width:100%;height:auto");
   return "";
 };
 NTApp.teachingsSpotArt = function (section) {
   if (section && String(section).trim().toLowerCase() !== "teachings") return "";
   return '<figure class="teachings-spot">' + lunaImg(LUNA_IMAGES.teachingsSpot, "illo teachings-spot") + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
+};
+NTApp.parallelsSpotArt = function (section) {
+  if (section && String(section).trim().toLowerCase() !== "parallels") return "";
+  return '<figure class="parallels-spot">' + lunaImg(LUNA_IMAGES.parallelsSpot, "illo parallels-spot", "max-width:480px;width:100%;height:auto") + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
 };

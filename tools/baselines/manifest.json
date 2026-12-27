@@ -5,8 +5,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "2738fa5045fc4f006b3a5434692da0dae4c6d5b915f47fa23e47a927c8ff73a9",
-    "bytes": 88113,
+    "sha256": "2195a8ac003482bfc8025952c13287c1f3a9bb6f80afb4673714ad9f002eb05f",
+    "bytes": 88062,
     "driver": "playwright-chromium"
   },
   "overview-390x844.png": {
@@ -15,8 +15,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "b29500c09fc66acad0e7560d3404a345660b93f819740fb984f3a194f7dc5cda",
-    "bytes": 56174,
+    "sha256": "9724e113e368a556faee71608892f1e721b1db8059c863298fd763e008eee78b",
+    "bytes": 55953,
     "driver": "playwright-chromium"
   },
   "read-john3-1280x900.png": {
@@ -25,8 +25,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "3e0a8e72122f11790563db7368064711c4919ec85deb4c863f658aeb43b72baa",
-    "bytes": 149659,
+    "sha256": "a69e5369d76bb7e33ab43f210527eb3175081a6ab268618ac9d477126fdc1597",
+    "bytes": 138275,
     "driver": "playwright-chromium"
   },
   "read-john3-390x844.png": {
@@ -35,8 +35,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "5d0f6f1bb8e8da9f5ee61deebe55e792a7813f1f922d60c0581cecb74b1ce71d",
-    "bytes": 77365,
+    "sha256": "234a0316cf0092d79450458f1e7912692546c13bf929a4950a26ec41389b1b33",
+    "bytes": 73823,
     "driver": "playwright-chromium"
   },
   "parallels-1280x900.png": {
@@ -45,8 +45,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "c0a135810b9894da4d817eeaeaaa00bd803a90098245afbc4d8103be5d97baa5",
-    "bytes": 96193,
+    "sha256": "f7b8c1cb606d17b79471d0637fe60c98c6476462bcfb6008a867b3198b5188bb",
+    "bytes": 97605,
     "driver": "playwright-chromium"
   },
   "parallels-390x844.png": {
@@ -55,8 +55,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "128e2a85e723d8c17fa83ec22bf1934fe5da1115416f724cf04e56599715deee",
-    "bytes": 57310,
+    "sha256": "7134afe1b7d69265a8b09f0a21d0377ea33615073cde118fa6efbafb87bf17af",
+    "bytes": 54468,
     "driver": "playwright-chromium"
   },
   "characters-1280x900.png": {
@@ -65,8 +65,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "6d0267bc8055644408469e5e5cb9840455f82700fd07fde430396e1fe3b5d4c3",
-    "bytes": 116087,
+    "sha256": "071c04a52c41a6045a310df56e119ed692778a17f0efd03f7c04e96d6259d13d",
+    "bytes": 116279,
     "driver": "playwright-chromium"
   },
   "characters-390x844.png": {
@@ -75,8 +75,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "55240078cb98810d410994980749adb89b97db27806260f13ce134247abf96b2",
-    "bytes": 66583,
+    "sha256": "1d32ecb5c03d13d4f15948fddb1d184bdc4cb879291b7c95bc445e05de02b22d",
+    "bytes": 65059,
     "driver": "playwright-chromium"
   },
   "teachings-1280x900.png": {
@@ -85,8 +85,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "3cda4b43f57872b574484eaf1f2814378f9e6f860dd0b2a2766c23a5a94ff9d2",
-    "bytes": 102679,
+    "sha256": "12da776f2d83e428773349b0a9833269e8f3a8e2750e3c744a6899ff60d48bd1",
+    "bytes": 102785,
     "driver": "playwright-chromium"
   },
   "teachings-390x844.png": {
@@ -95,8 +95,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "f3eb339202a70f7451f92642913ff551ba38547dd3c9a9cda193bf7c10a9b10c",
-    "bytes": 39021,
+    "sha256": "81957a6e26158b184a0a90fb19dd09ea86f8f2a0971ba39e5c6a3d8c9610dcd3",
+    "bytes": 38541,
     "driver": "playwright-chromium"
   },
   "places-1280x900.png": {
@@ -105,8 +105,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "13b01b4ffa0f5c335e92b532d9a90959170621ce1f015220a338240f241d5ecf",
-    "bytes": 88623,
+    "sha256": "1754fdceeae8cfc0ed32b5817487261eeac6f6c8f0245a23bd978dde957f5c7a",
+    "bytes": 88880,
     "driver": "playwright-chromium"
   },
   "places-390x844.png": {
@@ -115,8 +115,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "13e5871139869794896d02d83c31a3fc625579eb87e5941be771257ecb84d7e5",
-    "bytes": 48742,
+    "sha256": "1505ca65797eb3a8dd43d3ac583e75039cc49694628c969ae0caeda5ab3fc744",
+    "bytes": 48497,
     "driver": "playwright-chromium"
   },
   "doctrines-1280x900.png": {
@@ -125,8 +125,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "3e55b0ed4cd9ba124dd479e009c8df96c5af24aa285f68bb7a6995196f544dc5",
-    "bytes": 94983,
+    "sha256": "79f45014a779ce0b38049a001ed93c32eebcd41e282ed088822a36a8c3001e48",
+    "bytes": 95102,
     "driver": "playwright-chromium"
   },
   "doctrines-390x844.png": {
@@ -135,8 +135,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "c08deb736f2d10e3a98f3f4680bcf43c566d1358464c78eb10209eb4322d74d3",
-    "bytes": 54334,
+    "sha256": "dfff65d9ea1be9355ab7bc22ed3e13755fc23bc28c9a2e21a01dd792633cbb83",
+    "bytes": 53873,
     "driver": "playwright-chromium"
   },
   "quotes-1280x900.png": {
@@ -145,8 +145,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "90eb8dde7881a41a87bbba2359d4b03813fc81c73a6880ac0ef06983a12e0a85",
-    "bytes": 117199,
+    "sha256": "e72bc93202203aca2f5496b677974ee293aaab695ab735b6774ff514a7c9daaf",
+    "bytes": 117545,
     "driver": "playwright-chromium"
   },
   "quotes-390x844.png": {
@@ -155,8 +155,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "d660ccf7be1b9fe29d32941d367ccc1a9bd761ebe5f9d01b3e4748c410c3de4c",
-    "bytes": 49548,
+    "sha256": "666a77f6645d99568c7b74f848aaa06081df374e103cbc138c5a690fa033c133",
+    "bytes": 49692,
     "driver": "playwright-chromium"
   },
   "memorize-1280x900.png": {
@@ -165,8 +165,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "982be88acfb65c5cfd702e3429b537758eddf08862f22cc5162203145d4c5607",
-    "bytes": 73087,
+    "sha256": "209845b4f19f90dc8f7378aef8343a94b026afb54bb4cbd6c4606d3f53345d9d",
+    "bytes": 73382,
     "driver": "playwright-chromium"
   },
   "memorize-390x844.png": {
@@ -175,8 +175,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "1602d432418052fddfc96905a76a4f74f77c7a138158932c81c65540c9a04671",
-    "bytes": 47030,
+    "sha256": "0e8dff95ead07ae7262dda4e8fed0bc645abd955c93175acfbcfa7fefdefc852",
+    "bytes": 45001,
     "driver": "playwright-chromium"
   },
   "plans-1280x900.png": {
@@ -185,8 +185,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "0523ddc4af8c580b5b06da4487bbca96ef8377f008f0f08d202f41a33f73b581",
-    "bytes": 104712,
+    "sha256": "df0a763b989330c9a798b99aa6697ba83029d926dc7ecf35f78393441b953587",
+    "bytes": 104771,
     "driver": "playwright-chromium"
   },
   "plans-390x844.png": {
@@ -195,8 +195,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "73f2c2385b7b5a1751d6f8b0e9694a54c73fb40c6685e8ac6346e5c183e52c6b",
-    "bytes": 48524,
+    "sha256": "6d2d6d63b02d615918209060ca39acea8d0f31eb78d392120bb8f8ee557de5b1",
+    "bytes": 48347,
     "driver": "playwright-chromium"
   },
   "search-1280x900.png": {
@@ -205,8 +205,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "2db8506b15bd860e956da4869e98aef101052ebd856000549a365e36fca19834",
-    "bytes": 82706,
+    "sha256": "b5c532a91c388c50ce7c72a79673308f2df1f8ca241b1591044bd2730821047f",
+    "bytes": 74769,
     "driver": "playwright-chromium"
   },
   "search-390x844.png": {
@@ -215,8 +215,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "e21e0463bb16cfd2708015ae27dc734aa15ce76fa76573c99b3cd78a592e978b",
-    "bytes": 53488,
+    "sha256": "87fe9135ce996c7de5822a34a69930f542b8206914faebc247d642f3a78a9222",
+    "bytes": 54035,
     "driver": "playwright-chromium"
   },
   "missing-1280x900.png": {
@@ -225,8 +225,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "0dd0e20bd38e9384a17eb243075a4f580cb4efb706299e2636e39b0d7d33196b",
-    "bytes": 112618,
+    "sha256": "6598ffb8194ea4e2f73e3f7130812f157727f764e9bfe02cf63678ec77b7aee8",
+    "bytes": 113066,
     "driver": "playwright-chromium"
   },
   "missing-390x844.png": {
@@ -235,8 +235,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "99ff0bfec788e2816d23f9a3b76a58de8b06f5856e2d607a9963a05472cb8960",
-    "bytes": 59068,
+    "sha256": "cbedd8beb0adbb05baf1272381eb69951b79e2b5438989717ac84b07773808de",
+    "bytes": 57597,
     "driver": "playwright-chromium"
   },
   "symbols-1280x900.png": {
@@ -245,8 +245,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "1f6c5b8a79f54556c395930bdaff3615a9fbf64a1afefa85ed1cd1c93dc887b1",
-    "bytes": 47172,
+    "sha256": "81768e023db42a4596030f79891d4fafed070ea383059d7ec5fdf2c9905dacb3",
+    "bytes": 47294,
     "driver": "playwright-chromium"
   },
   "symbols-390x844.png": {
@@ -255,8 +255,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "582f09d3365d538689e12fdd38eb29199c1f3c230a65697250cd404b7256c326",
-    "bytes": 36483,
+    "sha256": "241d55c5fba21abb4a2fe33c860a67861327a96e0c23212d85db913ec18dd4ff",
+    "bytes": 36522,
     "driver": "playwright-chromium"
   },
   "difficult-1280x900.png": {
@@ -265,8 +265,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "9e070284ac8fc32260b0dbdca3c2dcbe64b55f625ccf9406a559169c881b45b3",
-    "bytes": 59025,
+    "sha256": "82b595f10d7ec24ac28f5adb900dbde92ac43fe59cf3724e088ce0f70601d422",
+    "bytes": 59070,
     "driver": "playwright-chromium"
   },
   "difficult-390x844.png": {
@@ -275,8 +275,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "251b290f6fff5432c1297d1a8227fc6f56cdc555c0bc6052075f579885b82c71",
-    "bytes": 47032,
+    "sha256": "53fb960440b90dedf3069931acb7f66bfa566cc1ba106f56e43d40ea1bc964d1",
+    "bytes": 46409,
     "driver": "playwright-chromium"
   },
   "speeches-1280x900.png": {
@@ -285,8 +285,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "2abd4912d76fbee87adcec927d39d958c1c2f791b8d42bd4f9c0afa98223b0f3",
-    "bytes": 48802,
+    "sha256": "b8c130fd74089d895d2305faaa27f3c9a3f23e730cae7a35215273dacc1c7a95",
+    "bytes": 49163,
     "driver": "playwright-chromium"
   },
   "speeches-390x844.png": {
@@ -295,8 +295,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "99866e29e5028575a745fb8a6fa10fec7c138a8369a75b0a227b0c8eec6d031a",
-    "bytes": 38814,
+    "sha256": "6d4b34715a45e1e29a9582c2c23595f36fcee91951ad64e80aa7420e9434e894",
+    "bytes": 39047,
     "driver": "playwright-chromium"
   },
   "map-1280x900.png": {
@@ -305,8 +305,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "92d6e9b0a7a2ca79f5508e01a8ec6b6fa7f7a40063b4731e6c1a4993a7149b19",
-    "bytes": 155856,
+    "sha256": "bc3ac132f35af4b2cb3b0397d54ba9a8eaae539eb320933800eebc5896e2b877",
+    "bytes": 156134,
     "driver": "playwright-chromium"
   },
   "map-390x844.png": {
@@ -315,8 +315,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "a26c619eb6088cae8d533a5f4ba634e66524fd902f964387055036818ec02085",
-    "bytes": 65106,
+    "sha256": "c597d535d2ed106b4d873002b947d50265450d60f01b51779697a8bfabf7dbf2",
+    "bytes": 64869,
     "driver": "playwright-chromium"
   },
   "trails-1280x900.png": {
@@ -325,8 +325,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "2814c66cc31027a24e2455082bd90f29222aefaacf26602b3b8ac913bed6f05c",
-    "bytes": 98104,
+    "sha256": "b08606d2d1c24a21af6731583c580fb8a7a8816c0b0ac4025f534b07a5cccd4c",
+    "bytes": 98152,
     "driver": "playwright-chromium"
   },
   "trails-390x844.png": {
@@ -335,8 +335,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "1e923470b1d33851b159dc2ee2b3dfe6a8ad9ab1e5aab5d0161e24d3680e859a",
-    "bytes": 51078,
+    "sha256": "44036e5c1fe35ce5390aaf14d903a7fb10cc0cbb421f2cb2b5df5b5717b65e82",
+    "bytes": 50976,
     "driver": "playwright-chromium"
   },
   "bookmarks-1280x900.png": {
@@ -345,8 +345,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "eb2f7936e16559f85e99efd5efeddc02f5c6400d561d735d8fbd43e50695df27",
-    "bytes": 56136,
+    "sha256": "b81cd2e5a4ce2f515956bda41462252170dc90677f1fe0779770aad43b929280",
+    "bytes": 49299,
     "driver": "playwright-chromium"
   },
   "bookmarks-390x844.png": {
@@ -355,8 +355,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "66899ee8f43857cc4e51e845ac66b94b89563ada0787b3d0976c8d29728edff5",
-    "bytes": 41545,
+    "sha256": "5202f874ad12aa6a5aa1651bd4514eecc009e704371f83367b24be9dc625483c",
+    "bytes": 31777,
     "driver": "playwright-chromium"
   }
 }

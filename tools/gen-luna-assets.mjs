@@ -24,6 +24,13 @@
 //   node tools/gen-luna-assets.mjs --dry-run
 //   node tools/gen-luna-assets.mjs [--only slug,id] [--limit N] [--force]
 // Per-asset failures are recorded in the manifest, never fatal.
+// APPROVE-BEFORE-WRITE GUARD: any selected slug whose manifest row is
+// approved:true is a hard fail naming the slug (dry-run and run mode);
+// nothing is generated, overwritten, or rewritten for it. Prompts are
+// likewise validated upfront (dry-run and run): maxWidth/width > 800 or
+// budgetKB > 60 (cfg.caps may only tighten these) hard-fails naming the slug.
+// Env overrides for isolated probes: LUNA_PROMPTS_FILE, LUNA_OUT_DIR,
+// LUNA_MANIFEST_FILE (defaults: tools/luna-prompts.json, assets/img-luna/).
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -33,11 +40,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..");
-const PROMPTS_FILE = join(HERE, "luna-prompts.json");
-const OUT_DIR = join(ROOT, "assets", "img-luna");
-const MANIFEST_FILE = join(OUT_DIR, "manifest.json");
+const PROMPTS_FILE = process.env.LUNA_PROMPTS_FILE || join(HERE, "luna-prompts.json");
+const OUT_DIR = process.env.LUNA_OUT_DIR || join(ROOT, "assets", "img-luna");
+const MANIFEST_FILE = process.env.LUNA_MANIFEST_FILE || join(OUT_DIR, "manifest.json");
 const HARD_CAP_BYTES = 60 * 1024; // parent spec: every output <= 60KB and <= 800px wide
 const MAX_WIDTH = 800;
+const MAX_BUDGET_KB = 60;
+const APPROVED_GUARD = "APPROVED_GUARD";
 const WIDTH_LADDER = [800, 640, 480, 320, 240];
 const QUALITIES = [0.82, 0.66, 0.52, 0.4, 0.3];
 const CODEX_TIMEOUT_MS = 480000;
@@ -49,17 +58,24 @@ function sha256(buf) {
 function loadPrompts() {
   const cfg = JSON.parse(readFileSync(PROMPTS_FILE, "utf8"));
   if (!cfg.assets || !cfg.assets.length) throw new Error("luna-prompts.json: no assets");
-  for (const a of cfg.assets) validateAsset(a);
+  const caps = cfg.caps || {};
+  const maxWidth = Math.min(MAX_WIDTH, caps.maxWidth || MAX_WIDTH);
+  const maxBudgetKB = Math.min(MAX_BUDGET_KB, caps.maxBudgetKB ?? caps.budgetKB ?? MAX_BUDGET_KB);
+  for (const a of cfg.assets) validateAsset(a, maxWidth, maxBudgetKB);
   return cfg;
 }
 
-function validateAsset(a) {
+function validateAsset(a, maxWidth = MAX_WIDTH, maxBudgetKB = MAX_BUDGET_KB) {
   const need = ["id", "slug", "prompt", "budgetKB"];
   for (const k of need) {
     if (!a[k]) throw new Error("luna-prompts.json: asset missing " + k + " (" + JSON.stringify(a).slice(0, 80) + ")");
   }
   if (!/^[a-z0-9][a-z0-9-]*$/.test(a.slug)) throw new Error("luna-prompts.json: bad slug " + a.slug);
   if (!(a.budgetKB > 0)) throw new Error("luna-prompts.json: budgetKB must be positive for " + a.slug);
+  if (a.budgetKB > maxBudgetKB) throw new Error("luna-prompts.json: " + a.slug + " budgetKB " + a.budgetKB + " exceeds cap " + maxBudgetKB + "; refusing to generate");
+  const width = a.maxWidth ?? a.width;
+  if (width != null && !(width > 0)) throw new Error("luna-prompts.json: width must be positive for " + a.slug);
+  if (width > maxWidth) throw new Error("luna-prompts.json: " + a.slug + " width " + width + " exceeds cap " + maxWidth + "; refusing to generate");
 }
 
 function budgetBytes(a) {
@@ -285,6 +301,7 @@ function existingRow(a) {
 }
 
 async function processAsset(cfg, a, browser, force) {
+  assertNotApproved([a]);
   const row = baseRow(cfg, a);
   const prior = existingRow(a);
   if (prior && !force) {
@@ -330,6 +347,22 @@ function loadExistingRows() {
   }
 }
 
+function loadManifestRowsStrict() {
+  if (!existsSync(MANIFEST_FILE)) return [];
+  try {
+    return JSON.parse(readFileSync(MANIFEST_FILE, "utf8")).assets || [];
+  } catch (e) {
+    throw new Error(APPROVED_GUARD + ": cannot verify approved rows, manifest unparseable at " + MANIFEST_FILE + ": " + String(e && e.message || e).slice(0, 200));
+  }
+}
+
+function assertNotApproved(list) {
+  const approved = new Map(loadManifestRowsStrict().filter((r) => r && r.approved === true).map((r) => [r.slug, r]));
+  for (const a of list) {
+    if (approved.has(a.slug)) throw new Error(APPROVED_GUARD + ": refusing to overwrite/regenerate approved asset " + a.slug + " (manifest approved:true at " + MANIFEST_FILE + ")");
+  }
+}
+
 function writeManifest(cfg, rows) {
   const prior = loadExistingRows().filter((r) => !rows.some((n) => n.slug === r.slug));
   const merged = [...prior, ...rows].sort((x, y) => x.slug.localeCompare(y.slug));
@@ -363,21 +396,47 @@ function printSelection(cfg, list) {
   console.log("  batch budget total = " + budgeted + " KB (headroom note: verify BUDGET_KB 3750 minus measured ~3635 = ~115 KB)");
 }
 
+function parseOnlyArg(value) {
+  return String(value || "").split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+function applyArg(opts, argv, i) {
+  if (argv[i] === "--dry-run") opts.dryRun = true;
+  else if (argv[i] === "--force") opts.force = true;
+  else if (argv[i] === "--limit") opts.limit = parseInt(argv[i + 1] || "0", 10) || 0;
+  else if (argv[i] === "--only") opts.only = parseOnlyArg(argv[i + 1]);
+}
+
 function parseArgs(argv) {
   const opts = { dryRun: false, force: false, limit: 0, only: [] };
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--dry-run") opts.dryRun = true;
-    if (argv[i] === "--force") opts.force = true;
-    if (argv[i] === "--limit") opts.limit = parseInt(argv[i + 1] || "0", 10) || 0;
-    if (argv[i] === "--only") opts.only = String(argv[i + 1] || "").split(",").map((s) => s.trim()).filter(Boolean);
-  }
+  for (let i = 0; i < argv.length; i++) applyArg(opts, argv, i);
   return opts;
+}
+
+async function processBatch(cfg, list, browser, force) {
+  const rows = [];
+  for (const a of list) {
+    try {
+      const row = await processAsset(cfg, a, browser, force);
+      rows.push(row);
+      console.log("  " + row.status + " " + a.slug + " bytes=" + row.bytes + " " + row.width + "x" + row.height + (row.error ? " error=" + row.error : ""));
+    } catch (e) {
+      if (String(e && e.message || e).includes(APPROVED_GUARD)) throw e;
+      const row = baseRow(cfg, a);
+      row.status = "failed";
+      row.error = String(e && e.message || e).slice(0, 500);
+      rows.push(row);
+      console.log("  failed " + a.slug + ": " + row.error);
+    }
+  }
+  return rows;
 }
 
 const main = async () => {
   const opts = parseArgs(process.argv.slice(2));
   const cfg = loadPrompts();
   const list = selectAssets(cfg, opts);
+  assertNotApproved(list);
   printSelection(cfg, list);
   if (opts.dryRun) {
     console.log("dry-run: no generation, no files written");
@@ -387,21 +446,9 @@ const main = async () => {
   const chromium = await loadChromium();
   const browser = chromium ? await launchBrowser(chromium) : null;
   console.log("compressor: " + (browser ? "playwright-core + Chrome canvas WebP" : "PowerShell System.Drawing PNG fallback"));
-  const rows = [];
+  let rows;
   try {
-    for (const a of list) {
-      try {
-        const row = await processAsset(cfg, a, browser, opts.force);
-        rows.push(row);
-        console.log("  " + row.status + " " + a.slug + " bytes=" + row.bytes + " " + row.width + "x" + row.height + (row.error ? " error=" + row.error : ""));
-      } catch (e) {
-        const row = baseRow(cfg, a);
-        row.status = "failed";
-        row.error = String(e && e.message || e).slice(0, 500);
-        rows.push(row);
-        console.log("  failed " + a.slug + ": " + row.error);
-      }
-    }
+    rows = await processBatch(cfg, list, browser, opts.force);
   } finally {
     if (browser) await browser.close();
   }

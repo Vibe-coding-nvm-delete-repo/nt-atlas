@@ -39,21 +39,19 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
-    id: "wave-46", version: "Real Lighthouse numbers & third Luna batch", date: "Wave 46",
+    id: "wave-47", version: "Layout stability fixed, gates hardened", date: "Wave 47",
     bullets: [
-      "Strict recount at this wave: 201 stories done, 27 feasible remainders, 25 blocked by design, tooling blockers cleared.",
-      "Real Lighthouse now runs in the documented local check and both pages fail its targets honestly (slow-phone LCP ~7s, layout shift above budget) — recorded as the performance work queue, with proxy numbers never substituted.",
-      "Social preview images now have a real recorded browser run (578 PNGs within limits), lectionary Old Testament readings link to covered passages, and a third Luna illustration batch ships."
+      "Layout stability now passes Lighthouse on both pages (CLS within budget) after reserving viewport space for async views and parallelising tab script loading; largest-content paint on a simulated slow phone still misses its target and stays recorded as open work.",
+      "Build gates now fail hard on a stale shipped search index and on any illustration over its size budget or mismatching its manifest hash, and the image generator refuses to overwrite human-approved assets.",
+      "The Overview tab is fully translated to Spanish (960 interface strings), and the third Luna illustration batch is wired (Gethsemane and John 1 chapter art, John medallion, parallels spot)."
     ]
   },
-  {
-    id: "wave-45", version: "Full coverage & second Luna batch", date: "Wave 45",
+  { id: "wave-46", version: "Real Lighthouse numbers & third Luna batch", date: "Wave 46",
     bullets: [
-      "Smoke coverage now spans every view from disk and every view at both phone and desktop sizes (36 exact baselines), so layout regressions are caught wherever they land.",
-      "Search ships a prebuilt index (loaded only when you search) instead of building one from scratch, while keeping identical results; co-reading gains an opt-in device voice for the reader's turn.",
-      "A second set of Luna illustrations is generated and the first set is wired into chapter art slots as honest labelled concepts, with a recorded social-preview run report as evidence."
-    ]
-  },
+      "Strict recount at this wave: 201 stories done, 27 feasible remainders, 25 blocked by design, tooling blockers cleared.", "Real Lighthouse now runs in the documented local check and both pages fail its targets honestly (slow-phone LCP ~7s, layout shift above budget) — recorded as the performance work queue, with proxy numbers never substituted.", "Social preview images now have a real recorded browser run (578 PNGs within limits), lectionary Old Testament readings link to covered passages, and a third Luna illustration batch ships." ] },
+  { id: "wave-45", version: "Full coverage & second Luna batch", date: "Wave 45",
+    bullets: [
+      "Smoke coverage now spans every view from disk and every view at both phone and desktop sizes (36 exact baselines), so layout regressions are caught wherever they land.", "Search ships a prebuilt index (loaded only when you search) instead of building one from scratch, while keeping identical results; co-reading gains an opt-in device voice for the reader's turn.", "A second set of Luna illustrations is generated and the first set is wired into chapter art slots as honest labelled concepts, with a recorded social-preview run report as evidence." ] },
   {
     id: "wave-44", version: "Contrast, entities & Luna images", date: "Wave 44",
     bullets: [

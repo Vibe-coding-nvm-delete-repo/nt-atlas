@@ -5,6 +5,7 @@
   "reasoningEffort": "low",
   "styleTemplate": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP.",
   "palette": ["#f5f5f7", "#ffffff", "#161617", "#5c5c62", "#0066cc", "#e8f0fe", "#ececef", "#e6e6ea"],
+  "caps": { "maxWidth": 800, "maxBudgetKB": 60 },
   "assets": [
     {
       "id": "luna-001",
