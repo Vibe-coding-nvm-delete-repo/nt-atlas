@@ -118,6 +118,7 @@ NTApp.switchView = function (v, opts) {
   var focusPanel = !opts || opts.focusPanel !== false;
   NTApp.state.view = v;
   if (v !== "read" && NTApp.stopSpeech) NTApp.stopSpeech();
+  if (v !== "memorize" && NTApp.mzClearListen) NTApp.mzClearListen();
   if (NTApp.closeTermPopover) NTApp.closeTermPopover(false);
   document.querySelectorAll("#tabs button").forEach(function (b) {
     b.setAttribute("aria-selected", b.dataset.view === v ? "true" : "false");

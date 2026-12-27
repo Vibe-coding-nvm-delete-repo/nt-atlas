@@ -314,7 +314,7 @@ function vrIsFormTarget(t) {
 function vrEscapeKey(e) {
   if (!vrSel || vrIsFormTarget(e.target)) return;
   if (document.querySelector) {
-    var dialogSels = [".shortcuts-dialog", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])", "#migrationSheet:not([hidden])", "#noticesSheet:not([hidden])", "#us101Sheet:not([hidden])", "#us102Sheet:not([hidden])"];
+    var dialogSels = [".shortcuts-dialog", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])", "#migrationSheet:not([hidden])", "#noticesSheet:not([hidden])", "#us101Sheet:not([hidden])", "#us102Sheet:not([hidden])", "#qrSheet:not([hidden])"];
     for (var i = 0; i < dialogSels.length; i++) if (document.querySelector(dialogSels[i])) return;
   }
   e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); NTApp.clearVerseRange();

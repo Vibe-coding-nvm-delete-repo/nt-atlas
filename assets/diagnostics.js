@@ -36,7 +36,8 @@ var DG_KNOWN_KEYS = [
   { key: "nt-atlas-lite-hinted", purpose: "Whether the lite-mode suggestion was shown" },
   { key: "nt-atlas-welcomed", purpose: "Whether the welcome-back note was shown" },
   { key: "nt-atlas-lite-battery-hinted", purpose: "Whether the low-battery lite suggestion was shown" },
-  { key: "nt-atlas-backup-snooze", purpose: "Day until the next backup reminder" }
+  { key: "nt-atlas-backup-snooze", purpose: "Day until the next backup reminder" },
+  { key: "nt-atlas-examen-seen", purpose: "Whether the examen introduction was shown" }
 ];
 
 function dgStorage() {

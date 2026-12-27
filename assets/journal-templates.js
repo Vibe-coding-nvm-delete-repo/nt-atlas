@@ -25,7 +25,12 @@
         NTApp.journalEntryPreview(entry) -> {label, text},
         NTApp.journalEntriesHtml(notes), NTApp.journalFieldsHtml(id, values),
         NTApp.journalCommitComposer(root) -> {ok,msg}|null (null = not wired),
-        NTApp.wireJournalTemplates(root), NTApp.journalRenderList(root). */
+        NTApp.wireJournalTemplates(root), NTApp.journalRenderList(root).
+   Examen prompt (US-061 tail): NEW localStorage key
+   "nt-atlas-examen-seen" (the only new key; see the prompt section
+   below). API: NTApp.examenPromptSeen(store?, today?), 
+        NTApp.markExamenPromptSeen(store?, today?),
+        NTApp.examenPromptHtml(), NTApp.examenSeenKey. */
 window.NTApp = window.NTApp || {};
 NTApp.JOURNAL_TEMPLATES = {
   free: { id: "free", label: "Free write", fields: [] },
@@ -43,11 +48,15 @@ NTApp.JOURNAL_TEMPLATES = {
 };
 function jtEsc(s) { return typeof NTApp.esc === "function" ? NTApp.esc(s) : String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function jtText(v, cap) { return typeof v === "string" ? v.replace(/\r\n?/g, "\n").slice(0, cap) : ""; }
-function jtDay(when) {
-  if (typeof when === "string" && /^\d{4}-\d{2}-\d{2}$/.test(when)) { var pp = when.split("-"), dd = new Date(Date.UTC(+pp[0], +pp[1] - 1, +pp[2])); if (dd.getUTCFullYear() === +pp[0] && dd.getUTCMonth() === +pp[1] - 1 && dd.getUTCDate() === +pp[2]) return when; }
-  if (typeof NTApp.localDay === "function") { try { return NTApp.localDay(when); } catch (e) { /* fall through */ } }
+function jtDayFallback() {
   var d = new Date(), p = function (n) { return n < 10 ? "0" + n : String(n); };
   return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+}
+function jtDay(when) {
+  if (typeof when === "string" && /^\d{4}-\d{2}-\d{2}$/.test(when)) { var pp = when.split("-"), dd = new Date(Date.UTC(+pp[0], +pp[1] - 1, +pp[2])); if (dd.getUTCFullYear() === +pp[0] && dd.getUTCMonth() === +pp[1] - 1 && dd.getUTCDate() === +pp[2]) return when; return jtDayFallback(); }
+  if (typeof NTApp.localDay !== "function") return jtDayFallback();
+  try { var s = NTApp.localDay(when === undefined || when === null ? Date.now() : when); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; } catch (e) { /* fall through */ }
+  return jtDayFallback();
 }
 NTApp.journalTemplate = function (id) {
   var t = NTApp.JOURNAL_TEMPLATES[id];
@@ -229,6 +238,101 @@ NTApp.journalCommitComposer = function (root) {
   wrap.innerHTML = NTApp.journalFieldsHtml(picker.value, {});
   return { ok: true, msg: "Journal entry saved in this browser." };
 };
+/* Examen prompt-once-per-evening (US-061 tail). *** NEW KEY ***
+   localStorage "nt-atlas-examen-seen" -- the only new storage key in
+   this change (template entries above still add no store key). The
+   value written when the invitation is displayed (and idempotently
+   again on open/dismiss) is today's local day (YYYY-MM-DD via
+   jtDay): first run shows the invitation, it stays silent for the
+   rest of that evening however often the journal opens, and it is due
+   again the next evening ("once per evening if enabled" in US-061).
+   A stored "1" is also honoured as seen forever, matching the
+   welcome.js nt-atlas-welcomed gating. Any other value -- malformed,
+   empty, a past date -- counts as not seen, as does storage that
+   throws; a per-session flag still silences the prompt after a
+   dismiss when storage is unavailable (private mode), as in
+   welcome.js. No enable/disable setting exists anywhere in the app,
+   so the invitation itself is the opt-in: "Open examen" selects the
+   examen template, "Not tonight" snoozes to the next evening. Both
+   actions remove the invitation (display already marked it seen). */
+var JT_EXAMEN_SEEN_KEY = "nt-atlas-examen-seen";
+var jtExamenSessionSeen = false;
+function jtExamenStore(given) {
+  if (given) return given;
+  try { return typeof window !== "undefined" ? window.localStorage : null; } catch (e) { return null; }
+}
+function jtExamenStored(given) {
+  var store = jtExamenStore(given);
+  if (!store || typeof store.getItem !== "function") return null;
+  try { return store.getItem(JT_EXAMEN_SEEN_KEY); } catch (e) { return null; }
+}
+NTApp.examenPromptSeen = function (store, today) {
+  if (!store && jtExamenSessionSeen) return true;
+  var v = jtExamenStored(store);
+  return v === "1" || v === jtDay(today);
+};
+NTApp.markExamenPromptSeen = function (store, today) {
+  jtExamenSessionSeen = true;
+  var s = jtExamenStore(store);
+  if (s && typeof s.setItem === "function") {
+    try { s.setItem(JT_EXAMEN_SEEN_KEY, jtDay(today)); } catch (e) { /* private mode: the session flag above still silences this session */ }
+  }
+  return true;
+};
+NTApp.examenPromptHtml = function () {
+  return "<div id='examenInvite' style='border:1px solid var(--border, #ccc);border-radius:12px;padding:12px;margin:10px 0'>" +
+    "<h3>Evening examen</h3>" +
+    "<p class='muted'>A short evening examen lives in the template list above: gratitude, where you noticed God, resistance, and one step for tomorrow. It stays private in this browser and never appears in share cards.</p>" +
+    "<p><button type='button' class='btn primary' data-jt-examen-open style='min-height:44px;min-width:44px;font-size:1rem'>Open examen</button> " +
+    "<button type='button' class='btn tonal' data-jt-examen-dismiss style='min-height:44px;min-width:44px;font-size:1rem'>Not tonight</button></p></div>";
+};
+function jtRemoveExamenInvite(invite) {
+  if (invite && invite.parentNode && invite.parentNode.removeChild) invite.parentNode.removeChild(invite);
+}
+function jtExamenClickAction(invite, e) {
+  var t = e && e.target, open = false, dismiss = false;
+  while (t && t !== invite) {
+    if (t.dataset && t.dataset.jtExamenOpen !== undefined) open = true;
+    else if (t.dataset && t.dataset.jtExamenDismiss !== undefined) dismiss = true;
+    t = t.parentNode;
+  }
+  return { open: open, dismiss: dismiss };
+}
+function jtOpenExamenTemplate(ctx) {
+  jtSwapFields(ctx, "examen");
+  var first = ctx.wrap.querySelector("[data-jt-field='gratitude']");
+  if (first && first.focus) first.focus();
+}
+function jtRestoreFocus(root, ctx) {
+  var el = ctx && ctx.picker ? ctx.picker : null;
+  if (!el && root) el = root.querySelector("#journalTemplate") || root.querySelector("#journal") || root.querySelector("select, textarea, button");
+  if (el && el.focus) el.focus();
+}
+function jtExamenInviteClick(invite, ctx, e) {
+  var action = jtExamenClickAction(invite, e);
+  if (!action.open && !action.dismiss) return;
+  NTApp.markExamenPromptSeen();
+  var root = invite.parentNode;
+  jtRemoveExamenInvite(invite);
+  if (action.open) jtOpenExamenTemplate(ctx);
+  else jtRestoreFocus(root, ctx);
+}
+function jtWireExamenInvite(scope, ctx) {
+  if (NTApp.examenPromptSeen()) return false;
+  var card = scope.querySelector("#journalCard");
+  if (!card || !card.querySelector || card.querySelector("#examenInvite")) return false;
+  var invite = document.createElement("div");
+  invite.innerHTML = NTApp.examenPromptHtml();
+  var mount = scope.querySelector("#journalMount"), list = card.querySelector("#journalList");
+  if (mount && mount.parentNode === card && mount.nextSibling) card.insertBefore(invite, mount.nextSibling);
+  else if (list && list.parentNode === card) card.insertBefore(invite, list);
+  else card.appendChild(invite);
+  NTApp.markExamenPromptSeen();
+  invite.addEventListener("click", function (e) { jtExamenInviteClick(invite, ctx, e); });
+  return true;
+}
+NTApp.examenSeenKey = JT_EXAMEN_SEEN_KEY;
+NTApp.wireExamenInvite = jtWireExamenInvite;
 NTApp.wireJournalTemplates = function (root) {
   var scope = root && root.querySelector ? root : document;
   var mount = scope.querySelector("#journalMount"), wrap = scope.querySelector("#journalFieldsWrap");
@@ -247,5 +351,6 @@ NTApp.wireJournalTemplates = function (root) {
   wrap.innerHTML = NTApp.journalFieldsHtml("free", ctx.stash.free);
   ctx.picker.addEventListener("change", function () { jtSwapFields(ctx, ctx.picker.value); });
   NTApp.journalRenderList(scope);
+  jtWireExamenInvite(scope, ctx);
   return true;
 };

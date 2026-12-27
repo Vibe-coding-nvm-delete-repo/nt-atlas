@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-24", version: "Voice commands, QR presenter & honest imports", date: "Wave 24",
+    bullets: [
+      "Voice control for switch scanning now understands go to John 3:16 (including spoken numbers), view names like go to search, and start/stop scanning phrases, alongside the existing verse commands.",
+      "Memorize cards gain a Hear first words cue that speaks only the first three words before you reveal, and the daily examen now introduces itself once instead of on every visit.",
+      "A QR code for the current passage can be shown for phones to scan, with the link as copyable text; Anki exports now carry your mnemonic hooks in a fourth column, and the import sheet wording now states exactly what import does (starred plus a due-now card per verse, chapters preview-only)."
+    ]
+  },
+  {
     id: "wave-23", version: "Install shortcuts, due banner & licences", date: "Wave 23",
     bullets: [
       "Long-press the installed app icon for Read, Memorize and Search shortcuts, and the app now remembers the browser install prompt so it can be offered at a natural moment.",

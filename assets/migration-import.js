@@ -212,8 +212,9 @@ function migImportParsed(parsed) {
   var added = 0, already = 0;
   var capped = 0;
   parsed.refs.forEach(function (p) {
-    if (store.favs.length >= 5000) { capped++; return; }
-    if (migImportOne(store, have, p)) added++;
+    var r = migImportOne(store, have, p);
+    if (r > 0) added++;
+    else if (r < 0) capped++;
     else already++;
   });
   if (added && typeof NTApp.persist === "function") NTApp.persist();
@@ -225,12 +226,13 @@ function migImportParsed(parsed) {
   }
   function migImportOne(store2, have2, p) {
     var key = p.book + "|" + p.ch + "|" + p.v;
-    if (have2[key]) return false;
+    if (have2[key]) return 0;
+    if (store2.favs.length >= 5000) return -1;
     have2[key] = true;
     store2.favs.push({ book: p.book, ch: p.ch, v: p.v });
     var ref = migRefLabel(p);
     if (!store2.cards[ref]) store2.cards[ref] = { due: 0, ef: 2.5, rep: 0, gap: 0 };
-    return true;
+    return 1;
   }
 }
 function migImportRefList(text) {
@@ -242,7 +244,7 @@ function migPreviewHtml(parsed) {
   return (parsed.truncated ? "<p class='muted'>Only the first 5000 references were read.</p>" : "") + "<p><strong>" + parsed.refs.length + "</strong> valid verse" + (parsed.refs.length === 1 ? "" : "s") +
     ", <strong>" + parsed.chapters.length + "</strong> chapter reference" + (parsed.chapters.length === 1 ? "" : "s") +
     ", <strong>" + parsed.invalid.length + "</strong> not recognised.</p>" +
-    (parsed.chapters.length ? "<p class='muted'>Chapter references are preview-only here: importing adds verses to your starred verses and does not mark chapters read.</p>" : "") +
+    (parsed.chapters.length ? "<p class='muted'>Chapter references are preview-only here: they are counted above, but importing does not import or star them and does not mark them read — only verse references are imported.</p>" : "") +
     (sample.length ? "<p class='migration-invalid muted'>Not recognised: " + sample.map(migEsc).join(", ") + extra + "</p>" : "");
 }
 function migPanelHtml() {
@@ -257,7 +259,7 @@ function migPanelHtml() {
     "<button type='button' class='btn primary migration-act' data-migration-act='import'>Import verses</button>" +
     "</div>" +
     "<div id='migrationPreview' aria-live='polite'><p class='muted'>Tap Parse to preview before importing.</p></div>" +
-    "<p class='muted'>Importing adds the verses to your starred verses (and starter deck cards). Chapter references such as Romans 8 are only counted in the preview — they are not imported and not marked read.</p>";
+    "<p class='muted'>Only the first 5,000 references are read; importing stops at 5,000 starred verses. Importing adds each valid verse to your starred verses and, like starring a verse, creates a due-now flashcard for it at import time if it does not already have one — so imported verses enter your flashcard deck the same way starred verses do. Chapter references such as Romans 8 are only counted in the preview: they are not imported, not starred, and not marked read. References that cannot be recognised are listed in the preview (the first 8 are named and any others are counted) and are not imported.</p>";
 }
 function migTextarea() { return document.getElementById("migrationTextarea"); }
 function migRenderPreview(parsed) {
@@ -281,8 +283,8 @@ function migDoImport() {
   }
   var result = migImportParsed(parsed);
   if (!result.ok) { migToast("Starred verses are not available right now — nothing was imported."); return null; }
-  if (!result.added) migToast("Those verses are already starred — nothing new imported.");
-  else migToast("Imported " + result.added + " starred verse" + (result.added === 1 ? "" : "s") + (result.already ? " (" + result.already + " already starred)" : ""));
+  if (!result.added) migToast(result.capped ? "No verses imported — your starred list is full at 5,000." : "Those verses are already starred — nothing new imported.");
+  else migToast("Imported " + result.added + " starred verse" + (result.added === 1 ? "" : "s") + (result.already ? " (" + result.already + " already starred)" : "") + (result.capped ? " (" + result.capped + " not imported — starred list full at 5,000)" : ""));
   migClose(true);
   return result;
 }

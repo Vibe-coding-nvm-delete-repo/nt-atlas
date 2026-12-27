@@ -1,13 +1,15 @@
 "use strict";
 /* Memorize view: spaced-repetition flashcards (due cards first), type-the-verse test, book quizzes, Greek glossary, hooks, journal.
-   US-081: Listen on the revealed card speaks that card's verse directly (see mzListenToggle) because Read's startListen(btn,startV) builds its playlist from the current Read chapter, not from a card ref. US-082 audit: no utterance onboundary handler exists anywhere in assets and Read verses render as one .v span with no word spans, so word highlighting needs a views-read edit — deferred; verse-level .vspeaking highlight is untouched. */
+   US-081: Listen on the revealed card speaks that card's verse directly (see mzListenToggle) because Read's startListen(btn,startV) builds its playlist from the current Read chapter, not from a card ref. US-081 tail: on the unrevealed card, "Hear first words" (explicit tap) speaks only the first 3 words via mzListenToggle(btn,ref,true), sharing its guards (already-listening toast, stop on grade/reveal) so nothing beyond the cue leaks; EPIC's auto-advance-after-pause is conditional on an enable toggle that does not exist for flashcards, so no timer or auto-reveal is armed. US-082 audit: no utterance onboundary handler exists anywhere in assets and Read verses render as one .v span with no word spans, so word highlighting needs a views-read edit — deferred; verse-level .vspeaking highlight is untouched. */
 window.NTApp = window.NTApp || {};
 /* Sidecar stores (state.js cards only hold due/ef/rep/gap, so these live in dedicated keys): nt-atlas-mnemonics {ref: "hook text"}; nt-atlas-leech {ref: {fails, suspended, hintFirst, split}};
    nt-atlas-cloze {ref: "blanked phrase"}; nt-atlas-mem-prefs {mode}. Parsed safely; corrupt data falls back to {}. Card tags differ: S.cards[ref].tags (comma-separated string) survives normalizeStore because pickCards copies card objects whole and validCard only checks due/ef/rep/gap. */
 var MZ_MNEM_KEY = "nt-atlas-mnemonics", MZ_LEECH_KEY = "nt-atlas-leech", MZ_CLOZE_KEY = "nt-atlas-cloze", MZ_PREF_KEY = "nt-atlas-mem-prefs", mzCache = {};
 var mzListenSeq = 0, mzListenRef = "";
 function mzListenVoice() { var ui = NTApp.S.ui || {}, vs = (window.speechSynthesis && window.speechSynthesis.getVoices()) || []; for (var i = 0; i < vs.length; i++) if (vs[i].voiceURI === ui.voiceURI) return vs[i]; var loc = vs.filter(function (v) { return v.localService; }); return loc.filter(function (v) { return /^en/i.test(v.lang); })[0] || loc[0] || null; }
-function mzListenToggle(btn, ref) { var sb = document.getElementById("speakBtn"); if (mzListenRef === ref) { mzListenSeq++; mzListenRef = ""; if (window.speechSynthesis) window.speechSynthesis.cancel(); btn.setAttribute("aria-pressed", "false"); btn.textContent = "Listen"; return; } if (sb && sb.getAttribute("aria-pressed") === "true") { NTApp.toast("Already listening"); return; } var text = mzVerseText(ref); if (!window.speechSynthesis || !text) { NTApp.toast("Listen is not available for this card"); return; } window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text), seq = ++mzListenSeq, voice = mzListenVoice(); mzListenRef = ref; if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onend = u.onerror = function () { if (seq === mzListenSeq) { mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = "Listen"; } }; btn.setAttribute("aria-pressed", "true"); btn.textContent = "Stop"; window.speechSynthesis.speak(u); }
+function mzListenToggle(btn, ref, cue) { var sb = document.getElementById("speakBtn"), idle = cue ? "Hear first words" : "Listen"; if (mzListenRef === ref) { mzListenStop(btn, idle); return; } if (sb && sb.getAttribute("aria-pressed") === "true") { NTApp.toast("Already listening"); return; } var text = mzListenText(ref, cue); if (!window.speechSynthesis || !text) { NTApp.toast("Listen is not available for this card"); return; } window.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text), seq = ++mzListenSeq, voice = mzListenVoice(); mzListenRef = ref; if (voice) u.voice = voice; u.rate = (NTApp.S.ui || {}).rate || 0.95; u.onend = u.onerror = function () { if (seq === mzListenSeq) { mzListenRef = ""; btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }; btn.setAttribute("aria-pressed", "true"); btn.textContent = "Stop"; window.speechSynthesis.speak(u);
+function mzListenText(ref, cue) { var text = mzVerseText(ref); if (cue) text = text.trim().split(/\s+/).slice(0, 3).join(" "); return text; }
+function mzListenStop(btn, idle) { mzListenSeq++; mzListenRef = ""; if (window.speechSynthesis) window.speechSynthesis.cancel(); btn.setAttribute("aria-pressed", "false"); btn.textContent = idle; } }
 function mzSideGet(k) {
   if (mzCache[k]) return mzCache[k];
   var o = {}, p = null;
@@ -334,20 +336,21 @@ function wireFlashcards(el, refs) {
       return false;
     }
     function mzShowCard(ref) {
-      refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : "";
-      txtEl.textContent = mzPromptText(ref); metaEl.textContent = mzMetaFor(ref);
+      refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : ""; txtEl.textContent = mzPromptText(ref); metaEl.textContent = mzMetaFor(ref);
       if (NTApp.state.cardShown) {
         btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcListen' aria-pressed='false'>Listen</button> " + mzGradeButtonsHtml(ref);
         btnsEl.querySelectorAll("[data-g]").forEach(function (b) { b.addEventListener("click", function () {
-          if (mzListenRef) { mzListenSeq++; mzListenRef = null; if (window.speechSynthesis) window.speechSynthesis.cancel(); }
+          mzStopListen(null);
           if (!NTApp.gradeCard(ref, +b.dataset.g)) { NTApp.toast("Daily limit reached — today's session is done. Raise it in Daily limits below."); return; }
           NTApp.state.cardShown = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); var nb = el.querySelector("#fcBtns [data-g], #fcBtns button"); if (nb) nb.focus();
         }); });
-        var lb = btnsEl.querySelector("#fcListen"); if (lb) { if (mzListenRef === ref) { lb.setAttribute("aria-pressed", "true"); lb.textContent = "Stop"; } lb.addEventListener("click", function () { mzListenToggle(lb, ref); }); }
+        mzWireListen("#fcListen");
       } else {
-        btnsEl.innerHTML = "<button type='button' class='btn primary' id='fcReveal'>Reveal verse</button>";
-        btnsEl.querySelector("#fcReveal").addEventListener("click", function () { NTApp.state.cardShown = true; show(); var gb = btnsEl.querySelector("[data-g]"); if (gb) gb.focus(); });
+        btnsEl.innerHTML = "<button type='button' class='btn tonal' id='fcCue' aria-pressed='false'>Hear first words</button> <button type='button' class='btn primary' id='fcReveal'>Reveal verse</button>";
+        btnsEl.querySelector("#fcReveal").addEventListener("click", function () { mzStopListen(""); NTApp.state.cardShown = true; show(); var gb = btnsEl.querySelector("[data-g]"); if (gb) gb.focus(); }); mzWireListen("#fcCue", true);
       }
+      function mzStopListen(empty) { if (mzListenRef) { mzListenSeq++; mzListenRef = empty; if (window.speechSynthesis) window.speechSynthesis.cancel(); } }
+      function mzWireListen(id, cue) { var b = btnsEl.querySelector(id); if (b) { if (mzListenRef === ref) { b.setAttribute("aria-pressed", "true"); b.textContent = "Stop"; } b.addEventListener("click", function () { mzListenToggle(b, ref, cue); }); } }
     }
   }
   show();
@@ -491,3 +494,4 @@ function wireJournal(el) {
     NTApp.toast(r.ok ? (NTApp.storeOK ? "Journal saved" : "Save failed") : "Journal not saved");
   });
 }
+NTApp.mzClearListen = function () { if (mzListenRef) { mzListenSeq++; mzListenRef = null; try { window.speechSynthesis.cancel(); } catch (e) { /* no synth */ } } };

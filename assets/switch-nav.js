@@ -220,7 +220,7 @@ function switchFindByKey(items, el) {
 }
 function switchDialogOpen() {
   if (typeof document === "undefined" || !document.querySelector) return false;
-  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])", "#migrationSheet:not([hidden])", "#noticesSheet:not([hidden])", "#us101Sheet:not([hidden])", "#us102Sheet:not([hidden])"];
+  var sels = [".shortcuts-dialog", "dialog[open]", "#termPopover", "[data-va-sheet]:not([hidden])", "#thumbSheet:not([hidden])", "#comfortSheet:not([hidden])", "#presenterSheet:not([hidden])", "#welcomeSheet:not([hidden])", "#discussionSheet:not([hidden])", "#kidsSheet:not([hidden])", "#audioExtrasPanel:not([hidden])", "#careSheet:not([hidden])", "#biblioSheet:not([hidden])", "#changelogSheet:not([hidden])", "#packetSheet:not([hidden])", "#migrationSheet:not([hidden])", "#noticesSheet:not([hidden])", "#us101Sheet:not([hidden])", "#us102Sheet:not([hidden])", "#qrSheet:not([hidden])"];
   for (var i = 0; i < sels.length; i++) {
     var el = null;
     try { el = document.querySelector(sels[i]); } catch (e) { el = null; }
@@ -328,89 +328,90 @@ function switchRecognitionCtor() {
   try { return window.SpeechRecognition || window.webkitSpeechRecognition || null; }
   catch (e) { return null; }
 }
-function switchNormalizeCommand(text) {
-  return String(text === null || text === undefined ? "" : text).toLowerCase()
-    .replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+function switchNormalizeCommand(text) { return String(text === null || text === undefined ? "" : text).toLowerCase().replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim(); }
+/* Phrase table in precedence (document) order: earlier wins. Keep compound phrases before their parts ("stop scanning" before bare "stop", "mark read"/"read that again"/go-to-view before bare "read"). */
+var SWITCH_VOICE_PHRASES = [[" stop scanning ", "stopScanning"], [" turn off scanning ", "stopScanning"], [" start scanning ", "startScanning"], [" stop voice ", "stopVoice"], [" stop listening ", "stopSpeech"], [" stop reading ", "stopSpeech"], [" stop ", "stopSpeech"], [" previous verse ", "previousVerse"], [" prev verse ", "previousVerse"], [" prior verse ", "previousVerse"], [" next verse ", "nextVerse"], [" previous chapter ", "previousChapter"], [" prev chapter ", "previousChapter"], [" next chapter ", "nextChapter"], [" mark as read ", "markRead"], [" mark read ", "markRead"], [" read that again ", "readAgain"], [" read again ", "readAgain"], [" say that again ", "readAgain"], [" repeat that ", "readAgain"], [" pause ", "pause"], [" resume ", "resume"], [" faster ", "faster"], [" speed up ", "faster"], [" slower ", "slower"], [" slow down ", "slower"], [" memorize ", "memorize"], [" memorise ", "memorize"], [" listen ", "listen"], [" read ", "read"]];
+var SWITCH_GO_TO_VIEWS = [["overview", "overview"], ["home", "overview"], ["read", "read"], ["search", "search"], ["memorize", "memorize"], ["memorise", "memorize"], ["plans", "plans"], ["bookmarks", "bookmarks"], ["map", "map"], ["passages", "difficult"], ["difficult passages", "difficult"], ["hard passages", "difficult"], ["parallels", "parallels"], ["gospel parallels", "parallels"], ["characters", "characters"], ["teachings", "teachings"], ["places", "places"], ["doctrines", "doctrines"], ["quotes", "quotes"], ["symbols", "symbols"], ["speeches", "speeches"], ["trails", "trails"], ["missing", "missing"]];
+function switchParseGoToRef(raw) { var m = String(raw === null || raw === undefined ? "" : raw).match(/go\s+to\s+(.+)$/i), parts, r = null, out = null, n = 0;
+  if (!m || !NTApp.resolveRef) return null;
+  parts = m[1].replace(/^(first|second|third)\s+/i, function (w, p1) { return { first: "1 ", second: "2 ", third: "3 " }[p1.toLowerCase()]; }).replace(/[.!?,;]+$/, "").trim().split(/\s+/);
+  while (parts.length && n < 4) { r = NTApp.resolveRef(parts.join(" ")); out = switchRefResult(r); if (out) return out; parts.pop(); n++; }
+  return null;
+function switchRefResult(r) { if (r && !r.ot && !r.ambiguous && r.book) return "ref:" + r.book + ":" + r.ch + (r.v ? ":" + r.v : ""); if (r && r.ambiguous) return "refAmbiguous"; return null; }
 }
 function switchParseCommand(text) {
   var t = " " + switchNormalizeCommand(text) + " ";
-  if (t.indexOf(" previous verse ") >= 0 || t.indexOf(" prev verse ") >= 0 || t.indexOf(" prior verse ") >= 0) return "previousVerse";
-  if (t.indexOf(" next verse ") >= 0) return "nextVerse";
-  if (t.indexOf(" memorize ") >= 0 || t.indexOf(" memorise ") >= 0) return "memorize";
-  if (t.indexOf(" listen ") >= 0) return "listen";
-  if (t.indexOf(" read ") >= 0) return "read";
+  if (t.indexOf(" go to ") >= 0) {
+    t = t.replace(" go to the ", " go to ").replace(" go to a ", " go to ").replace(" go to an ", " go to ").replace(" go to my ", " go to ").replace(" go to your ", " go to ").replace(" go to our ", " go to "); for (var i = 0; i < SWITCH_GO_TO_VIEWS.length; i++) if (t.indexOf(" go to " + SWITCH_GO_TO_VIEWS[i][0] + " ") >= 0) return "view:" + SWITCH_GO_TO_VIEWS[i][1];
+    var refCmd = switchParseGoToRef(text); if (refCmd) return refCmd;
+  }
+  for (var j = 0; j < SWITCH_VOICE_PHRASES.length; j++) if (t.indexOf(SWITCH_VOICE_PHRASES[j][0]) >= 0) return SWITCH_VOICE_PHRASES[j][1];
   return null;
 }
 function switchCurrentVerseIndex(verses) {
-  if (switchHighlightedEl) {
-    var hi = verses.indexOf(switchHighlightedEl);
-    if (hi >= 0) return hi;
-  }
-  if (typeof document !== "undefined" && document.activeElement) {
-    var ai = verses.indexOf(document.activeElement);
-    if (ai >= 0) return ai;
-  }
+  var hi = switchHighlightedEl ? verses.indexOf(switchHighlightedEl) : -1;
+  if (hi >= 0) return hi;
+  var ai = (typeof document !== "undefined" && document.activeElement) ? verses.indexOf(document.activeElement) : -1;
+  if (ai >= 0) return ai;
   var wanted = switchVerseNum(switchHighlightedEl) || NTApp._lastFocusV || null;
-  if (wanted !== null) {
-    for (var i = 0; i < verses.length; i++) if (switchVerseNum(verses[i]) === +wanted) return i;
-  }
+  for (var i = 0; wanted !== null && i < verses.length; i++) if (switchVerseNum(verses[i]) === +wanted) return i;
   return -1;
 }
 function switchFocusVerse(el) {
   if (!el) return false;
-  try { if (el.focus) el.focus({ preventScroll: true }); }
-  catch (e) { try { if (el.focus) el.focus(); } catch (e2) { /* unfocusable mock */ } }
-  try { if (el.scrollIntoView) el.scrollIntoView({ block: "center" }); }
-  catch (e) { switchScrollTo(el); }
-  var v = switchVerseNum(el);
-  if (v !== null) NTApp._lastFocusV = v;
+  try { if (el.focus) el.focus({ preventScroll: true }); } catch (e) { try { if (el.focus) el.focus(); } catch (e2) { /* unfocusable mock */ } }
+  try { if (el.scrollIntoView) el.scrollIntoView({ block: "center" }); } catch (e) { switchScrollTo(el); }
+  var v = switchVerseNum(el); if (v !== null) NTApp._lastFocusV = v;
   return true;
 }
 function switchMoveVerseByVoice(delta) {
-  var root = switchRoot();
-  var verses = switchCollectVerses(root);
+  var verses = switchCollectVerses(switchRoot());
   if (!verses.length) { switchToast("No verses here — open the Read view to use voice commands"); return false; }
-  var cur = switchCurrentVerseIndex(verses);
-  var target = cur < 0 ? 0 : Math.max(0, Math.min(verses.length - 1, cur + delta));
-  var el = verses[target];
+  var cur = switchCurrentVerseIndex(verses), target = cur < 0 ? 0 : Math.max(0, Math.min(verses.length - 1, cur + delta)), el = verses[target];
   switchFocusVerse(el);
-  if (switchOnState) {
-    switchItems = switchCollectItems();
-    var at = switchItems.indexOf(el);
-    if (at >= 0) { switchIndex = at; switchApplyHighlight(); }
-  }
+  if (switchOnState) { switchItems = switchCollectItems(); var at = switchItems.indexOf(el); if (at >= 0) { switchIndex = at; switchApplyHighlight(); } }
   var v = switchVerseNum(el);
-  var ref = (v !== null && NTApp.refText) ? NTApp.refText(NTApp.state && NTApp.state.book, NTApp.state && NTApp.state.ch, v) : ("Verse " + v);
-  switchToast(ref);
+  switchToast((v !== null && NTApp.refText) ? NTApp.refText(NTApp.state && NTApp.state.book, NTApp.state && NTApp.state.ch, v) : ("Verse " + v));
   return true;
 }
+function switchSpeakBtn() { return (typeof document !== "undefined" && document.getElementById) ? (document.getElementById("speakBtn") || document.getElementById("listenBarBtn")) : null; }
+function switchSpeakState(btn) { if (!btn) return ""; if (btn.getAttribute && btn.getAttribute("aria-pressed") === "true") return "playing"; var tx = String(btn.textContent || ""); if (/resume/i.test(tx)) return "paused"; return /pause/i.test(tx) ? "playing" : "idle"; }
+function switchStopBtn() { var b = (typeof document !== "undefined" && document.getElementById) ? document.getElementById("stopSpeakBtn") : null; return (b && !b.disabled && b.click) ? b : null; }
 function switchClickSpeak(cmd) {
-  var btn = null;
-  if (typeof document !== "undefined" && document.getElementById) {
-    btn = document.getElementById("speakBtn") || document.getElementById("listenBarBtn");
-  }
-  if (btn && btn.getAttribute && btn.getAttribute("aria-pressed") === "true") { switchToast("Already listening"); return true; } if (!btn || !btn.click) { switchToast("Listen button not found here — open the Read view"); return false; }
+  var btn = switchSpeakBtn(), st = switchSpeakState(btn);
+  if (st === "playing") { switchToast("Already listening"); return true; }
+  if (!btn || !btn.click) { switchToast("Listen button not found here — open the Read view"); return false; }
   try { btn.click(); } catch (e) { return false; }
-  switchToast(cmd === "read" ? "Read aloud" : "Listen");
-  return true;
+  switchToast(st === "paused" ? "Resumed" : (cmd === "read" ? "Read aloud" : "Listen")); return true;
 }
-function switchRunMemorize() {
-  if (!NTApp.switchView) { switchToast("Memorize view is not available here"); return false; }
-  try { NTApp.switchView("memorize"); } catch (e) { return false; }
-  switchToast("Memorize");
-  return true;
+function switchPauseSpeech() { var btn = switchSpeakBtn(), st = switchSpeakState(btn); if (!btn || !btn.click) { switchToast("Listen button not found here — open the Read view"); return false; } if (st === "playing") { try { btn.click(); } catch (e) { return false; } switchToast("Paused"); } else switchToast(st === "paused" ? "Already paused" : "Nothing playing to pause"); return true; }
+function switchResumeSpeech() { var btn = switchSpeakBtn(), st = switchSpeakState(btn); if (!btn || !btn.click) { switchToast("Listen button not found here — open the Read view"); return false; } if (st === "paused") { try { btn.click(); } catch (e) { return false; } switchToast("Resumed"); } else switchToast(st === "playing" ? "Already playing" : "Nothing to resume — say listen"); return true; }
+function switchStopSpeech() { if (!switchSpeakBtn()) { switchToast("Listen button not found here — open the Read view"); return false; } var sb = switchStopBtn(); if (!sb) { switchToast("Nothing playing to stop"); return true; } try { sb.click(); } catch (e) { return false; } switchToast("Stopped"); return true; }
+function switchReadAgain() { var btn = switchSpeakBtn(), st = switchSpeakState(btn); if (!btn || !btn.click) { switchToast("Listen button not found here — open the Read view"); return false; } try { var sb = switchStopBtn(); if (st !== "idle" && sb) sb.click(); btn.click(); } catch (e) { return false; } switchToast("Reading again"); return true; }
+function switchMarkRead() { var btn = (typeof document !== "undefined" && document.getElementById) ? (document.getElementById("markReadBtn") || switchQueryAll(document, "[data-act='mark']")[0] || null) : null; if (!btn || !btn.click) { switchToast("Mark read button not found here — open the Read view"); return false; } if (btn.getAttribute && btn.getAttribute("aria-pressed") === "true") { switchToast("Chapter already marked read"); return true; } try { btn.click(); } catch (e) { return false; } switchToast("Marked read"); return true; }
+function switchChapterByVoice(dir) { var btn = (typeof document !== "undefined" && document.getElementById) ? document.getElementById(dir > 0 ? "nextCh" : "prevCh") : null; if (!btn || !btn.click) { switchToast("Chapter buttons not found here — open the Read view"); return false; } if (btn.disabled) { switchToast(dir > 0 ? "No next chapter" : "No previous chapter"); return true; } try { btn.click(); } catch (e) { return false; } switchToast(dir > 0 ? "Next chapter" : "Previous chapter"); return true; }
+function switchRunView(view) {
+  if (!NTApp.switchView) { switchToast("That view is not available here"); return false; }
+  try { NTApp.switchView(view); } catch (e) { return false; }
+  switchToast(view === "difficult" ? "Hard passages" : view.charAt(0).toUpperCase() + view.slice(1)); return true;
+}
+function switchRunRef(ref) { var p = ref.split(":"), book = p[0], ch = +p[1], v = p[2] ? +p[2] : 0, b = NTApp.bookById ? NTApp.bookById(book) : null, err = null;
+  if (!NTApp.openBook) { switchToast("Passage navigation is not available here"); return false; }
+  err = switchRefError(); if (err) { switchToast(err); return false; }
+  try { NTApp.openBook(book, ch, v || undefined); } catch (e) { return false; }
+  switchToast(switchRefToast()); return true;
+function switchRefError() { if (NTApp.chapterCount && (ch < 1 || ch > NTApp.chapterCount(book))) return "That chapter is not in " + (b ? b.name : book); if (v && NTApp.verseExists && !NTApp.verseExists(book, ch, v)) return "That verse is not in " + (b ? b.name : book) + " " + ch; return null; }
+function switchRefToast() { return v && NTApp.refText ? NTApp.refText(book, ch, v) : (b ? b.name : book) + " " + ch; }
 }
 function switchDispatchCommand(cmd) {
-  if (cmd === "nextVerse") return switchMoveVerseByVoice(1);
-  if (cmd === "previousVerse") return switchMoveVerseByVoice(-1);
-  if (cmd === "read" || cmd === "listen") return switchClickSpeak(cmd);
-  if (cmd === "memorize") return switchRunMemorize();
-  return false;
+  var map = { nextVerse: function () { return switchMoveVerseByVoice(1); }, previousVerse: function () { return switchMoveVerseByVoice(-1); }, nextChapter: function () { return switchChapterByVoice(1); }, previousChapter: function () { return switchChapterByVoice(-1); }, read: function () { return switchClickSpeak("read"); }, listen: function () { return switchClickSpeak("listen"); }, memorize: function () { return switchRunView("memorize"); }, pause: switchPauseSpeech, resume: switchResumeSpeech, stopSpeech: switchStopSpeech, readAgain: switchReadAgain, markRead: switchMarkRead, faster: function () { switchAdjustInterval(-SWITCH_STEP_MS); switchToast(switchIntervalText()); return true; }, slower: function () { switchAdjustInterval(SWITCH_STEP_MS); switchToast(switchIntervalText()); return true; }, startScanning: function () { if (switchOnState) switchToast("Scanning already on"); else switchSetOn(true); return true; }, stopScanning: function () { if (!switchOnState) switchToast("Scanning already off"); else switchSetOn(false); return true; }, stopVoice: function () { if (!switchVoiceOn) switchToast("Voice already off"); else { switchStopVoice(); switchToast("Voice off"); } return true; }, refAmbiguous: function () { switchToast("Which book? Say the full name, like first John 3"); return true; } };
+  if (cmd && cmd.indexOf("view:") === 0) return switchRunView(cmd.slice(5));
+  if (cmd && cmd.indexOf("ref:") === 0) return switchRunRef(cmd.slice(4));
+  return map[cmd] ? map[cmd]() : false;
 }
 function switchRunVoiceCommand(text) {
   var cmd = switchParseCommand(text);
-  if (!cmd) return null;
-  return switchDispatchCommand(cmd) ? cmd : null;
+  return cmd && switchDispatchCommand(cmd) ? cmd : null;
 }
 function switchStopVoice() {
   var rec = switchRecognition;
@@ -460,7 +461,7 @@ function switchStartVoice() {
   }
   switchVoiceOn = true;
   switchSyncMicButton();
-  switchStatus("Voice listening — say: next verse, previous verse, read, listen, or memorize");
+  switchStatus("Voice listening — say: next verse, previous verse, read, listen, memorize, pause, mark read, go to search, stop scanning, or faster");
   return true;
 }
 function switchToggleVoice() {

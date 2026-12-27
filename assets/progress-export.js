@@ -11,15 +11,27 @@
    S.favs is [{ book, ch, v }]; the deck is NTApp.deckRefs() when
    available (built-in KEY_VERSES + cards + favs), else favs + card
    keys. opts may inject { read } for buildProgressCsv or
-   { refs | favs | cards } for buildAnkiExport (headless probes).
+   { refs | favs | cards } for buildAnkiExport (headless probes), plus
+   { mnemonics } to inject the per-card hook map instead of reading the
+   nt-atlas-mnemonics sidecar store (views-memorize.js).
    CSV columns: book,chapter,completed — book is the book name when
    resolvable else the book id; completed is the local day the chapter
    was marked read (YYYY-MM-DD from its timestamp) or "true".
-   Anki columns: Front<TAB>Back<TAB>Tags — Front is the reference plus
-   a short cue (first words of the verse); Back is the full verse
-   text; Tags is "nt-atlas". There is no header row, so the file
-   imports as cards directly. Tabs and newlines are stripped from
-   every field so separators can never break a row. */
+   Anki columns: Front<TAB>Back<TAB>Tags<TAB>Mnemonic — Front is the
+   reference plus a short cue (first words of the verse); Back is the
+   full verse text; Tags is "nt-atlas"; Mnemonic (US-089 tail, added
+   fourth column) is the card's own recall hook from the
+   nt-atlas-mnemonics sidecar {ref: "hook text"}, trimmed to 500 chars
+   like the store that writes it, or empty when the card has none.
+   The generated first-letters acronym is not exported: it is derived
+   display text, not the saved personal hook. There is no header row.
+   FORMAT CHANGE: rows now carry a 4th field. The first three columns
+   keep their positions, so an existing Front/Back/Tags mapping still
+   imports the verse cards; map the 4th column to a Mnemonic field to
+   keep the hooks, or leave it unmapped to drop them on import. Tabs
+   and newlines are stripped from every field so separators can never
+   break a row. (The JSON deck file in deck-share.js still excludes
+   mnemonics by design: it is for sharing verses with a group.) */
 window.NTApp = window.NTApp || {};
 function peStore() {
   return (NTApp.S && typeof NTApp.S === "object" && !Array.isArray(NTApp.S)) ? NTApp.S : {};
@@ -175,6 +187,20 @@ function peSources(opts) {
   if (deck) return deck;
   return peStoreRefs();
 }
+var PE_MNEM_KEY = "nt-atlas-mnemonics", PE_MAX_MNEM = 500;
+function peMnemonicMap(opts) {
+  if (opts && opts.mnemonics && typeof opts.mnemonics === "object" && !Array.isArray(opts.mnemonics)) return opts.mnemonics;
+  if (typeof localStorage === "undefined") return {};
+  try {
+    var p = JSON.parse(localStorage.getItem(PE_MNEM_KEY) || "null");
+    return (p && typeof p === "object" && !Array.isArray(p)) ? p : {};
+  } catch (e) { return {}; }
+}
+function peMnemonicFor(ref, map) {
+  var v = map ? map[ref] : null;
+  if (typeof v !== "string") return "";
+  return peCleanField(v.slice(0, PE_MAX_MNEM));
+}
 function peCleanField(s) {
   return String(s === null || s === undefined ? "" : s).replace(/[\t\r\n]+/g, " ").replace(/\s{2,}/g, " ").trim();
 }
@@ -204,8 +230,10 @@ NTApp.buildAnkiExport = function (opts) {
     refs.push(p);
   });
   refs.sort(function (a, b) { return peCmp(order, a, b); });
+  var mnemMap = peMnemonicMap(opts);
   var lines = refs.map(function (p) {
-    return [peFront(p, peVerseText(p)), peCleanField(peVerseText(p)), "nt-atlas"].join("\t");
+    var verse = peVerseText(p);
+    return [peFront(p, verse), peCleanField(verse), "nt-atlas", peMnemonicFor(peRefLabel(p), mnemMap)].join("\t");
   });
   return lines.length ? lines.join("\n") + "\n" : "";
 }
