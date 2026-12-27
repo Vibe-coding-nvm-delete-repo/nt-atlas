@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-27", version: "Prerendered pages, encrypted backups & anchors", date: "Wave 27",
+    bullets: [
+      "A prerender build now generates a crawlable page per chapter and per book (287 pages with canonical URLs, structured data, breadcrumbs and verse lists) that search engines can index while still opening the full app; every verse also has a stable anchor id like john-1-14.",
+      "Backups can be encrypted with a passphrase (AES-GCM, nothing leaves the device) and decrypted on import with the same preview and undo flow; marking a chapter read now hints at the three pray-this-passage prompts in the prayer card.",
+      "When saving fails, the warning banner now shows real storage status (persisted or not, usage against quota) with a one-tap request for persistent storage, and Help gains illustrated iPhone/iPad install steps."
+    ]
+  },
+  {
     id: "wave-26", version: "Named decks, hymns & assignment links", date: "Wave 26",
     bullets: [
       "Flashcards can now be organized into named decks (create decks, move cards between them, and review one deck at a time with its own due count); the Reader gains its floating picture-in-picture opener with an honest Chromium-only label.",

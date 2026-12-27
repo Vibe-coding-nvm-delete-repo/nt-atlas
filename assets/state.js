@@ -302,8 +302,7 @@ function loadStore() {
   return emptyStore();
 }
 NTApp.S = loadStore();
-NTApp.storeOK = true;
-NTApp.persist = function () {
+NTApp.storeOK = true; NTApp.persist = function () {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(NTApp.S));
     NTApp.storeOK = true;
@@ -313,6 +312,9 @@ NTApp.persist = function () {
     showSaveWarn();
   }
 };
+function storageApi() { try { if (window.location && window.location.protocol === "file:") return null; var s = navigator && navigator.storage; return s || null; } catch (e) { return null; } }
+NTApp.storageStatus = function () { var s = storageApi(); if (!s || typeof s.persisted !== "function" || typeof s.estimate !== "function") return Promise.resolve({ persisted: null, estimate: null, supported: false }); function per() { return Promise.resolve().then(function () { return s.persisted(); }).then(function (v) { return typeof v === "boolean" ? v : null; }, function () { return null; }); } function est() { return Promise.resolve().then(function () { return s.estimate(); }).then(function (e) { return e ? { usage: typeof e.usage === "number" && isFinite(e.usage) ? e.usage : null, quota: typeof e.quota === "number" && isFinite(e.quota) ? e.quota : null } : null; }, function () { return null; }); } return Promise.all([per(), est()]).then(function (r) { return { persisted: r[0], estimate: r[1], supported: true }; }); };
+NTApp.requestPersistence = function () { var s = storageApi(); if (!s || typeof s.persist !== "function") return Promise.resolve(false); return Promise.resolve().then(function () { return s.persist(); }).then(function (v) { return v === true; }, function () { return false; }); };
 NTApp.state = {
   book: "JHN", ch: 1, view: "overview",
   cardIdx: 0, cardShown: false,
@@ -320,8 +322,7 @@ NTApp.state = {
   charQ: "", charTags: [], charSort: { key: "rank", dir: 1 }, quoteQ: "",
   placeTags: [], placeSort: { key: "imp", dir: -1 }
 };
-NTApp.chKey = function (bookId, ch) { return bookId + "|" + ch; };
-NTApp.isRead = function (bookId, ch) { return !!NTApp.S.read[NTApp.chKey(bookId, ch)]; };
+NTApp.chKey = function (bookId, ch) { return bookId + "|" + ch; }; NTApp.isRead = function (bookId, ch) { return !!NTApp.S.read[NTApp.chKey(bookId, ch)]; };
 NTApp.setRead = function (bookId, ch, value) {
   var k = NTApp.chKey(bookId, ch);
   if (value) { NTApp.S.read[k] = Date.now(); NTApp.recordActivity(); } else delete NTApp.S.read[k];

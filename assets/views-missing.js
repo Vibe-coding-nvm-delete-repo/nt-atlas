@@ -49,12 +49,12 @@ function dataCard() {
     "<h4><span data-i18n='missing.display'>Display</span></h4>" +
     "<p class='muted'>Hide the decorative illustrations, spots and covers to save attention (and, with Save-Data on, data): the space they occupy is kept, so nothing jumps, and print is unchanged. Decorative art also starts hidden when your device asks for reduced motion or Save-Data, until you choose here.</p>" +
     "<div class='row'><label><input type='checkbox' id='artOffCheckbox' data-art-toggle> <span data-i18n='missing.hideArt'>Hide decorative art</span></label></div>" +
-    "<div class='row'><button type='button' class='btn' id='exportBtn' data-i18n='missing.exportBackup'>Export backup (JSON)</button><label class='muted'><input type='checkbox' id='backupSensitive'> Include sensitive notes (Private entries)</label>" +
+    "<div class='row'><button type='button' class='btn' id='exportBtn' data-i18n='missing.exportBackup'>Export backup (JSON)</button><label class='muted'><input type='checkbox' id='backupSensitive'> Include sensitive notes (Private entries)</label><label class='muted'>Encrypted passphrase <input type='password' id='encPass' autocomplete='new-password' aria-label='Encrypted backup passphrase'></label><button type='button' class='btn' id='exportEncBtn'>Export encrypted backup</button>" +
     "<button type='button' class='btn' id='journalBtn' data-i18n='missing.exportJournal'>Export study journal</button><label class='muted'><input type='checkbox' id='journalSensitive'> Include sensitive notes (Private entries)</label>" +
     "<button type='button' class='btn' id='icsBtn' data-i18n='missing.tomorrowIcs'>Tomorrow verse (.ics)</button>" +
     "<button type='button' class='btn' id='csvBtn' data-i18n='missing.progressCsv'>Progress CSV</button>" +
     "<button type='button' class='btn' id='ankiBtn' data-i18n='missing.ankiDeck'>Anki deck</button><button type='button' class='btn' id='deckBtn' data-i18n='missing.exportDeck'>Export deck file</button><button type='button' class='btn' id='verseCardBtn' data-i18n='missing.verseCard'>Verse card image (uses citation below)</button><button type='button' class='btn' id='progressCardBtn' data-i18n='missing.progressCard'>Progress card image</button><button type='button' class='btn' data-welcome-replay data-i18n='missing.tourAgain'>Take the tour again</button><button type='button' class='btn' data-kids-print data-i18n='missing.kidsChecklist'>Kids checklist (printable)</button><button type='button' class='btn' data-lang-toggle data-i18n='missing.languageToggle'>Language: English / Español</button><button type='button' class='btn' data-rtl-toggle data-i18n='missing.rtlLayout'>Right-to-left layout</button><button type='button' class='btn' data-care-open data-i18n='missing.visiting'>Visiting someone</button><button type='button' class='btn' data-biblio data-i18n='missing.sources'>Sources &amp; citations</button><button type='button' class='btn' data-changelog data-i18n='missing.whatsNew'>What's new</button><button type='button' class='btn' data-lite-toggle aria-pressed='false' data-i18n='missing.liteMode'>Lite mode (less data)</button><button type='button' class='btn' data-switch-toggle aria-pressed='false' data-i18n='missing.switchScanning'>Switch scanning</button><button type='button' class='btn' data-packet-open data-i18n='missing.studyPacket'>Study packet (printable)</button><span role='group' aria-label='Reader age profile' data-i18n-aria='missing.readerAgeGroup'><span class='muted' data-i18n='missing.readerAge'>Reader age (comfort preset, not parental controls):</span><button type='button' class='btn' data-minor-band='6-9' data-i18n='missing.age69'>Ages 6-9</button><button type='button' class='btn' data-minor-band='10-12' data-i18n='missing.age1012'>Ages 10-12</button><button type='button' class='btn' data-minor-band='13-17' data-i18n='missing.age1317'>Ages 13-17</button><button type='button' class='btn' data-minor-band='none' data-i18n='missing.ageOff'>Age: off</button></span><button type='button' class='btn' data-migration-import aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.importReferences'>Import references</button><button type='button' class='btn' data-notices-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.privacyNotices'>Privacy &amp; notices</button><button type='button' class='btn' data-us101-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.certificates'>Certificates</button><button type='button' class='btn' data-us102-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.resetBook'>Reset one book</button><button type='button' class='btn' data-pip-open data-i18n='missing.pipReader'>Floating reader (picture-in-picture)</button><button type='button' class='btn' data-qr-open aria-haspopup='dialog' aria-expanded='false'>QR code for this passage</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center' data-i18n='missing.importDeck'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
-    "<label class='btn' for='importFile' style='display:inline-flex;align-items:center' data-i18n='missing.importBackup'>Import backup</label><input type='file' id='importFile' accept='application/json,.json' hidden>" +
+    "<label class='btn' for='importFile' style='display:inline-flex;align-items:center' data-i18n='missing.importBackup'>Import backup</label><input type='file' id='importFile' accept='application/json,.json' hidden><label class='muted'>Import passphrase (encrypted backups) <input type='password' id='encPassImport' autocomplete='off' aria-label='Encrypted backup import passphrase'></label>" +
     "<label class='muted'><input type='checkbox' id='mergeImport'> <span data-i18n='missing.mergeProgress'>Merge with current progress (keep both)</span></label></div>" +
     "<div id='importPreview' hidden><p id='importPreviewText' style='white-space:pre-line'></p><div class='row'><button type='button' class='btn' id='importConfirm' data-i18n='missing.confirmImport'>Confirm import</button><button type='button' class='btn' id='importCancel' data-i18n='action.cancel'>Cancel</button></div></div>" +
     "<p class='muted' id='dataMsg' aria-live='polite'></p>" +
@@ -100,37 +100,30 @@ function backupPayload(opts) {
   if (NTApp.listBookmarks) data.bookmarks = NTApp.listBookmarks();
   return { app: "nt-atlas", format: 2, exportedAt: new Date().toISOString(), checksum: checksumOf(stableStringify(data)), data: data };
 }
-function isWrapped(p) {
-  return !!p && typeof p === "object" && !Array.isArray(p) && p.app === "nt-atlas" && p.format === 2 && !!p.data;
-}
-function isNtAtlasWrapper(p) {
-  return !!p && p.app === "nt-atlas";
-}
-function checksumMatches(w) {
-  if (!w.checksum) return false;
-  return checksumOf(stableStringify(w.data)) === w.checksum || checksumOf(JSON.stringify(w.data)) === w.checksum;
-}
-function verifyWrapped(w) {
-  if (!checksumMatches(w)) throw new Error("checksum mismatch - this backup may be corrupt or tampered with");
-  return { data: w.data, wrapped: true };
-}
-function unwrapBackup(parsed) {
-  if (isWrapped(parsed)) return verifyWrapped(parsed);
-  if (isNtAtlasWrapper(parsed)) throw new Error("unsupported backup format version " + parsed.format);
-  return { data: parsed, wrapped: false };
-}
-function sensitiveOpts(el, sel) { var b = el.querySelector(sel); return b && b.checked ? { includeSensitive: true } : {}; } function wireExport(el, msg) {
-  el.querySelector("#exportBtn").addEventListener("click", function () {
-    var expOpts = sensitiveOpts(el, "#backupSensitive"); var blob = new Blob([JSON.stringify(backupPayload(expOpts), null, 2)], { type: "application/json" });
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "nt-atlas-backup.json";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    msg.textContent = expOpts.includeSensitive ? "Backup downloaded. WARNING: sensitive (device-only) notes are included in this export at your explicit request. Handle with care - do not share this file." : "Backup downloaded.";
-  });
+function isWrapped(p) { return !!p && typeof p === "object" && !Array.isArray(p) && p.app === "nt-atlas" && p.format === 2 && !!p.data; } function isNtAtlasWrapper(p) { return !!p && p.app === "nt-atlas"; } function isEncBackup(p) { return !!p && p.app === "nt-atlas" && p.format === 3; }
+function checksumMatches(w) { if (!w.checksum) return false; return checksumOf(stableStringify(w.data)) === w.checksum || checksumOf(JSON.stringify(w.data)) === w.checksum; }
+function verifyWrapped(w) { if (!checksumMatches(w)) throw new Error("checksum mismatch - this backup may be corrupt or tampered with"); return { data: w.data, wrapped: true }; }
+function unwrapBackup(parsed) { if (isWrapped(parsed)) return verifyWrapped(parsed); if (isEncBackup(parsed)) throw new Error("encrypted backup - enter its passphrase in the import passphrase field, then re-pick the file"); if (isNtAtlasWrapper(parsed)) throw new Error("unsupported backup format version " + parsed.format); return { data: parsed, wrapped: false }; }
+function b64enc(buf) { var b = new Uint8Array(buf), s = ""; for (var i = 0; i < b.length; i += 16384) s += String.fromCharCode.apply(null, b.subarray(i, i + 16384)); return btoa(s); } function b64dec(s) { var bin = atob(s), b = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i); return b; }
+function subtleCryptoPresent() { return !!(typeof crypto !== "undefined" && crypto && crypto.subtle && crypto.getRandomValues); }
+function subtleOk() { return subtleCryptoPresent(); }
+async function deriveBackupKey(pass, salt, iter) { var km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]); return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: iter, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); }
+async function encryptBackup(payload, pass) { if (!pass) throw new Error("enter a passphrase for the encrypted backup"); if (!subtleOk()) throw new Error("encrypted backup needs a secure context (https or localhost) - crypto.subtle is unavailable here"); var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), key = await deriveBackupKey(pass, salt, 150000), ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv: iv }, key, new TextEncoder().encode(JSON.stringify(payload))); return { app: "nt-atlas", format: 3, crypto: { alg: "AES-GCM", kdf: "PBKDF2", iter: 150000, salt: b64enc(salt.buffer), iv: b64enc(iv.buffer) }, data: b64enc(ct) }; }
+function encKindOk(c) { return c.alg === "AES-GCM" && c.kdf === "PBKDF2"; }
+function encIterOk(c) { return Number.isInteger(c.iter) && c.iter >= 1000 && c.iter <= 2000000; }
+function encParamsOk(c) { return !!c && encKindOk(c) && encIterOk(c); }
+async function decryptBackup(env, pass) { if (!isEncBackup(env) || !env.crypto || typeof env.data !== "string") throw new Error("not an encrypted NT Atlas backup"); if (!pass) throw new Error("enter the passphrase for this encrypted backup in the import passphrase field, then re-pick the file"); if (!subtleOk()) throw new Error("encrypted backup needs a secure context (https or localhost) - crypto.subtle is unavailable here"); if (!encParamsOk(env.crypto)) throw new Error("decryption failed - unsupported encrypted backup parameters"); try { var key = await deriveBackupKey(pass, b64dec(env.crypto.salt), env.crypto.iter), pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64dec(env.crypto.iv) }, key, b64dec(env.data).buffer); return JSON.parse(new TextDecoder().decode(pt)); } catch (e) { throw new Error("decryption failed - wrong passphrase or corrupt encrypted backup"); } }
+async function unwrapBackupAsync(parsed, pass) { if (isEncBackup(parsed)) return unwrapBackup(await decryptBackup(parsed, pass)); return unwrapBackup(parsed); } NTApp.encryptBackupPayload = encryptBackup; NTApp.decryptBackupEnvelope = decryptBackup; NTApp.unwrapBackupAsync = unwrapBackupAsync;
+function sensitiveOpts(el, sel) { var b = el.querySelector(sel); return b && b.checked ? { includeSensitive: true } : {}; } function downloadJson(name, obj) { var blob = new Blob([JSON.stringify(obj, null, 2)], { type: "application/json" }), a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a); window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }
+function encPassValue(inp) { return inp ? inp.value : ""; }
+function focusEncPass(inp) { if (inp) inp.focus(); }
+function clearEncPass(inp) { if (inp) inp.value = ""; }
+function toastEnc(text) { if (NTApp.toast) NTApp.toast(text); }
+function encExportDoneMsg(o) { return o.includeSensitive ? "Encrypted backup downloaded. WARNING: sensitive (device-only) notes are included at your explicit request - the passphrase is the only protection. Handle with care." : "Encrypted backup downloaded. Keep the passphrase safe - it cannot be recovered."; }
+function encExportFailMsg(e) { return "Encrypted backup failed: " + (e && e.message ? e.message : e) + ". Nothing was downloaded."; }
+function wireExportEncrypted(el, msg) { var btn = el.querySelector("#exportEncBtn"); if (!btn) return; btn.addEventListener("click", function () { var inp = el.querySelector("#encPass"), pass = encPassValue(inp); if (!pass) { msg.textContent = "Enter a passphrase to export an encrypted backup. Nothing was downloaded."; focusEncPass(inp); return; } if (!subtleOk()) { msg.textContent = "Encrypted backup is unavailable here: this page needs a secure context (https or localhost) for WebCrypto. Nothing was downloaded."; toastEnc("Encrypted backup unavailable"); return; } var o = sensitiveOpts(el, "#backupSensitive"); encryptBackup(backupPayload(o), pass).then(function (env) { downloadJson("nt-atlas-backup-encrypted.json", env); msg.textContent = encExportDoneMsg(o); clearEncPass(inp); }).catch(function (e) { msg.textContent = encExportFailMsg(e); toastEnc("Encrypted backup failed"); }); }); }
+function wireExport(el, msg) { wireExportEncrypted(el, msg);
+  el.querySelector("#exportBtn").addEventListener("click", function () { var expOpts = sensitiveOpts(el, "#backupSensitive"); downloadJson("nt-atlas-backup.json", backupPayload(expOpts)); msg.textContent = expOpts.includeSensitive ? "Backup downloaded. WARNING: sensitive (device-only) notes are included in this export at your explicit request. Handle with care - do not share this file." : "Backup downloaded."; });
   var journalBtn = el.querySelector("#journalBtn");
   if (journalBtn) journalBtn.addEventListener("click", function () { var o = sensitiveOpts(el, "#journalSensitive"); if (typeof NTApp.downloadJournalExport !== "function") { msg.textContent = "Study journal export is unavailable. Reload the page and try again."; return; } msg.textContent = NTApp.downloadJournalExport(o) ? (o.includeSensitive ? "Study journal downloaded. WARNING: sensitive (device-only) notes are included in this export at your explicit request. Handle with care - do not share this file." : "Study journal downloaded.") : "Could not download the study journal."; });
   [["#icsBtn", "downloadTomorrowIcs", "Tomorrow verse calendar downloaded.", "Could not create the calendar file."], ["#csvBtn", "downloadProgressCsv", "Progress CSV downloaded.", "Could not create the CSV."], ["#ankiBtn", "downloadAnkiDeck", "Anki deck downloaded.", "Could not create the deck file."]].forEach(function (t) { var b = el.querySelector(t[0]); if (b) b.addEventListener("click", function () { msg.textContent = typeof NTApp[t[1]] === "function" && NTApp[t[1]]() ? t[2] : t[3]; }); });
@@ -152,14 +145,9 @@ function parseBackupText(text) {
     throw new Error("corrupt or truncated JSON (" + e.message + ")");
   }
 }
-function prepareImport(text, merge) {
-  var data = unwrapBackup(parseBackupText(text)).data;
-  if (!validBackupShape(data)) throw new Error("not an NT Atlas backup - no cards object found");
-  var incoming = NTApp.normalizeStore(data);
-  var stats = importStats(incoming, merge);
-  stats.snapshotOk = saveUndoSnapshot();
-  return { data: data, merge: merge, stats: stats };
-}
+function finishPrepare(data, merge) { if (!validBackupShape(data)) throw new Error("not an NT Atlas backup - no cards object found"); var incoming = NTApp.normalizeStore(data), stats = importStats(incoming, merge); stats.snapshotOk = saveUndoSnapshot(); return { data: data, merge: merge, stats: stats }; }
+function prepareImport(text, merge) { return finishPrepare(unwrapBackup(parseBackupText(text)).data, merge); }
+async function prepareImportAsync(text, merge, pass) { return finishPrepare((await unwrapBackupAsync(parseBackupText(text), pass)).data, merge); }
 function isChecksumError(err) {
   return !!(err && err.message && err.message.indexOf("checksum") >= 0);
 }
@@ -370,23 +358,8 @@ function wireImport(el, msg) {
       msg.textContent = "Import failed: file is over 2 MB. Nothing was changed.";
       return;
     }
-    file.text().then(function (text) {
-      try {
-        pending = prepareImport(text, !!(mergeBox && mergeBox.checked));
-        previewTextEl.textContent = previewTextFor(pending.stats, pending.merge);
-        setHidden(preview, false);
-        if (mergeBox) mergeBox.disabled = true;
-        previewTextEl.setAttribute("tabindex", "-1");
-        previewTextEl.focus();
-        msg.textContent = "Review the import preview, then Confirm or Cancel. Nothing has changed yet.";
-      } catch (err) {
-        closePreview();
-        reportImportError(msg, err);
-      }
-    }).catch(function (err) {
-      closePreview();
-      reportImportError(msg, err);
-    });
+    var impEl = el.querySelector("#encPassImport"), impPass = impEl ? impEl.value : "", mergeFlag = !!(mergeBox && mergeBox.checked);
+    file.text().then(function (text) { return prepareImportAsync(text, mergeFlag, impPass); }).then(function (p) { pending = p; previewTextEl.textContent = previewTextFor(pending.stats, pending.merge); setHidden(preview, false); if (mergeBox) mergeBox.disabled = true; previewTextEl.setAttribute("tabindex", "-1"); previewTextEl.focus(); msg.textContent = "Review the import preview, then Confirm or Cancel. Nothing has changed yet."; }).catch(function (err) { closePreview(); reportImportError(msg, err); });
   });
 }
 function citBookOptions() {

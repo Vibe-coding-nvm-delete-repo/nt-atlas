@@ -3,7 +3,7 @@
 window.NTApp = window.NTApp || {};
 var speakSeq = 0;
 var LS = { playing: false, paused: false, list: [], idx: 0, timer: null, endAtChapter: false };
-function stopSpeech() { haltListen(true); syncTransportUI(); }
+function stopSpeech() { haltListen(true); syncTransportUI(); } function markReadToast(now) { NTApp.toast(now && NTApp.prayPassagePrompts && NTApp.prayPassagePrompts(NTApp.state.book, NTApp.state.ch).length ? "Chapter marked read — pray this passage: three prompts waiting in the prayer card" : now ? "Chapter marked read" : "Read mark removed"); }
 function chapterControls(book, chs) {
   var h = "<p><label class='muted' for='bookSel'>Book</label> <select id='bookSel'>";
   NTApp.BOOKS.forEach(function (b) { h += "<option value='" + b.id + "'" + (b.id === NTApp.state.book ? " selected" : "") + ">" + NTApp.esc(b.name) + " (" + NTApp.chapterCount(b.id) + " ch)</option>"; });
@@ -47,9 +47,10 @@ function easyActive(book) { return !!((NTApp.S.ui || {}).easyRead && (book || NT
 function easyIsAbbr(s, start, i) { var j = i - 1; while (j >= start && /[A-Za-z]/.test(s[j])) j--; var w = s.slice(j + 1, i); return (i - j === 2 && /[A-Z]/.test(w)) || /^(Mr|Mrs|Ms|Dr|St|Rev)$/.test(w); }
 function easySplitSentences(t) { var s = String(t || ""), out = [], start = 0; for (var i = 0; i < s.length; i++) { var c = s[i]; if (!".!?".includes(c)) continue; var end = i + 1; if (/["\u201d)]/.test(s[end] || "")) end++; if (end < s.length && s[end] !== " ") continue; if (c === "." && easyIsAbbr(s, start, i)) continue; out.push(s.slice(start, end)); start = end; while (start < s.length && s[start] === " ") start++; } if (start < s.length) out.push(s.slice(start)); return out.filter(Boolean); }
 function easyWrapText(text, book) { text = brailleActive() ? brailleText(text) : text; if (!easyActive(book)) return NTApp.termWrapHtml ? NTApp.termWrapHtml(text) : NTApp.esc(text); var sym = "<span aria-hidden='true' class='easy-sym'>" + NTApp.icon("bulb") + "</span>"; return easySplitSentences(text).map(function (s) { var h = NTApp.termWrapHtml ? NTApp.termWrapHtml(s) : NTApp.esc(s); return "<span class='easy-sent'>" + h.replace(/<button([^>]*\bdata-term=)/g, sym + "<button$1") + "</span>"; }).join(" "); } NTApp.easyWrapText = easyWrapText; NTApp._easySplit = easySplitSentences;
+function verseAnchorId(v) { var b = NTApp.bookById ? NTApp.bookById(NTApp.state.book) : null; return String((b && b.name) || NTApp.state.book).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") + "-" + NTApp.state.ch + "-" + v; }
 function verseSpan(v, text, isFirst) {
   var ref = NTApp.refText(NTApp.state.book, NTApp.state.ch, v), starred = NTApp.isFav(NTApp.state.book, NTApp.state.ch, v), hlOn = NTApp.isHighlighted && NTApp.isHighlighted(NTApp.state.book, NTApp.state.ch, v);
-  return "<span class='v" + (starred ? " starred" : "") + (hlOn ? " hl-" + NTApp.highlightColor(NTApp.state.book, NTApp.state.ch, v) : "") + "' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "") + (hlOn ? ", highlighted" : "")) + "' title='" + NTApp.esc(ref) + "'>" + (brailleActive() ? "[" + v + "] " : "<span class='vnum'>" + v + "</span>") + (starred && NTApp.icon ? NTApp.icon("star", true) : "") + verseTailHtml(v, text) + " </span>";
+  return "<span class='v" + (starred ? " starred" : "") + (hlOn ? " hl-" + NTApp.highlightColor(NTApp.state.book, NTApp.state.ch, v) : "") + "' id='" + verseAnchorId(v) + "' role='listitem' data-v='" + v + "' tabindex='" + (isFirst ? "0" : "-1") + "' aria-label='" + NTApp.esc(ref + (starred ? ", starred" : "") + (hlOn ? ", highlighted" : "")) + "' title='" + NTApp.esc(ref) + "'>" + (brailleActive() ? "[" + v + "] " : "<span class='vnum'>" + v + "</span>") + (starred && NTApp.icon ? NTApp.icon("star", true) : "") + verseTailHtml(v, text) + " </span>";
 }
 function verseTailHtml(v, text) { return ((NTApp.compareBsbHtml && NTApp.compareBsbHtml(NTApp.state.book, NTApp.state.ch, v)) || easyWrapText(text, NTApp.state.book)) + (NTApp.xrefsHtml ? NTApp.xrefsHtml(NTApp.state.book, NTApp.state.ch, v) : "") + singleNoteHtml(v) + (NTApp.otQuoteButtonHtml ? NTApp.otQuoteButtonHtml(NTApp.state.book, NTApp.state.ch, v) : "") + (NTApp.compareLineHtml ? NTApp.compareLineHtml(NTApp.state.book, NTApp.state.ch, v) : ""); }
 function singleNoteHtml(v) { var m = NTApp.SINGLE_VERSE_NOTES, e = m && m[NTApp.state.book + "|" + NTApp.state.ch + "|" + v]; if (!e || !e.n) return ""; var id = "vsn-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + v; return " <button type='button' class='btn sm single-note-btn no-print' data-note-v='" + v + "' tabindex='-1' aria-expanded='false' aria-controls='" + id + "' aria-label='" + NTApp.esc("Note on " + NTApp.refText(NTApp.state.book, NTApp.state.ch, v)) + "'>Note</button><span class='vnote-single' id='" + id + "' role='note' hidden>" + NTApp.esc(brailleActive() ? brailleText(e.n) : e.n) + "</span>"; }
@@ -59,10 +60,9 @@ function sectionHeadHtml(sec) {
   return "</p><h4 class='sec-head' id='sec-" + NTApp.state.book + "-" + NTApp.state.ch + "-" + sec.start + "'>" + NTApp.esc(brailleActive() ? brailleText(sec.title) : sec.title) + " <span class='sec-meta'>" + range + " - about " + sec.minutes + " min</span> <button type='button' class='chip no-print' data-listen-from='" + sec.start + "' aria-label='Listen from verse " + sec.start + "'>Listen from here</button></h4><p class='para'>";
 }
 function chapterTextCard() {
-  var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch); if (NTApp.resetTermSeen) NTApp.resetTermSeen();
-  var vnums = Object.keys(vs).map(Number).sort(function (a, b) { return a - b; }), secByStart = {};
+  var vs = NTApp.verses(NTApp.state.book, NTApp.state.ch); if (NTApp.resetTermSeen) NTApp.resetTermSeen(); var vnums = Object.keys(vs).map(Number).sort(function (a, b) { return a - b; }), secByStart = {};
   NTApp.sections(NTApp.state.book, NTApp.state.ch).forEach(function (s) { secByStart[s.start] = s; });
-  var paraStarts = new Set(NTApp.paras(NTApp.state.book, NTApp.state.ch)), easyOn = easyActive(), brailleOn = brailleActive(), h = "<div class='bare-text'><div class='chapter-text" + (easyOn ? " easy-mode" : "") + (brailleOn ? " braille-mode" : "") + "' id='chapterText'" + (brailleOn ? " style='line-height:1.9;letter-spacing:normal'" : easyOn ? " style='line-height:1.9'" : "") + "><p class='para'>"; if (brailleOn) ensureBrailleStyle();
+  var paraStarts = new Set(NTApp.paras(NTApp.state.book, NTApp.state.ch)), easyOn = easyActive(), brailleOn = brailleActive(), h = "<div class='bare-text'><div class='chapter-text" + (easyOn ? " easy-mode" : "") + (brailleOn ? " braille-mode" : "") + "' id='chapterText' role='list'" + (brailleOn ? " style='line-height:1.9;letter-spacing:normal'" : easyOn ? " style='line-height:1.9'" : "") + "><p class='para'>"; if (brailleOn) ensureBrailleStyle();
   vnums.forEach(function (v, i) { if (i > 0 && secByStart[v]) h += sectionHeadHtml(secByStart[v]); else if (i > 0 && paraStarts.has(v)) h += "</p><p class='para'>"; h += verseSpan(v, vs[String(v)], i === 0); });
   return h + "</p></div></div>";
 }
@@ -106,7 +106,7 @@ function wireRead(el, book) {
   el.querySelector("#prevCh").addEventListener("click", function () { stepChapter(-1); });
   el.querySelector("#nextCh").addEventListener("click", function () { stepChapter(1); });
   el.querySelector("#markReadBtn").addEventListener("click", function () {
-    var now = !NTApp.isRead(NTApp.state.book, NTApp.state.ch); NTApp.setRead(NTApp.state.book, NTApp.state.ch, now); NTApp.toast(now ? "Chapter marked read" : "Read mark removed"); NTApp.renderRead();
+    var now = !NTApp.isRead(NTApp.state.book, NTApp.state.ch); NTApp.setRead(NTApp.state.book, NTApp.state.ch, now); markReadToast(now); NTApp.renderRead();
     var mb = document.getElementById("markReadBtn"); if (mb) mb.focus();
   });
   var speak = el.querySelector("#speakBtn");
@@ -155,7 +155,7 @@ function wireBottomBar(el) {
   el.querySelectorAll("[data-act]").forEach(function (b) { b.addEventListener("click", function () {
     if (b.dataset.act === "prev") stepChapter(-1); else if (b.dataset.act === "next") stepChapter(1);
     else if (b.dataset.act === "listen") { var top = el.querySelector("#speakBtn"); if (top) toggleSpeak(top); window.setTimeout(syncListenBtns, 30); }
-    else if (b.dataset.act === "mark") { var nR = !NTApp.isRead(NTApp.state.book, NTApp.state.ch); NTApp.setRead(NTApp.state.book, NTApp.state.ch, nR); NTApp.toast(nR ? "Chapter marked read" : "Read mark removed"); NTApp.renderRead(); var mb = el.querySelector("[data-act='mark']"); if (mb) mb.focus(); }
+    else if (b.dataset.act === "mark") { var nR = !NTApp.isRead(NTApp.state.book, NTApp.state.ch); NTApp.setRead(NTApp.state.book, NTApp.state.ch, nR); markReadToast(nR); NTApp.renderRead(); var mb = el.querySelector("[data-act='mark']"); if (mb) mb.focus(); }
   }); });
 }
 var READ_SPACING_PRESETS = { default: { lh: "std", ls: "normal", ws: "normal", para: "std", col: "std", tint: "none" }, relaxed: { lh: "loose", ls: "wide", ws: "wide", para: "loose", col: "narrow", tint: "warm" }, maximum: { lh: "loose", ls: "widest", ws: "widest", para: "loose", col: "narrow", tint: "cool" } };

@@ -24,7 +24,13 @@
    API: NTApp.prayersList(), NTApp.addPrayer(person, text, opts),
         NTApp.prayToday(id, when), NTApp.setPrayerStatus(id, status),
         NTApp.deletePrayer(id) -> removed entry | null,
-        NTApp.prayerCardHtml(), NTApp.wirePrayers(root).
+        NTApp.prayPassagePrompts(book, ch) -> [3 prompt strings] | [],
+        NTApp.savePassagePrayer(book, ch, promptIndex, response) -> entry | null
+        (empty response safely returns null), NTApp.prayerCardHtml(),
+        NTApp.wirePrayers(root).
+   US-062 passage prayers save through addPrayer like any request: person is
+   "{label} prayer" (the ref tag in this shape) and text is the prompt then
+   the reader's own words, so they stay private in S.prayers and never required.
    opts/when may inject {id, added, today, now} or a day/ts for headless probes. */
 window.NTApp = window.NTApp || {};
 var PT_FALLBACK_KEY = "nt-atlas-prayers-v1";
@@ -148,6 +154,67 @@ NTApp.deletePrayer = function (id) {
   ptPersist();
   return found.entry;
 };
+/* US-062 pray-the-passage-back: three prompts modelled on the Lord's Prayer
+   (adore / thank + confess / intercede + obey), each anchored to the chapter. */
+function ptBookName(book) {
+  if (typeof NTApp.bookById === "function") {
+    try { var b = NTApp.bookById(book); if (b && b.name) return String(b.name); } catch (e) { /* fall back to the id */ }
+  }
+  return String(book);
+}
+function ptPassageLabel(book, ch) {
+  var id = typeof book === "string" ? book.trim() : "";
+  var n = typeof ch === "string" && /^\d+$/.test(ch.trim()) ? +ch.trim() : ch;
+  if (!id || typeof n !== "number" || !isFinite(n) || Math.floor(n) !== n || n < 1) return "";
+  if (typeof NTApp.bookById === "function") {
+    try { if (!NTApp.bookById(id)) return ""; } catch (e) { /* keep the id form below */ }
+  }
+  return ptBookName(id) + " " + n;
+}
+function ptLastReadPassage() {
+  var read = NTApp.S && NTApp.S.read && typeof NTApp.S.read === "object" ? NTApp.S.read : null;
+  var best = null, bestAt = -1;
+  Object.keys(read || {}).forEach(function (k) {
+    var m = /^([^|]+)\|(\d+)$/.exec(k), at = read[k];
+    if (m && typeof at === "number" && at > bestAt) { bestAt = at; best = { book: m[1], ch: +m[2] }; }
+  });
+  return best;
+}
+function ptResolvePassage(book, ch) {
+  var label = ptPassageLabel(book, ch);
+  if (label) return { book: String(book).trim(), ch: +ch, label: label };
+  var st = NTApp.state || {}, last = (NTApp.S && NTApp.S.last) || {};
+  var cands = [{ book: st.book, ch: st.ch }, { book: last.book, ch: last.ch }, ptLastReadPassage()];
+  for (var i = 0; i < cands.length; i++) {
+    if (!cands[i]) continue;
+    var lb = ptPassageLabel(cands[i].book, cands[i].ch);
+    if (lb) return { book: String(cands[i].book).trim(), ch: +cands[i].ch, label: lb };
+  }
+  return null;
+}
+NTApp.prayPassagePrompts = function (book, ch) {
+  var p = ptResolvePassage(book, ch);
+  if (!p) return [];
+  var r = p.label;
+  return [
+    "Hallowed be your name — from " + r + ", thank God for who he shows himself to be in this chapter and praise him for it in your own words.",
+    "Give us today — from " + r + ", thank God for what he gives or promises here, and confess where your response to it has fallen short.",
+    "Your kingdom come, your will be done — from " + r + ", intercede for someone this chapter brings to mind, and name one step of obedience it calls you to take this week."
+  ];
+};
+NTApp.savePassagePrayer = function (book, ch, promptIndex, response) {
+  var idx = promptIndex, text = response;
+  if (typeof promptIndex === "string" && response === undefined) { text = promptIndex; idx = 0; }
+  var trimmed = typeof text === "string" ? text.trim() : "";
+  if (!trimmed) return null;
+  var p = ptResolvePassage(book, ch);
+  if (!p) return null;
+  var prompts = NTApp.prayPassagePrompts(p.book, p.ch);
+  var prompt = prompts[idx >= 0 && idx < prompts.length ? idx : 0] || prompts[0];
+  var budget = Math.max(0, 1000 - prompt.length - 1);
+  var clean = trimmed.slice(0, budget);
+  return NTApp.addPrayer(p.label + " prayer", prompt + "\n" + clean);
+};
 function ptEsc(s) { return typeof NTApp.esc === "function" ? NTApp.esc(s) : String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function ptSorted() {
   return ptEnsure().slice().sort(function (a, b) {
@@ -181,13 +248,27 @@ function ptListHtml() {
   var today = ptDay();
   return list.map(function (e) { return ptRowHtml(e, today); }).join("");
 }
+function ptPassageHtml() {
+  var p = ptResolvePassage();
+  if (!p) return "<h4>Pray this passage</h4><p class='muted'>Open a chapter first — finishing it will offer the same three prompts here. Praying is always optional and stays private.</p>";
+  var rows = NTApp.prayPassagePrompts(p.book, p.ch).map(function (prompt, i) {
+    var n = i + 1;
+    return "<p><b>Prompt " + n + ".</b> " + ptEsc(prompt) + "</p>" +
+      "<p><label class='muted' for='prPassageText" + n + "'>Your prayer</label> <textarea id='prPassageText" + n + "' data-pr-passage-text='" + i + "' rows='2' maxlength='1000' style='width:100%' aria-label='Your prayer response " + n + " for " + ptEsc(p.label) + "' placeholder='Write your prayer in your own words...'></textarea></p>" +
+      "<p><button type='button' class='btn' data-pr-passage-save='" + i + "' aria-label='Save prayer response " + n + " for " + ptEsc(p.label) + "'>Save</button></p>";
+  }).join("");
+  return "<h4>Pray this passage — " + ptEsc(p.label) + "</h4>" +
+    "<p class='muted'>Three prompts modelled on the Lord's Prayer, built from this chapter. Each response saves privately as a prayer entry for " + ptEsc(p.label) + " — never required, and blank prompts are simply skipped.</p>" + rows;
+}
 NTApp.prayerCardHtml = function () {
+  var passage = ptResolvePassage() || {};
   return "<div class='card'><h3>Prayer tracker</h3>" +
     "<p class='muted'>A private request list: who you are praying for, the dates you prayed, and whether each request is continuing or answered. Answered requests keep their note — reopen one to carry it forward. This list stays in this browser only: it is not part of the study-journal export, share cards, or reading progress.</p>" +
     "<form id='prForm'><div class='row'><label>Person <input style='margin-left:8px' type='text' id='prPerson' maxlength='80' aria-label='Person you are praying for' placeholder='Name' autocomplete='off'></label></div>" +
     "<p><label>Request <textarea id='prText' rows='2' maxlength='1000' style='width:100%' aria-label='Prayer request' placeholder='What are you asking God for?'></textarea></label></p>" +
     "<p><button type='submit' class='btn' id='prAdd' aria-label='Add prayer request'>Add prayer request</button></p></form>" +
     "<p class='muted' id='prMsg' aria-live='polite'></p>" +
+    "<div id='prPassage' data-pr-book='" + ptEsc(passage.book || "") + "' data-pr-ch='" + ptEsc(String(passage.ch || "")) + "'>" + ptPassageHtml() + "</div>" +
     "<div id='prList'>" + ptListHtml() + "</div></div>";
 };
 function ptFocusBack(root, action, id) {
@@ -277,6 +358,39 @@ function ptOnListClick(ctx, ev) {
   if (!found) return;
   ptDispatchAction(ctx, action, id, found);
 }
+function ptPassageSaveBtn(ev) {
+  return ev.target && ev.target.closest ? ev.target.closest("[data-pr-passage-save]") : null;
+}
+function ptPassageSaveTarget(ctx, btn) {
+  var idx = +btn.getAttribute("data-pr-passage-save");
+  var area = ctx.passageEl.querySelector("[data-pr-passage-text='" + idx + "']");
+  var book = ctx.passageEl.dataset ? ctx.passageEl.dataset.prBook : "";
+  var ch = ctx.passageEl.dataset ? +ctx.passageEl.dataset.prCh : NaN;
+  return { idx: idx, area: area, book: book, ch: ch };
+}
+function ptPassageFocus(area) {
+  if (area && area.focus) area.focus();
+}
+function ptOnPassageSave(ctx, ev) {
+  var btn = ptPassageSaveBtn(ev);
+  if (!btn || !ctx.passageEl) return;
+  var t = ptPassageSaveTarget(ctx, btn);
+  var entry = NTApp.savePassagePrayer(t.book, t.ch, t.idx, t.area ? t.area.value : "");
+  if (!entry) {
+    ptSay(ctx.msg, "Write a few words in that prompt first — blank prayers are simply skipped, never required.");
+    ptPassageFocus(t.area);
+    return;
+  }
+  if (t.area) t.area.value = "";
+  ptSay(ctx.msg, "Saved your prayer from " + entry.person.replace(/ prayer$/, "") + ". Find it in your list below.");
+  ptRenderList(ctx);
+  ptPassageFocus(t.area);
+}
+function ptWirePassage(ctx) {
+  if (!ctx.passageEl || ctx.passageEl.dataset.prWired) return;
+  ctx.passageEl.dataset.prWired = "1";
+  ctx.passageEl.addEventListener("click", function (ev) { ptOnPassageSave(ctx, ev); });
+}
 function ptWireForm(ctx) {
   if (!ctx.form || ctx.form.dataset.prWired) return;
   ctx.form.dataset.prWired = "1";
@@ -291,10 +405,11 @@ NTApp.wirePrayers = function (root) {
   var scope = root && root.querySelector ? root : document;
   var listEl = scope.querySelector("#prList");
   if (!listEl) return false;
-  var ctx = { scope: scope, listEl: listEl, form: scope.querySelector("#prForm"), msg: scope.querySelector("#prMsg") };
+  var ctx = { scope: scope, listEl: listEl, form: scope.querySelector("#prForm"), msg: scope.querySelector("#prMsg"), passageEl: scope.querySelector("#prPassage") };
   ptRenderList(ctx);
   ptWireForm(ctx);
   ptWireList(ctx);
+  ptWirePassage(ctx);
   return true;
 };
 /* Merge helpers used by state.js mergeStore (loaded long before any import runs). */

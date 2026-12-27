@@ -354,6 +354,8 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 [data-art="off"] #printCover{visibility:hidden}
 [data-art="off"] .chapter-head{display:none !important}
 .chapter-head{max-width:240px;margin:8px auto}
+#encPass,#encPassImport{min-height:44px;font-size:16px}
+input[type=file]{max-width:100%}
 [data-art="off"] *,
 [data-art="off"] *::before,
 [data-art="off"] *::after{animation:none !important;transition:none !important}

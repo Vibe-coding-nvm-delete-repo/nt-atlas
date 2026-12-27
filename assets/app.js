@@ -170,15 +170,13 @@ NTApp.applyUiPrefs = applyUiPrefs;
 NTApp.themeNext = themeNext;
 function wireSystemTheme() {
   if (!window.matchMedia) return;
-  var mq = window.matchMedia("(prefers-color-scheme: dark)");
-  var onChange = function () { if (NTApp.S && NTApp.S.ui && NTApp.S.ui.theme === "auto") applyUiPrefs(); };
+  var mq = window.matchMedia("(prefers-color-scheme: dark)"); var onChange = function () { if (NTApp.S && NTApp.S.ui && NTApp.S.ui.theme === "auto") applyUiPrefs(); };
   if (mq.addEventListener) mq.addEventListener("change", onChange);
   else if (mq.addListener) mq.addListener(onChange);
 }
 NTApp.wireSystemTheme = wireSystemTheme;
 function wireHeader() {
-  var tabs = Array.from(document.querySelectorAll("#tabs button"));
-  tabs.forEach(function (b) {
+  var tabs = Array.from(document.querySelectorAll("#tabs button")); tabs.forEach(function (b) {
     b.addEventListener("click", function () { NTApp.switchView(b.dataset.view); });
   });
   var tablist = document.getElementById("tabs");
@@ -188,8 +186,7 @@ function wireHeader() {
   }
   var themeBtn = document.getElementById("themeBtn");
   if (themeBtn) themeBtn.addEventListener("click", function () {
-    NTApp.S.ui = NTApp.S.ui || {};
-    NTApp.S.ui.theme = themeNext(NTApp.S.ui.theme);
+    NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.theme = themeNext(NTApp.S.ui.theme);
     applyUiPrefs();
     NTApp.persist();
   });
@@ -201,8 +198,7 @@ function wireHeader() {
 }
 NTApp.wireTabKeys = function (tabs) {
   return function (e) {
-    var i = tabs.indexOf(document.activeElement);
-    if (i < 0) return;
+    var i = tabs.indexOf(document.activeElement); if (i < 0) return;
     var next = tabKeyTarget(e, i, tabs);
     if (next) { e.preventDefault(); next.focus(); NTApp.switchView(next.dataset.view, { focusPanel: false }); }
   };
@@ -217,8 +213,7 @@ function tabKeyTarget(e, i, tabs) {
 }
 function wireKeys() {
   document.addEventListener("keydown", function (e) {
-    var tag = (e.target && e.target.tagName) || "";
-    var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    var tag = (e.target && e.target.tagName) || ""; var typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
     if (e.key === "Escape" && NTApp.stopSpeech) NTApp.stopSpeech();
     if (e.key === "/" && !typing) {
       e.preventDefault();
@@ -230,36 +225,38 @@ function wireKeys() {
 }
 /* Slug for #read/<slug>/<chapter>[/<verse>]: lowercase book code (jhn) or lowercase book name (john). */
 function bookIdFromSlug(slug) {
-  var up = slug.toUpperCase();
-  if (NTApp.bookById(up)) return up;
+  var up = slug.toUpperCase(); if (NTApp.bookById(up)) return up;
   if (!NTApp.NAME_INDEX) return null;
   return NTApp.NAME_INDEX[slug.replace(/[-_\s]+/g, "").toLowerCase()] || null;
 }
 function parseLegacyHash(hash) {
   var m = hash.match(/^#([A-Z0-9]+)\.(\d+)(?:\.(\d+))?$/);
-  if (!m) return null;
-  if (!NTApp.bookById(m[1])) return null;
+  if (!m) return null; if (!NTApp.bookById(m[1])) return null;
   return { book: m[1], ch: +m[2], v: m[3] ? +m[3] : undefined };
 }
 function parseReadHash(hash) {
   var m = hash.match(/^#read\/([a-z0-9-_]+)\/(\d+)(?:\/(\d+))?$/i);
   if (!m) return null;
+  var id = bookIdFromSlug(m[1]); if (!id) return null;
+  return { book: id, ch: +m[2], v: m[3] ? +m[3] : undefined };
+}
+function parseSlugHash(hash) {
+  var m = hash.match(/^#([a-z0-9-]+)-(\d+)-(\d+)$/i);
+  if (!m) return null;
   var id = bookIdFromSlug(m[1]);
   if (!id) return null;
-  return { book: id, ch: +m[2], v: m[3] ? +m[3] : undefined };
+  return { book: id, ch: +m[2], v: +m[3] };
 }
 function hashTargetOk(p) {
   if (!p) return false;
-  if (p.ch < 1 || p.ch > NTApp.chapterCount(p.book)) return false;
-  if (p.v === undefined) return true;
+  if (p.ch < 1 || p.ch > NTApp.chapterCount(p.book)) return false; if (p.v === undefined) return true;
   return p.v >= 1 && NTApp.verseExists(p.book, p.ch, p.v);
 }
 function parseHash() {
   var hash = window.location.hash || "";
-  var p = parseLegacyHash(hash) || parseReadHash(hash);
+  var p = parseLegacyHash(hash) || parseReadHash(hash) || parseSlugHash(hash);
   if (!hashTargetOk(p)) return null;
-  NTApp.state.book = p.book;
-  NTApp.state.ch = p.ch;
+  NTApp.state.book = p.book; NTApp.state.ch = p.ch;
   return p;
 }
 function viewFromHash() {
@@ -308,13 +305,29 @@ function wireHash() {
   });
 }
 function updateBarButton(label, onClick) {
-  var b = document.createElement("button");
-  b.type = "button";
+  var b = document.createElement("button"); b.type = "button";
   b.className = "btn";
   b.textContent = label;
   b.addEventListener("click", onClick);
   return b;
 }
+function fmtStorageBytes(n) { if (typeof n !== "number" || !isFinite(n)) return "unknown size"; if (n < 1024) return n + " B"; if (n < 1048576) return Math.round(n / 1024) + " KB"; return n < 1073741824 ? (n / 1048576).toFixed(1) + " MB" : (n / 1073741824).toFixed(1) + " GB"; }
+function storageStatusLine(st) { if (!st || !st.supported) return "Persistent storage: not supported here (for example, when opening from a local file). Export a backup from \"What am I missing?\" to keep your progress safe.";
+  var est = st.estimate ? " Storage used: " + fmtStorageBytes(st.estimate.usage) + " of " + fmtStorageBytes(st.estimate.quota) + "." : " Storage usage unavailable."; return "Persistent storage: " + (st.persisted === true ? "granted" : st.persisted === false ? "not granted" : "unknown") + "." + est; }
+function refreshSaveWarnStorage() { var line = document.getElementById("saveWarnPersistStatus"); if (!line || !NTApp.storageStatus) return; line.textContent = "Persistent storage: checking…";
+  NTApp.storageStatus().then(function (st) { line.textContent = storageStatusLine(st); }, function () { line.textContent = storageStatusLine(null); }); }
+NTApp.refreshSaveWarnStorage = refreshSaveWarnStorage;
+function wireSaveWarnPersistence() {
+  var el = document.getElementById("saveWarn"); if (!el || document.getElementById("saveWarnPersistBtn")) return;
+  var line = document.createElement("span"); line.id = "saveWarnPersistStatus"; line.style.cssText = "display:block;margin-top:6px"; var denied = "Persistent storage was not granted. Export a backup from \"What am I missing?\" to keep your progress safe.";
+  var btn; btn = updateBarButton("Request persistent storage", function () {
+    btn.disabled = true;
+    (NTApp.requestPersistence ? NTApp.requestPersistence() : Promise.resolve(false)).then(function (ok) { btn.disabled = false; if (ok) { refreshSaveWarnStorage(); if (NTApp.toast) NTApp.toast("Persistent storage granted"); } else line.textContent = denied; }, function () { btn.disabled = false; line.textContent = denied; });
+  });
+  btn.id = "saveWarnPersistBtn"; btn.style.marginTop = "6px"; el.appendChild(line); el.appendChild(btn); if (el.style.display === "block") refreshSaveWarnStorage();
+  if (typeof MutationObserver === "function") new MutationObserver(function () { if (el.style.display === "block") refreshSaveWarnStorage(); }).observe(el, { attributes: true, attributeFilter: ["style"] });
+}
+NTApp.wireSaveWarnPersistence = wireSaveWarnPersistence;
 var updateReloading = false;
 function applyUpdate() {
   if (updateReloading) return;
@@ -365,7 +378,7 @@ function watchInstalling(reg) {
 function wireServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   if (window.location.protocol.indexOf("http") !== 0) return;
-  navigator.serviceWorker.register("sw.js").then(function (reg) {
+  navigator.serviceWorker.register(document.querySelector("article.prerender") ? "../../sw.js" : "sw.js").then(function (reg) {
     if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
     reg.addEventListener("updatefound", function () { watchInstalling(reg); });
   }).catch(function () { /* offline cache is progressive; the site works without it */ });
@@ -410,12 +423,9 @@ var lastAnnouncedChapter = "";
 function announceChapter(book, ch) {
   var el = document.getElementById("srAnnouncer");
   if (!el || !NTApp.bookById || !NTApp.chapterCount) return;
-  var b = NTApp.bookById(book);
-  if (!b || !(ch >= 1) || ch > NTApp.chapterCount(book)) return;
-  var key = book + "|" + ch;
-  if (key === lastAnnouncedChapter) return;
-  lastAnnouncedChapter = key;
-  el.textContent = b.name + " chapter " + ch;
+  var b = NTApp.bookById(book); if (!b || !(ch >= 1) || ch > NTApp.chapterCount(book)) return;
+  var key = book + "|" + ch; if (key === lastAnnouncedChapter) return;
+  lastAnnouncedChapter = key; el.textContent = b.name + " chapter " + ch;
 }
 NTApp.announceChapter = announceChapter;
 function wireSrAnnouncer() {
@@ -436,9 +446,7 @@ function focusSkipTarget(el) {
   return true;
 }
 function skipTargetFor(id) {
-  var el = document.getElementById(id);
-  if (el) return el;
-  var fb = SKIP_FALLBACKS[id];
+  var el = document.getElementById(id); if (el) return el; var fb = SKIP_FALLBACKS[id];
   return fb ? document.getElementById(fb) : null;
 }
 function wireSkipLinks() {
@@ -448,12 +456,10 @@ function wireSkipLinks() {
       if (!id) return;
       e.preventDefault();
       var panel = document.getElementById("view-read");
-      var el = skipTargetFor(id);
-      if (panel && panel.hidden && !el) { NTApp.switchView("read", { focusPanel: false }); el = skipTargetFor(id); }
+      var el = skipTargetFor(id); if (panel && panel.hidden && !el) { NTApp.switchView("read", { focusPanel: false }); el = skipTargetFor(id); }
       if (panel && panel.hidden && el && panel.contains(el)) {
         NTApp.switchView("read", { focusPanel: false });
-        el = skipTargetFor(id);
-      }
+        el = skipTargetFor(id); }
       focusSkipTarget(el);
     });
   });
@@ -463,6 +469,16 @@ function wireBootExtras() { if (NTApp.wireShortcuts) NTApp.wireShortcuts(); if (
 function assignmentStartState(fromHash) { var assign = parseAssignmentHash(window.location.hash || ""), ok = !!(assign && !assign.invalid); if (ok) { pendingAssignment = assign; NTApp._pendingAssignment = assign; NTApp.state.book = assign.book; NTApp.state.ch = assign.ch; } if (!fromHash && !ok && NTApp.S.last && NTApp.bookById(NTApp.S.last.book)) { NTApp.state.book = NTApp.S.last.book; NTApp.state.ch = NTApp.S.last.ch || 1; } return assign; }
 function startViewFor(fromHash, assign) { var ok = !!(assign && !assign.invalid), v = (fromHash || ok) ? "read" : (viewFromHash() || "overview"), q = null; try { q = new URLSearchParams(window.location.search).get("q"); } catch (e) { q = null; } if (q) { NTApp.state.searchQ = q; v = "search"; } return v; }
 function assignmentAfterStart(fromHash, assign, startView) { focusHashVerse(fromHash || (assign && !assign.invalid ? assign : null)); if (assign && assign.invalid && startView === "overview" && NTApp.toast) NTApp.toast("Invalid assignment code"); else if (assign && startView === "read" && NTApp.toast) NTApp.toast("Assignment: " + assignmentRef(assign)); }
+function prerenderRoute() {
+  var art = document.querySelector ? document.querySelector("article.prerender") : null;
+  if (!art) return null;
+  art.hidden = true;
+  var parts = window.location.pathname.split("/").filter(function (s) { return !!s; });
+  if (parts.length < 2) return null;
+  var ch = +parts[parts.length - 1], id = bookIdFromSlug(parts[parts.length - 2]);
+  if (!id || !ch || ch < 1 || ch > NTApp.chapterCount(id)) return null;
+  return { book: id, ch: ch };
+}
 function init() {
   if (!NTApp.NT || !NTApp.NT.MAT) {
     document.getElementById("view-overview").innerHTML =
@@ -471,7 +487,9 @@ function init() {
   }
   decorateTabs();
   var fromHash = parseHash(), assign = assignmentStartState(fromHash);
-  applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireSrNavigation();
+  var preRoute = prerenderRoute();
+  if (preRoute && !fromHash && !assign) { NTApp.state.book = preRoute.book; NTApp.state.ch = preRoute.ch; fromHash = preRoute; }
+  applyUiPrefs(); wireHeader(); wireSystemTheme(); wireKeys(); wireBootExtras(); wireHash(); wireAssignmentCompletion(); wireSrNavigation(); wireSaveWarnPersistence();
   var startView = startViewFor(fromHash, assign);
   NTApp.switchView(startView, { focusPanel: false });
   assignmentAfterStart(fromHash, assign, startView); NTApp.updateBadges(); wireServiceWorker();

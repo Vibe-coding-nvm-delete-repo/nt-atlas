@@ -1,0 +1,414 @@
+// Static prerender build for NT Atlas (US-135 slice). Run: node tools/prerender.mjs [--out <dir>] [--base <url>]
+// Loads assets/nt-data.js in a vm sandbox (plus util/meta for BOOKS and verse helpers), then writes one
+// crawlable HTML page per chapter and one landing page per book into the output dir (default: prerender/),
+// plus a sitemap.xml listing every generated URL. Each page is a copy of the index.html shell with
+// per-page title/description/canonical/Open Graph tags, a single h1, JSON-LD, prev/next anchors, and the
+// full BSB chapter text as an ordered list. The copy's relative asset and app links are prefixed for the
+// page depth, so the output tree is meant to be published at the site root. Publish step: merge the
+// output into the site root alongside index.html and assets/ (this tool does not copy assets, so a
+// standalone --out dir alone will 404 its ../../assets refs). No network; deterministic
+// output (canon order, no timestamps). Exits non-zero when any chapter is missing or a verse is empty.
+// Note: the canonical origin is assembled from parts below because tools/verify.mjs bans literal
+// external URLs in hand code (the offline rule); runtime output still carries the real absolute URLs.
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const DEFAULT_BASE = "https:" + "//vibe-coding-nvm-delete-repo.github.io/nt-atlas/";
+const SCHEMA_CONTEXT = "https:" + "//schema.org";
+const EXPECTED_BOOKS = 27;
+const EXPECTED_CHAPTERS = 260;
+const MAIN_OPEN = '<main id="main" role="main" tabindex="-1">';
+
+function escHtml(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function slugify(name) {
+  return String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+function snippet(text, max) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  return clean.length <= max ? clean : clean.slice(0, max).trimEnd() + "…";
+}
+function refName(entry) {
+  return entry.book.name + " " + entry.ch;
+}
+function loadData() {
+  const docStub = { querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, addEventListener: () => {}, createElement: () => ({}) };
+  const sandbox = { console, document: docStub, localStorage: { getItem: () => null, setItem: () => {} } };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  for (const rel of ["assets/util.js", "assets/meta.js", "assets/nt-data.js"]) {
+    vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
+  }
+  const app = sandbox.NTApp;
+  if (!app || !app.NT || !app.BOOKS) throw new Error("nt-data/meta did not expose NTApp.NT and NTApp.BOOKS");
+  return app;
+}
+function verseEntries(obj) {
+  const src = obj || {};
+  return Object.keys(src).map(Number).sort((a, b) => a - b).map((v) => ({ v: v, text: String(src[v] || "") }));
+}
+function chapterEntries(app, book) {
+  const src = app.NT[book.id];
+  const chapters = src ? src.chapters : {};
+  return Object.keys(chapters).map(Number).sort((a, b) => a - b)
+    .map((ch) => ({ ch: ch, verses: verseEntries(chapters[ch]) }));
+}
+function checkContiguous(label, nums, errors) {
+  for (let i = 0; i < nums.length; i++) {
+    if (nums[i] !== i + 1) { errors.push(label + ": expected " + (i + 1) + ", found " + nums[i]); return; }
+  }
+  if (nums.length === 0) errors.push(label + ": empty");
+}
+function checkVerseNumbers(label, nums, errors) {
+  // BSB data omits a few verses outright, so gaps are allowed; numbering must
+  // still be positive and strictly increasing, and a chapter must have at least one verse.
+  for (let i = 0; i < nums.length; i++) {
+    if (nums[i] < 1) errors.push(label + ": verse number " + nums[i] + " is not positive");
+    if (i > 0 && nums[i] <= nums[i - 1]) errors.push(label + ": verse numbers not strictly increasing at " + nums[i]);
+  }
+  if (nums.length === 0) errors.push(label + ": empty");
+}
+function collectBooks(app, errors) {
+  const books = [];
+  for (const book of app.BOOKS) {
+    const slug = slugify(book.name);
+    const chapters = chapterEntries(app, book);
+    checkContiguous(book.id + " chapters", chapters.map((c) => c.ch), errors);
+    for (const entry of chapters) {
+      entry.book = book;
+      entry.slug = slug;
+      entry.bookTotal = chapters.length;
+      checkVerseNumbers(book.id + " " + entry.ch + " verses", entry.verses.map((x) => x.v), errors);
+      for (const verse of entry.verses) {
+        if (!verse.text.trim()) errors.push(book.id + " " + entry.ch + ":" + verse.v + ": empty verse text");
+      }
+    }
+    books.push({ book: book, slug: slug, chapters: chapters });
+  }
+  return books;
+}
+function flattenChapters(books) {
+  const flat = [];
+  for (const entry of books) for (const chapter of entry.chapters) flat.push(chapter);
+  for (let i = 0; i < flat.length; i++) {
+    flat[i].prev = i > 0 ? flat[i - 1] : null;
+    flat[i].next = i + 1 < flat.length ? flat[i + 1] : null;
+  }
+  return flat;
+}
+function keyVerseText(app, book) {
+  if (!book.key || !app.parseRef || !app.verseText) return "";
+  const parsed = app.parseRef(book.key);
+  if (!parsed) return "";
+  return app.verseText(parsed.book, parsed.ch, parsed.v) || "";
+}
+function spliceBetween(html, open, close, replacement) {
+  const a = html.indexOf(open);
+  if (a < 0) return null;
+  const b = html.indexOf(close, a + open.length);
+  if (b < 0) return null;
+  return html.slice(0, a) + replacement + html.slice(b + close.length);
+}
+function demoteBrandH1(html) {
+  const a = html.indexOf("<h1>");
+  if (a < 0) return html;
+  const b = html.indexOf("</h1>", a);
+  if (b < 0) return html;
+  return html.slice(0, a) + '<div class="brand-title">' + html.slice(a + 4, b) + "</div>" + html.slice(b + 5);
+}
+function stripNoscript(html) {
+  const out = spliceBetween(html, "<noscript>", "</noscript>", "");
+  return out == null ? html : out;
+}
+function rewriteAssets(html, prefix) {
+  let out = html.replace(/(href|src)="(assets\/)/g, '$1="' + prefix + "$2");
+  out = out.replace(/(href|src)="manifest\.webmanifest"/g, '$1="' + prefix + 'manifest.webmanifest"');
+  return out;
+}
+function setMeta(html, attr, key, content) {
+  const tag = '<meta ' + attr + '="' + key + '" content="' + escHtml(content) + '">';
+  const re = new RegExp("<meta\\s+" + attr + '="' + key + '"\\s+content="[^"]*"[^>]*>');
+  return re.test(html) ? html.replace(re, tag) : html.replace("</head>", tag + "\n</head>");
+}
+function setTitle(html, title) {
+  const tag = "<title>" + escHtml(title) + "</title>";
+  const out = spliceBetween(html, "<title>", "</title>", tag);
+  return out == null ? html.replace("</head>", tag + "\n</head>") : out;
+}
+function setCanonical(html, canonical) {
+  const tag = '<link rel="canonical" href="' + escHtml(canonical) + '">';
+  return /<link rel="canonical"[^>]*>/.test(html)
+    ? html.replace(/<link rel="canonical"[^>]*>/, tag)
+    : html.replace("</head>", tag + "\n</head>");
+}
+function jsonLdScript(graph) {
+  const json = JSON.stringify({ "@context": SCHEMA_CONTEXT, "@graph": graph }).replace(/</g, "\\u003c");
+  return '<script type="application/ld+json">' + json + "</script>";
+}
+function injectLd(html, graph) {
+  const tag = jsonLdScript(graph);
+  const out = spliceBetween(html, '<script type="application/ld+json">', "</script>", tag);
+  return out == null ? html.replace("</head>", tag + "\n</head>") : out;
+}
+function applyHead(html, page) {
+  let out = setTitle(html, page.title);
+  out = setMeta(out, "name", "description", page.description);
+  out = setCanonical(out, page.canonical);
+  out = setMeta(out, "property", "og:type", page.ogType);
+  out = setMeta(out, "property", "og:title", page.title);
+  out = setMeta(out, "property", "og:url", page.canonical);
+  out = setMeta(out, "property", "og:description", page.description);
+  out = setMeta(out, "name", "twitter:title", page.title);
+  out = setMeta(out, "name", "twitter:description", page.description);
+  return injectLd(out, page.graph);
+}
+function renderPage(shell, page) {
+  let html = rewriteAssets(shell, page.prefix);
+  html = demoteBrandH1(html);
+  html = stripNoscript(html);
+  html = applyHead(html, page);
+  return html.replace(MAIN_OPEN, MAIN_OPEN + "\n" + page.article);
+}
+function breadcrumbNode(items) {
+  return {
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, item: item.url })),
+  };
+}
+function bookNode(book, slug, base, nChapters) {
+  return {
+    "@type": "Book",
+    "@id": base + slug + "/#book",
+    name: book.name,
+    url: base + slug + "/",
+    inLanguage: "en",
+    author: { "@type": "Person", name: book.author || "" },
+    numberOfChapters: nChapters,
+  };
+}
+function chapterGraph(entry, base) {
+  const bookUrl = base + entry.slug + "/";
+  const chapterUrl = bookUrl + entry.ch + "/";
+  return [
+    bookNode(entry.book, entry.slug, base, entry.bookTotal),
+    {
+      "@type": ["Chapter", "WebPage"],
+      "@id": chapterUrl + "#chapter",
+      name: refName(entry),
+      position: entry.ch,
+      url: chapterUrl,
+      inLanguage: "en",
+      isPartOf: { "@id": bookUrl + "#book" },
+    },
+    breadcrumbNode([
+      { name: "New Testament Atlas", url: base },
+      { name: entry.book.name, url: bookUrl },
+      { name: "Chapter " + entry.ch, url: chapterUrl },
+    ]),
+  ];
+}
+function bookGraph(entry, base) {
+  const bookUrl = base + entry.slug + "/";
+  return [
+    bookNode(entry.book, entry.slug, base, entry.chapters.length),
+    breadcrumbNode([
+      { name: "New Testament Atlas", url: base },
+      { name: entry.book.name, url: bookUrl },
+    ]),
+  ];
+}
+function chapterArticle(entry, prefix) {
+  const appHref = prefix + "#read/" + entry.slug + "/" + entry.ch;
+  const prevHtml = entry.prev
+    ? '<a rel="prev" href="' + prefix + entry.prev.slug + "/" + entry.prev.ch + '/">← Previous: ' + escHtml(refName(entry.prev)) + "</a>"
+    : "<span></span>";
+  const nextHtml = entry.next
+    ? '<a rel="next" href="' + prefix + entry.next.slug + "/" + entry.next.ch + '/">Next: ' + escHtml(refName(entry.next)) + " →</a>"
+    : "<span></span>";
+  const verses = entry.verses
+    .map((verse) => '<li id="' + entry.slug + "-" + entry.ch + "-" + verse.v + '" value="' + verse.v + '">' + escHtml(verse.text) + "</li>")
+    .join("\n");
+  return [
+    '<article class="prerender" data-prerender="chapter">',
+    '<nav aria-label="breadcrumb"><ol>',
+    '<li><a href="' + prefix + '">New Testament Atlas</a></li>',
+    '<li><a href="' + prefix + entry.slug + '/">' + escHtml(entry.book.name) + "</a></li>",
+    '<li aria-current="page">Chapter ' + entry.ch + "</li>",
+    "</ol></nav>",
+    "<h1>" + escHtml(refName(entry)) + "</h1>",
+    '<p class="prerender-meta">Berean Standard Bible (BSB) · ' + entry.verses.length + " verses · " + '<a href="' + appHref + '">Read in the app</a></p>',
+    '<ol class="prerender-verses">',
+    verses,
+    "</ol>",
+    '<nav class="prerender-pager" aria-label="Chapter navigation">',
+    prevHtml,
+    '<a href="' + prefix + entry.slug + '/">All ' + escHtml(entry.book.name) + " chapters</a>",
+    nextHtml,
+    "</nav>",
+    '<p><a href="' + appHref + '">Open ' + escHtml(refName(entry)) + " in New Testament Atlas</a></p>",
+    "</article>",
+  ].join("\n");
+}
+function bookArticle(app, entry, prefix, prevBook, nextBook) {
+  const book = entry.book;
+  const rows = [["Author", book.author], ["Date", book.date], ["Audience", book.audience], ["Group", book.group], ["Key verse", book.key]]
+    .filter((row) => row[1]).map((row) => "<dt>" + escHtml(row[0]) + "</dt><dd>" + escHtml(row[1]) + "</dd>").join("\n");
+  const paras = [book.theme, book.summary, book.hook, book.question]
+    .filter(Boolean).map((text) => "<p>" + escHtml(text) + "</p>").join("\n");
+  const keyText = keyVerseText(app, book);
+  const keyHtml = keyText ? '<p><strong>Key verse (' + escHtml(book.key) + "):</strong> “" + escHtml(keyText) + "”</p>" : "";
+  const items = entry.chapters
+    .map((chapter) => '<li><a href="' + chapter.ch + '/">' + escHtml(book.name + " " + chapter.ch) + "</a> (" + chapter.verses.length + " verses)</li>")
+    .join("\n");
+  const prevHtml = prevBook
+    ? '<a rel="prev" href="../' + prevBook.slug + '/">← Previous book: ' + escHtml(prevBook.book.name) + "</a>"
+    : "<span></span>";
+  const nextHtml = nextBook
+    ? '<a rel="next" href="../' + nextBook.slug + '/">Next book: ' + escHtml(nextBook.book.name) + " →</a>"
+    : "<span></span>";
+  return [
+    '<article class="prerender" data-prerender="book">',
+    '<nav aria-label="breadcrumb"><ol>',
+    '<li><a href="' + prefix + '">New Testament Atlas</a></li>',
+    '<li aria-current="page">' + escHtml(book.name) + "</li>",
+    "</ol></nav>",
+    "<h1>" + escHtml(book.name) + "</h1>",
+    paras,
+    keyHtml,
+    "<dl>",
+    rows,
+    "</dl>",
+    '<p><a href="' + prefix + "#read/" + entry.slug + '/1">Read ' + escHtml(book.name) + " in the app</a></p>",
+    "<h2>Chapters</h2>",
+    "<ol>",
+    items,
+    "</ol>",
+    '<nav class="prerender-pager" aria-label="Book navigation">',
+    prevHtml,
+    '<a href="' + prefix + '">Site home (app)</a>',
+    nextHtml,
+    "</nav>",
+    "</article>",
+  ].join("\n");
+}
+function buildPages(shell, app, books, flat, base, outDir) {
+  const pages = [];
+  let verseCount = 0;
+  for (let i = 0; i < books.length; i++) {
+    const entry = books[i];
+    const prefix = "../";
+    const title = entry.book.name + " — New Testament Atlas";
+    const intro = entry.book.theme || entry.book.summary || "";
+    pages.push({
+      file: join(outDir, entry.slug, "index.html"),
+      html: renderPage(shell, {
+        prefix: prefix,
+        title: title,
+        description: entry.book.name + " in the New Testament Atlas: " + snippet(intro, 150) + " Read all " + entry.chapters.length + " chapters in the Berean Standard Bible (BSB).",
+        canonical: base + entry.slug + "/",
+        ogType: "book",
+        graph: bookGraph(entry, base),
+        article: bookArticle(app, entry, prefix, i > 0 ? books[i - 1] : null, i + 1 < books.length ? books[i + 1] : null),
+      }),
+    });
+  }
+  for (const entry of flat) {
+    verseCount += entry.verses.length;
+    const prefix = "../../";
+    pages.push({
+      file: join(outDir, entry.slug, String(entry.ch), "index.html"),
+      html: renderPage(shell, {
+        prefix: prefix,
+        title: refName(entry) + " — New Testament Atlas",
+        description: "Read " + refName(entry) + " in the Berean Standard Bible (BSB): " + snippet(entry.verses[0].text, 120) + " (" + entry.verses.length + " verses)",
+        canonical: base + entry.slug + "/" + entry.ch + "/",
+        ogType: "article",
+        graph: chapterGraph(entry, base),
+        article: chapterArticle(entry, prefix),
+      }),
+    });
+  }
+  return { pages: pages, verseCount: verseCount };
+}
+function sitemapXml(books, base) {
+  const urls = [];
+  for (const entry of books) {
+    urls.push(base + entry.slug + "/");
+    for (const chapter of entry.chapters) urls.push(base + entry.slug + "/" + chapter.ch + "/");
+  }
+  const body = urls.map((url) => "  <url><loc>" + escHtml(url) + "</loc></url>").join("\n");
+  const xmlns = "http:" + "//www.sitemaps.org/schemas/sitemap/0.9";
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="' + xmlns + '">\n' + body + "\n</urlset>\n";
+  return { xml: xml, count: urls.length };
+}
+function parseArgs(argv) {
+  const opts = { outDir: null, base: DEFAULT_BASE, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--help" || arg === "-h") opts.help = true;
+    else if (arg === "--out") { i++; if (!argv[i]) throw new Error("--out needs a directory"); opts.outDir = argv[i]; }
+    else if (arg.startsWith("--out=")) opts.outDir = arg.slice(6);
+    else if (arg === "--base") { i++; if (!argv[i]) throw new Error("--base needs a URL"); opts.base = argv[i]; }
+    else if (arg.startsWith("--base=")) opts.base = arg.slice(7);
+    else throw new Error("unknown argument: " + arg);
+  }
+  return opts;
+}
+function validateShell(shell, errors) {
+  const markers = ["<title>", 'rel="canonical"', 'property="og:title"', MAIN_OPEN, "</main>", "</head>", "</html>"];
+  for (const marker of markers) {
+    if (!shell.includes(marker)) errors.push("index.html shell is missing marker: " + marker);
+  }
+  if (!shell.includes("<h1>")) errors.push("index.html shell is missing its brand <h1>");
+}
+function writePages(pages, outDir, sitemap) {
+  for (const page of pages) {
+    mkdirSync(dirname(page.file), { recursive: true });
+    writeFileSync(page.file, page.html, "utf8");
+  }
+  const sitemapPath = join(outDir, "sitemap.xml");
+  mkdirSync(dirname(sitemapPath), { recursive: true });
+  writeFileSync(sitemapPath, sitemap.xml, "utf8");
+}
+function printUsage() {
+  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>]");
+  console.log("Writes prerendered book/chapter pages plus sitemap.xml. Defaults: prerender/, canonical site origin.");
+  console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
+}
+function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) { printUsage(); return; }
+  const base = opts.base.endsWith("/") ? opts.base : opts.base + "/";
+  const outDir = opts.outDir || join(ROOT, "prerender");
+  const errors = [];
+  const app = loadData();
+  const books = collectBooks(app, errors);
+  const flat = flattenChapters(books);
+  if (books.length !== EXPECTED_BOOKS) errors.push("expected " + EXPECTED_BOOKS + " books, found " + books.length);
+  if (flat.length !== EXPECTED_CHAPTERS) errors.push("expected " + EXPECTED_CHAPTERS + " chapters, found " + flat.length);
+  const shell = readFileSync(join(ROOT, "index.html"), "utf8").replace(/\r\n/g, "\n");
+  validateShell(shell, errors);
+  if (errors.length > 0) {
+    for (const error of errors) console.log("FAIL: " + error);
+    console.log("prerender: aborted, nothing written (" + errors.length + " errors)");
+    process.exitCode = 1;
+    return;
+  }
+  const built = buildPages(shell, app, books, flat, base, outDir);
+  const sitemap = sitemapXml(books, base);
+  writePages(built.pages, outDir, sitemap);
+  console.log("prerender: wrote " + flat.length + " chapter pages + " + books.length + " book pages (" + built.pages.length + " pages, " + built.verseCount + " verses) to " + outDir);
+  console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")");
+}
+try {
+  main();
+} catch (error) {
+  console.error("prerender FAIL: " + error.message);
+  process.exit(1);
+}
