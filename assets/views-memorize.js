@@ -13,6 +13,76 @@ function deckStats(refs) {
   var mastered = refs.filter(function (r) { return (NTApp.cardFor(r).rep || 0) >= 3; }).length;
   return { due: due, mastered: mastered, total: refs.length };
 }
+function forecastHtml(refs) {
+  var rows = [], now = new Date();
+  now.setHours(0, 0, 0, 0);
+  for (var i = 0; i < 7; i++) {
+    var start = now.getTime() + i * 86400000, end = start + 86400000;
+    var n = refs.filter(function (r) {
+      var d = NTApp.cardFor(r).due || 0;
+      return i === 0 ? d < end : (d >= start && d < end);
+    }).length;
+    var label = i === 0 ? "Today" : new Date(start).toLocaleDateString(undefined, { weekday: "short" });
+    rows.push(label + ": " + n + " due");
+  }
+  return "<div class='card'><h3>Next 7 days</h3><p class='muted'>" + rows.join("<br>") + "</p></div>";
+}
+function limitsHtml() {
+  var ui = NTApp.S.ui || {};
+  return "<div class='card'><h3>Daily limits &amp; comeback</h3>" +
+    "<p class='muted'>New cards per day: <input id='newLimitIn' type='number' min='0' value='" + (ui.newLimit === undefined ? 10 : ui.newLimit) + "' style='width:70px' aria-label='New cards per day (0 means no limit)'> (0 = no limit). " +
+    "Reviews per day: <input id='reviewLimitIn' type='number' min='0' value='" + (ui.reviewLimit === undefined ? 50 : ui.reviewLimit) + "' style='width:70px' aria-label='Reviews per day (0 means no limit)'> (0 = no limit). " +
+    "Weekly goal (active days): <input id='weeklyGoalIn' type='number' min='1' max='7' value='" + (ui.weeklyGoal || 5) + "' style='width:50px' aria-label='Weekly active-day goal'>.</p>" +
+    "<p><label><input type='checkbox' id='comebackIn'" + (ui.comeback ? " checked" : "") + "> Comeback mode</label> " +
+    "Cap today's session at <input id='comebackCapIn' type='number' min='1' value='" + (ui.comebackCap || 15) + "' style='width:70px' aria-label='Comeback session cap'> cards (easiest/new first; the rest move a day later, nothing is deleted). " +
+    "<button type='button' class='btn' id='limitsSave'>Save limits</button> <span class='muted' id='limitsSaved'></span></p></div>";
+}
+function clampGoal(v, lo, hi, def) {
+  var n = parseInt(v, 10);
+  if (isNaN(n)) return def;
+  return Math.max(lo, Math.min(hi, n));
+}
+function wireLimits(el) {
+  el.querySelector("#limitsSave").addEventListener("click", function () {
+    NTApp.S.ui = NTApp.S.ui || {};
+    NTApp.S.ui.newLimit = clampGoal(el.querySelector("#newLimitIn").value, 0, 500, 10);
+    NTApp.S.ui.reviewLimit = clampGoal(el.querySelector("#reviewLimitIn").value, 0, 5000, 50);
+    NTApp.S.ui.weeklyGoal = clampGoal(el.querySelector("#weeklyGoalIn").value, 1, 7, 5);
+    NTApp.S.ui.comeback = el.querySelector("#comebackIn").checked;
+    NTApp.S.ui.comebackCap = clampGoal(el.querySelector("#comebackCapIn").value, 1, 500, 15);
+    NTApp.persist();
+    NTApp.state._restoreScroll = true;
+    NTApp.renderMemorize();
+  });
+}
+function isNewCard(r) { return (NTApp.cardFor(r).rep || 0) === 0; }
+function capNewCards(list) {
+  var lim = (NTApp.S.ui || {}).newLimit;
+  if (lim === undefined) lim = 10;
+  if (lim === 0) return list;
+  var out = [], changed = false, known = NTApp.todayNewRefs().slice();
+  list.forEach(function (r) {
+    if (!isNewCard(r)) { out.push(r); return; }
+    if (known.indexOf(r) >= 0) { out.push(r); return; }
+    if (known.length < lim) { known.push(r); changed = true; out.push(r); }
+  });
+  if (changed) { NTApp.S.todayNew = { date: NTApp.todayKey(), refs: known }; NTApp.persist(); }
+  return out;
+}
+function sessionDue(refs) {
+  if (NTApp.atReviewLimit()) return [];
+  NTApp.applyComeback(refs);
+  var list = dueCards(refs), ui = NTApp.S.ui || {};
+  if (ui.comeback) list = list.slice().sort(easiestFirst).slice(0, ui.comebackCap || 15);
+  return capNewCards(list);
+}
+function doneTodayText(refs) {
+  if (!dueCards(refs).length) return "";
+  if (NTApp.atReviewLimit()) return "Done for today - you have reached today's review limit (" + ((NTApp.S.ui || {}).reviewLimit || 50) + "). More cards remain due; they will wait until tomorrow.";
+  if (NTApp.atNewLimit() && dueCards(refs).every(isNewCard)) return "Done for today - you have reached today's new-card limit (" + ((NTApp.S.ui || {}).newLimit || 10) + "). No review cards are due; new cards wait until tomorrow.";
+  if ((NTApp.S.ui || {}).comeback) return "Done for today - comeback cap reached. The remaining cards were moved a day later, not deleted.";
+  return "";
+}
 function flashCardHtml() {
   return "<div class='card flash'><div class='ref' id='fcRef'>Card</div>" +
     "<div class='txt' id='fcTxt'>Press start.</div><div id='fcBtns'></div>" +
@@ -62,7 +132,7 @@ NTApp.renderMemorize = function () {
     "<p class='muted'>Deck: <b>" + st.total + " verses</b> (" + NTApp.KEY_VERSES.length + " built in + starred verses). " +
     "Due now: <b>" + st.due + "</b>. Mastered (3+ correct in a row): <b>" + st.mastered + "</b>. " +
     "Spaced repetition: hard cards return in 10 minutes, good ones in 1-3+ days, easy ones later. Saved in this browser only.</p>" +
-    flashCardHtml() + typeTestHtml() +
+    flashCardHtml() + forecastHtml(refs) + limitsHtml() + typeTestHtml() +
     "<div class='card'><h3>Quiz: books, groups, teachings, and people</h3><p id='quizQ'></p><div class='pills' id='quizOpts'></div>" +
     "<p class='muted' id='quizMsg' aria-live='polite'>" + NTApp.esc(NTApp.state.quizMsg) + "</p></div>" +
     hooksHtml() + greekHtml() + journalHtml();
@@ -70,6 +140,7 @@ NTApp.renderMemorize = function () {
   wireTypeTest(el);
   wireQuiz(el);
   wireJournal(el);
+  wireLimits(el);
   if (NTApp.state._restoreScroll) { window.scrollTo(0, sy); NTApp.state._restoreScroll = false; }
 };
 function weakestCard(refs) {
@@ -91,15 +162,17 @@ function wireFlashcards(el, refs) {
   var btnsEl = el.querySelector("#fcBtns");
   var metaEl = el.querySelector("#fcMeta");
   function currentRef() {
-    var due = dueCards(refs);
+    var due = sessionDue(refs);
     if (due.length) return due[0];
-    if (NTApp.state.reviewAnyway) return weakestCard(refs);
+    if (NTApp.state.reviewAnyway && !NTApp.atReviewLimit()) return weakestCard(refs);
     return null;
   }
   function show() {
     var ref = currentRef();
     if (!refs.length) { txtEl.textContent = "No cards yet. Star a verse while reading."; btnsEl.innerHTML = ""; return; }
     if (!ref) {
+      var doneTxt = doneTodayText(refs);
+      if (doneTxt) { refEl.textContent = "Done for today"; txtEl.textContent = doneTxt; metaEl.textContent = ""; btnsEl.innerHTML = ""; return; }
       refEl.textContent = "All caught up";
       txtEl.innerHTML = '<div style="max-width:130px;margin:0 auto">' + NTApp.illo("dove") + "</div>" +
         "<div style='margin-top:8px'>Nothing is due right now. " + NTApp.esc(nextDueText(refs)) + "</div>";
@@ -151,7 +224,7 @@ function wireTypeTest(el) {
     var wantUnique = Array.from(new Set(NTApp.normWords(ans)));
     if (!got.length) { out.textContent = "Type something first."; return; }
     var hit = wantUnique.filter(function (w) { return got.indexOf(w) >= 0; }).length;
-    var pct = Math.round(hit / Math.max(1, wantUnique.length) * 100);
+    var pct = Math.round(hit / Math.max(1, wantUnique.length) * 100); NTApp.recordActivity();
     var msg = "You recalled about " + pct + "% of the distinct words (" + hit + " of " + wantUnique.length + "). ";
     var today = new Date().toISOString().slice(0, 10);
     var card = NTApp.cardFor(ref);
@@ -219,6 +292,7 @@ function wireQuiz(el) {
   optsEl.innerHTML = q.opts.map(function (o) { return "<button type='button' class='pill'>" + NTApp.esc(o) + "</button>"; }).join("");
   optsEl.querySelectorAll("button").forEach(function (b) {
     b.addEventListener("click", function () {
+      NTApp.recordActivity();
       if (b.textContent === q.answer) {
         NTApp.state.quiz += 1;
         NTApp.state.pendingQuiz = null;
@@ -269,7 +343,7 @@ function wireJournal(el) {
   });
   el.querySelector("#journalSave").addEventListener("click", function () {
     NTApp.S.notes = el.querySelector("#journal").value;
-    NTApp.persist();
+    NTApp.persist(); NTApp.recordActivity();
     el.querySelector("#jsaved").textContent = NTApp.storeOK ? "Saved in this browser." : "Saving failed - see the warning at the top.";
     NTApp.toast(NTApp.storeOK ? "Journal saved" : "Save failed");
   });

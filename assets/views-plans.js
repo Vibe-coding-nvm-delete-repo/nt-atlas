@@ -61,7 +61,7 @@ NTApp.renderPlans = function () {
   el.querySelectorAll("[data-plan]").forEach(function (b) {
     b.addEventListener("click", function () {
       var nowDone = !NTApp.S.done[b.dataset.plan];
-      NTApp.S.done[b.dataset.plan] = nowDone;
+      NTApp.S.done[b.dataset.plan] = nowDone; if (nowDone) NTApp.recordActivity();
       var m = b.dataset.plan.match(/^plan(\d+)-(\d+)$/);
       if (m) {
         NTApp.S.planStart = NTApp.S.planStart || {};

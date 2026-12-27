@@ -13,13 +13,208 @@ NTApp.refText = function (bookId, ch, v) {
   var b = NTApp.bookById(bookId);
   return (b ? b.name : bookId) + " " + ch + ":" + v;
 };
-NTApp.parseRef = function (s) {
-  var m = String(s).trim().match(/^([123]?\s*[A-Za-z]+)\s+(\d+):(\d+)$/);
+/* Spanish and Arabic book names, aligned to NTApp.BOOKS canonical order (27 entries each). */
+NTApp.ES_NAMES = ["Mateo", "Marcos", "Lucas", "Juan", "Hechos", "Romanos", "1 Corintios", "2 Corintios", "Gálatas", "Efesios", "Filipenses", "Colosenses", "1 Tesalonicenses", "2 Tesalonicenses", "1 Timoteo", "2 Timoteo", "Tito", "Filemón", "Hebreos", "Santiago", "1 Pedro", "2 Pedro", "1 Juan", "2 Juan", "3 Juan", "Judas", "Apocalipsis"];
+NTApp.AR_NAMES = ["متى", "مرقس", "لوقا", "يوحنا", "أعمال الرسل", "رومية", "كورنثوس الأولى", "كورنثوس الثانية", "غلاطية", "أفسس", "فيلبي", "كولوسي", "تسالونيكي الأولى", "تسالونيكي الثانية", "تيموثاوس الأولى", "تيموثاوس الثانية", "تيطس", "فليمون", "عبرانيين", "يعقوب", "بطرس الأولى", "بطرس الثانية", "يوحنا الأولى", "يوحنا الثانية", "يوحنا الثالثة", "يهوذا", "رؤيا يوحنا"];
+var REF_EXTRA = {
+  mat: "MAT", matt: "MAT", mk: "MRK", mrk: "MRK", luk: "LUK", lk: "LUK",
+  jn: "JHN", jhn: "JHN", rom: "ROM", gal: "GAL", eph: "EPH", phil: "PHP", php: "PHP",
+  phlm: "PHM", phm: "PHM", col: "COL", cor: "1CO", "1cor": "1CO", "2cor": "2CO",
+  thes: "1TH", "1thes": "1TH", "2thes": "2TH", thess: "1TH", "1thess": "1TH", "2thess": "2TH",
+  tim: "1TI", "1tim": "1TI", "2tim": "2TI", tit: "TIT", heb: "HEB", jas: "JAS",
+  jud: "JUD", rev: "REV", apoc: "REV", pet: "1PE", "1pet": "1PE", "2pet": "2PE",
+  "1jn": "1JN", "2jn": "2JN", "3jn": "3JN", "1jhn": "1JN", "2jhn": "2JN", "3jhn": "3JN",
+  "1كورنثوس": "1CO", "2كورنثوس": "2CO", "1تسالونيكي": "1TH", "2تسالونيكي": "2TH",
+  "1تيموثاوس": "1TI", "2تيموثاوس": "2TI", "1بطرس": "1PE", "2بطرس": "2PE",
+  "1يوحنا": "1JN", "2يوحنا": "2JN", "3يوحنا": "3JN"
+};
+var REF_FAMILY = {
+  john: ["1JN", "2JN", "3JN"], juan: ["1JN", "2JN", "3JN"],
+  corinthians: ["1CO", "2CO"], corintios: ["1CO", "2CO"],
+  thessalonians: ["1TH", "2TH"], tesalonicenses: ["1TH", "2TH"],
+  timothy: ["1TI", "2TI"], timoteo: ["1TI", "2TI"],
+  peter: ["1PE", "2PE"], pedro: ["1PE", "2PE"],
+  "يوحنا": ["1JN", "2JN", "3JN"], "كورنثوس": ["1CO", "2CO"],
+  "تسالونيكي": ["1TH", "2TH"], "تيموثاوس": ["1TI", "2TI"], "بطرس": ["1PE", "2PE"]
+};
+var REF_OT = { ps: 1, psalm: 1, psalms: 1, salmo: 1, salmos: 1, "مزامير": 1, "مزمور": 1 };
+var REF_NUM_ONES = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16,
+  seventeen: 17, eighteen: 18, nineteen: 19
+};
+var REF_NUM_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+function normalizeDigits(s) {
+  return String(s).replace(/[\u0660-\u0669\u06f0-\u06f9]/g, function (c) {
+    var code = c.charCodeAt(0);
+    return String(code <= 0x669 ? code - 0x660 : code - 0x6f0);
+  });
+}
+NTApp.normalizeDigits = normalizeDigits;
+function refBookKey(s) {
+  var t = String(s || "").toLowerCase();
+  if (t.normalize) t = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return t.replace(/[\u064b-\u065f\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+    .replace(/[^a-z0-9\u0621-\u064a\u066e-\u06d3]/g, "");
+}
+function refLev(a, b) {
+  var prev = [], cur = [], i, j;
+  for (i = 0; i <= b.length; i++) prev.push(i);
+  for (i = 1; i <= a.length; i++) {
+    cur = [i];
+    for (j = 1; j <= b.length; j++) {
+      var cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur.push(Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost));
+    }
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function refFuzzyOk(len, d) {
+  if (d > 2) return false;
+  if (len >= 5) return true;
+  return len === 4 && d <= 1;
+}
+function refFuzzyBookId(key) {
+  if (key.length < 4) return null;
+  var best = null, bestD = 3, i, j;
+  var books = NTApp.BOOKS || [];
+  for (i = 0; i < books.length; i++) {
+    var cands = [refBookKey(books[i].name), books[i].id.toLowerCase(), refBookKey(NTApp.ES_NAMES[i] || ""), refBookKey(NTApp.AR_NAMES[i] || "")];
+    for (j = 0; j < cands.length; j++) {
+      var d = refLev(key, cands[j]);
+      if (d < bestD && refFuzzyOk(key.length, d)) { bestD = d; best = books[i].id; }
+    }
+  }
+  return best;
+}
+function buildRefIndex() {
+  var idx = {}, books = NTApp.BOOKS || [], i, k;
+  for (i = 0; i < books.length; i++) {
+    idx[refBookKey(books[i].name)] = books[i].id;
+    idx[books[i].id.toLowerCase()] = books[i].id;
+    if (NTApp.ES_NAMES[i]) idx[refBookKey(NTApp.ES_NAMES[i])] = books[i].id;
+    if (NTApp.AR_NAMES[i]) idx[refBookKey(NTApp.AR_NAMES[i])] = books[i].id;
+  }
+  if (NTApp.NAME_INDEX) {
+    for (k in NTApp.NAME_INDEX) idx[k] = NTApp.NAME_INDEX[k];
+  }
+  for (k in REF_EXTRA) idx[k] = REF_EXTRA[k];
+  return idx;
+}
+function refIndex() {
+  var books = NTApp.BOOKS || null;
+  if (!NTApp._refIdx || NTApp._refIdxFor !== books) {
+    NTApp._refIdx = buildRefIndex();
+    NTApp._refIdxFor = books;
+  }
+  return NTApp._refIdx;
+}
+function refNumberedId(key) {
+  var m = key.match(/^([123])(.+)$/);
   if (!m) return null;
-  if (!NTApp.NAME_INDEX) return null;
-  var id = NTApp.NAME_INDEX[m[1].replace(/\s+/g, "").toLowerCase()];
+  var fam = REF_FAMILY[m[2]];
+  if (!fam) return null;
+  return fam[+m[1] - 1] || null;
+}
+function resolveBookId(raw) {
+  var key = refBookKey(raw);
+  if (!key) return null;
+  var idx = refIndex();
+  if (idx[key]) return idx[key];
+  var nid = refNumberedId(key);
+  if (nid) return nid;
+  var fam = REF_FAMILY[key];
+  if (fam) return fam[0];
+  return refFuzzyBookId(key);
+}
+function refIsOtBook(raw) {
+  return REF_OT[refBookKey(raw)] === 1;
+}
+function refHasWord(map, tok) {
+  return Object.prototype.hasOwnProperty.call(map, tok);
+}
+function refSmallOne(tok) {
+  return refHasWord(REF_NUM_ONES, tok) && REF_NUM_ONES[tok] >= 1 && REF_NUM_ONES[tok] <= 9;
+}
+function refIsNumToken(tok) {
+  return /^\d+$/.test(tok) || refHasWord(REF_NUM_ONES, tok) || refHasWord(REF_NUM_TENS, tok) || tok === "hundred";
+}
+function parseSpokenAt(tokens, i) {
+  var t = tokens[i];
+  if (t === undefined) return null;
+  if (refHasWord(REF_NUM_TENS, t)) {
+    var tv = REF_NUM_TENS[t];
+    i++;
+    if (refSmallOne(tokens[i])) { tv += REF_NUM_ONES[tokens[i]]; i++; }
+    return { v: tv, n: i };
+  }
+  if (!refHasWord(REF_NUM_ONES, t)) return null;
+  var one = REF_NUM_ONES[t];
+  i++;
+  if (tokens[i] !== "hundred" || !one) return { v: one, n: i };
+  i++;
+  if (tokens[i] === "and") i++;
+  var rest = parseSpokenAt(tokens, i);
+  var hv = one * 100;
+  if (rest) { hv += rest.v; i = rest.n; }
+  return { v: hv, n: i };
+}
+function collectSpokenNumbers(tokens) {
+  var nums = [], i = 0;
+  while (i < tokens.length) {
+    if (tokens[i] === "and") { i++; continue; }
+    if (/^\d+$/.test(tokens[i])) { nums.push(+tokens[i]); i++; continue; }
+    var p = parseSpokenAt(tokens, i);
+    if (!p) return null;
+    nums.push(p.v);
+    i = p.n;
+  }
+  return nums;
+}
+function parseSpokenRef(s) {
+  var tokens = String(s).toLowerCase().split(/\s+/).filter(Boolean);
+  var start = /^[123]$/.test(tokens[0] || "") ? 1 : 0;
+  var at = -1, i;
+  for (i = start; i < tokens.length; i++) {
+    if (refIsNumToken(tokens[i])) { at = i; break; }
+  }
+  if (at < 0) return null;
+  var nums = collectSpokenNumbers(tokens.slice(at));
+  if (!nums || nums.length < 1 || nums.length > 2) return null;
+  var out = { bookRaw: tokens.slice(0, at).join(" "), ch: nums[0] };
+  if (nums.length === 2) out.v = nums[1];
+  return out;
+}
+function parseDigitRef(s) {
+  var m = String(s).match(/^(.+?)\s+(\d+)\s*[:.]\s*(\d+)$/);
+  if (m) return { bookRaw: m[1], ch: +m[2], v: +m[3] };
+  m = String(s).match(/^(.+?)\s+(\d+)\s+(\d+)$/);
+  if (m) return { bookRaw: m[1], ch: +m[2], v: +m[3] };
+  m = String(s).match(/^(.+?)\s+(\d+)$/);
+  if (m) return { bookRaw: m[1], ch: +m[2] };
+  return null;
+}
+/* Resolves a reference in English, Spanish, or Arabic; with abbreviations, small typos, or spoken numbers.
+   Returns {book, ch, v?}, {ot:true, book:null, ch, v} for Old Testament books (Psalms), or null. */
+NTApp.resolveRef = function (s) {
+  if (s === null || s === undefined) return null;
+  var t = normalizeDigits(String(s)).trim().replace(/\s+/g, " ").replace(/[：﹕]/g, ":").replace(/[!?;]+$/, "");
+  var p = parseDigitRef(t) || parseSpokenRef(t);
+  if (!p) return null;
+  if (refIsOtBook(p.bookRaw)) return { ot: true, book: null, ch: p.ch, v: p.v === undefined ? null : p.v };
+  var id = resolveBookId(p.bookRaw);
   if (!id) return null;
-  return { book: id, ch: +m[2], v: +m[3] };
+  var out = { book: id, ch: p.ch };
+  if (p.v !== undefined) out.v = p.v;
+  return out;
+};
+NTApp.resolveBookId = resolveBookId;
+NTApp.parseRef = function (s) {
+  var r = NTApp.resolveRef(s);
+  if (!r || r.ot || !r.book || !r.v) return null;
+  return { book: r.book, ch: r.ch, v: r.v };
 };
 NTApp.verses = function (bookId, ch) {
   var b = NTApp.NT[bookId];
@@ -44,9 +239,14 @@ NTApp.vcount = function (bookId) {
 };
 /* Shared reference chip: first book/ch(/verse) in text becomes a button opening that passage (verse-anchored when present). */
 NTApp.refChip = function (text) {
-  var m = String(text).match(/([123]?\s*[A-Za-z]+)\s+(\d+)(?::(\d+))?/);
+  var whole = NTApp.resolveRef(text);
+  if (whole && !whole.ot) {
+    var target0 = whole.book + "|" + whole.ch + (whole.v ? "|" + whole.v : "");
+    return "<button type='button' class='chip' data-open='" + target0 + "'>" + NTApp.esc(text) + "</button>";
+  }
+  var m = String(NTApp.normalizeDigits(text)).match(/([123]?\s*[\p{L}]+)\s+(\d+)(?::(\d+))?/u);
   if (!m) return NTApp.esc(text);
-  var id = NTApp.NAME_INDEX ? NTApp.NAME_INDEX[m[1].replace(/\s+/g, "").toLowerCase()] : null;
+  var id = resolveBookId(m[1]);
   if (!id) return NTApp.esc(text);
   var target = id + "|" + m[2] + (m[3] ? "|" + m[3] : "");
   return "<button type='button' class='chip' data-open='" + target + "'>" + NTApp.esc(text) + "</button>";

@@ -72,7 +72,7 @@ function loadAppData() {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   for (const rel of ["assets\\util.js", "assets\\meta.js", "assets\\chapter-summaries.js", "assets\\characters.js",
-    "assets\\teachings.js", "assets\\places.js", "assets\\doctrines.js", "assets\\ot-quotes.js", "assets\\icons.js",
+    "assets\\teachings.js", "assets\\places.js", "assets\\doctrines.js", "assets\\glossary-terms.js", "assets\\ot-quotes.js", "assets\\icons.js",
     "assets\\illustrations.js", "assets\\nt-data.js", "assets\\state.js",
     "assets\\views-overview.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
@@ -128,7 +128,7 @@ function checkIndex() {
   const html = readFileSync(join(ROOT, "index.html"), "utf8");
   const scripts = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
-    "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
+    "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/icons.js", "assets/illustrations.js",
     "assets/nt-data.js", "assets/state.js",
     "assets/views-overview.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",

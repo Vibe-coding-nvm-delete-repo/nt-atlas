@@ -91,7 +91,31 @@ function verseMatches(text, q, stems) {
   var set = stemSetFor(low);
   return stems.every(function (s) { return stemHit(set, s); });
 }
-function collectResults(q) {
+function searchPhraseOf(q) {
+  var m = String(q).match(/^"(.*)"$/) || String(q).match(/^“(.*)”$/);
+  if (!m) return null;
+  var inner = m[1].trim();
+  if (!NTApp.normWords(inner).length) return null;
+  return inner;
+}
+function searchPhraseHit(text, words) {
+  var hay = NTApp.normWords(text);
+  for (var i = 0; i + words.length <= hay.length; i++) {
+    var ok = true;
+    for (var j = 0; j < words.length; j++) {
+      if (hay[i + j] !== words[j]) { ok = false; break; }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+function highlightPhrase(text, words) {
+  var safe = NTApp.esc(text);
+  if (!words.length) return safe;
+  var pat = words.join("[^a-zA-Z0-9]+");
+  return safe.replace(new RegExp("(" + pat + ")", "ig"), "<mark>$1</mark>");
+}
+function collectResults(q, phraseWords) {
   var res = [];
   var stems = queryStems(q);
   for (var bi = 0; bi < NTApp.NT_ORDER.length; bi++) {
@@ -103,7 +127,7 @@ function collectResults(q) {
       var vs = chs[chKeys[ci]];
       var vKeys = Object.keys(vs);
       for (var vi = 0; vi < vKeys.length; vi++) {
-        if (verseMatches(vs[vKeys[vi]], q, stems)) {
+        if (phraseWords ? searchPhraseHit(vs[vKeys[vi]], phraseWords) : verseMatches(vs[vKeys[vi]], q, stems)) {
           res.push({ id: id, ch: chKeys[ci], v: vKeys[vi], t: vs[vKeys[vi]] });
           if (res.length >= 200) return res;
         }
@@ -150,22 +174,29 @@ function summaryResultsHtml(q) {
   });
   return h;
 }
+function validRefTarget(r) {
+  if (r.ch < 1 || r.ch > NTApp.chapterCount(r.book)) return false;
+  if (!r.v) return true;
+  return r.v >= 1 && r.v <= Object.keys(NTApp.verses(r.book, r.ch)).length;
+}
+function resolvedLabel(r) {
+  var name = NTApp.bookById(r.book).name;
+  return r.v ? name + " " + r.ch + ":" + r.v : name + " " + r.ch;
+}
 function tryReference(q) {
-  var exact = NTApp.parseRef(q);
-  if (exact) { NTApp.openBook(exact.book, exact.ch, exact.v); return true; }
-  var m = q.match(/^([123]?\s*[a-z]+)\s+(\d+)$/i);
-  if (!m) return false;
-  var id = NTApp.NAME_INDEX[m[1].replace(/\s+/g, "").toLowerCase()];
-  if (!id) return false;
-  var ch = +m[2];
-  if (ch < 1 || ch > NTApp.chapterCount(id)) return false;
-  NTApp.openBook(id, ch);
+  if (!NTApp.resolveRef) return false;
+  var r = NTApp.resolveRef(q);
+  if (!r) return false;
+  if (r.ot) return "ot";
+  if (!validRefTarget(r)) return false;
+  if (NTApp.toast) NTApp.toast("Opening " + resolvedLabel(r));
+  NTApp.openBook(r.book, r.ch, r.v);
   return true;
 }
 NTApp.renderSearch = function () {
   var el = document.getElementById("view-search");
   el.innerHTML = "<h2 tabindex='-1'>Search every verse</h2>" +
-    "<p class='muted'>Try a word (love, faith, kingdom, grace, shepherd) or a reference (John 3, Romans 8:28 opens that chapter). Word forms count too: loved finds love, and faith also finds believe. Results cap at 200 - narrow your words or pick a group if you hit the cap.</p>" +
+    "<p class='muted'>Try a word (love, faith, kingdom, grace, shepherd) or a reference (John 3, Romans 8:28 opens that chapter). Wrap words in &quot;double quotes&quot; for the exact phrase (&quot;born again&quot;). References can be abbreviated (Phil 4:13), slightly misspelled (Mathew 5), spoken (john three sixteen), or in Spanish or Arabic (Juan 3:16). Word forms count too: loved finds love, and faith also finds believe. Results cap at 200 - narrow your words or pick a group if you hit the cap.</p>" +
     "<p class='row'><input type='text' id='sq' style='width:min(480px,100%)' placeholder='Word, phrase, or reference...' value='" +
     NTApp.esc(NTApp.state.searchQ) + "' aria-label='Search text'> " +
     "<button type='button' class='btn primary' id='sbtn'>Search</button></p>" +
@@ -175,30 +206,13 @@ NTApp.renderSearch = function () {
     var q = el.querySelector("#sq").value.trim().toLowerCase();
     NTApp.state.searchQ = q;
     if (q.length < 2) { out.innerHTML = "<p class='muted'>Type at least 2 letters.</p>"; return; }
-    if (tryReference(q)) return;
+    var phrase = searchPhraseOf(q);
+    if (phrase !== null) { showTextResults(out, q, phrase); return; }
+    var code = tryReference(q);
+    if (code === true) return;
+    if (code === "ot") { out.innerHTML = searchOtNoteHtml(); return; }
     if (q.length < 3) { out.innerHTML = "<p class='muted'>Type at least 3 letters, or a reference like John 3.</p>"; return; }
-    var res = collectResults(q);
-    var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : "";
-    var html = "<p class='muted'>" + res.length + capNote + " result(s) for '" + NTApp.esc(q) + "'</p>";
-    res.forEach(function (r) {
-      var short = r.t.length > 180 ? r.t.slice(0, 180) + "..." : r.t;
-      html += "<div class='result'><button type='button' data-r='" + r.id + "|" + r.ch + "|" + r.v + "'>" +
-        NTApp.esc(NTApp.refText(r.id, +r.ch, +r.v)) + "</button><span>" + highlightStems(short, queryStems(q)) + "</span></div>";
-    });
-    html += summaryResultsHtml(q);
-    out.innerHTML = html;
-    out.querySelectorAll("[data-r]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var p = btn.dataset.r.split("|");
-        NTApp.openBook(p[0], +p[1], p[2] ? +p[2] : undefined);
-      });
-    });
-    out.querySelectorAll("[data-schap]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        var p = btn.dataset.schap.split("|");
-        NTApp.openBook(p[0], +p[1]);
-      });
-    });
+    showTextResults(out, q, null);
   }
   el.querySelector("#sbtn").addEventListener("click", run);
   el.querySelector("#sq").addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
@@ -215,3 +229,37 @@ NTApp.renderSearch = function () {
   });
   if (NTApp.state.searchQ) run();
 };
+function searchOtNoteHtml() {
+  return "<p class='muted'>Psalms is in the Old Testament. NT Atlas covers the New Testament only, so that reference cannot be opened here. Try a New Testament reference like John 3:16.</p>";
+}
+function searchPhraseHeadHtml(count, capNote, phrase) {
+  return "<p class='muted'>" + count + capNote + " phrase result(s) for '" + NTApp.esc(phrase) + "' — exact contiguous phrase</p>";
+}
+function showTextResults(out, q, phrase) {
+  var words = phrase ? NTApp.normWords(phrase) : null;
+  var qq = phrase || q;
+  var res = collectResults(qq, words);
+  var capNote = res.length >= 200 ? "+ (cap reached - narrow the words or pick a group)" : "";
+  var html = phrase ? searchPhraseHeadHtml(res.length, capNote, phrase)
+    : "<p class='muted'>" + res.length + capNote + " result(s) for '" + NTApp.esc(q) + "'</p>";
+  res.forEach(function (r) {
+    var short = r.t.length > 180 ? r.t.slice(0, 180) + "..." : r.t;
+    var marked = phrase ? highlightPhrase(short, words) : highlightStems(short, queryStems(q));
+    html += "<div class='result'><button type='button' data-r='" + r.id + "|" + r.ch + "|" + r.v + "'>" +
+      NTApp.esc(NTApp.refText(r.id, +r.ch, +r.v)) + "</button><span>" + marked + "</span></div>";
+  });
+  html += summaryResultsHtml(qq);
+  out.innerHTML = html;
+  out.querySelectorAll("[data-r]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var p = btn.dataset.r.split("|");
+      NTApp.openBook(p[0], +p[1], p[2] ? +p[2] : undefined);
+    });
+  });
+  out.querySelectorAll("[data-schap]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var p = btn.dataset.schap.split("|");
+      NTApp.openBook(p[0], +p[1]);
+    });
+  });
+}

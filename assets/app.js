@@ -64,6 +64,49 @@ function setTabIndex(v) {
     b.tabIndex = b.dataset.view === v ? 0 : -1;
   });
 }
+var VIEW_DESCRIPTIONS = {
+  overview: "Offline New Testament atlas: full BSB text for all 27 books, visualizations, scholar notes, memorization tools, search and reading plans.",
+  parallels: "Compare the four Gospel accounts side by side in NT Atlas, with the full Berean Standard Bible text offline.",
+  characters: "People of the New Testament in NT Atlas - who they were and where they appear in the text.",
+  teachings: "Teachings of Jesus collected in NT Atlas, with the full Berean Standard Bible text offline.",
+  places: "Places of the New Testament mapped and described in NT Atlas.",
+  doctrines: "Core doctrines traced through New Testament passages in NT Atlas.",
+  quotes: "Old Testament quotes in the New Testament, with their passages, in NT Atlas.",
+  memorize: "Memorize New Testament verses with flashcards and spaced repetition in NT Atlas.",
+  plans: "Reading plans for the whole New Testament in NT Atlas - track chapters as you read.",
+  search: "Search the full Berean Standard Bible text of all 27 New Testament books in NT Atlas.",
+  missing: "Progress, backups and help in NT Atlas - see what you have read and export your data."
+};
+function viewTitle(v) {
+  var btn = document.querySelector("#tabs button[data-view='" + v + "']");
+  var label = btn ? btn.textContent.trim().replace(/\s+/g, " ") : "";
+  if (label) return label;
+  return v.charAt(0).toUpperCase() + v.slice(1);
+}
+function readDocDescription(bookId, ch) {
+  var sum = NTApp.chapSummary ? NTApp.chapSummary(bookId, ch) : "";
+  if (sum) return sum;
+  var b = NTApp.bookById(bookId);
+  if (b && b.theme) return b.name + " " + ch + " - " + b.theme;
+  return (b ? b.name : bookId) + " " + ch + " in the New Testament (Berean Standard Bible), read offline in NT Atlas.";
+}
+function docTitleFor(v) {
+  if (v !== "read") return viewTitle(v) + " · NT Atlas";
+  var b = NTApp.bookById(NTApp.state.book);
+  if (!b) return viewTitle(v) + " · NT Atlas";
+  return b.name + " " + NTApp.state.ch + " · NT Atlas";
+}
+function docDescFor(v) {
+  if (v === "read") return readDocDescription(NTApp.state.book, NTApp.state.ch);
+  return VIEW_DESCRIPTIONS[v] || VIEW_DESCRIPTIONS.overview;
+}
+function updateDocMeta(v) {
+  var view = v || NTApp.state.view;
+  document.title = docTitleFor(view);
+  var meta = document.querySelector("meta[name='description']");
+  if (!meta) return;
+  meta.setAttribute("content", docDescFor(view));
+}
 NTApp.switchView = function (v, opts) {
   var focusPanel = !opts || opts.focusPanel !== false;
   NTApp.state.view = v;
@@ -77,6 +120,7 @@ NTApp.switchView = function (v, opts) {
     document.getElementById("view-" + name).hidden = name !== v;
   });
   VIEW_RENDERERS[v]();
+  updateDocMeta(v);
   NTApp.updateBadges();
   NTApp.updateOverallProgress();
   if (focusPanel) {
@@ -150,21 +194,105 @@ function wireKeys() {
     }
   });
 }
-function parseHash() {
-  var m = (window.location.hash || "").match(/^#([A-Z0-9]+)\.(\d+)(?:\.(\d+))?$/);
+/* Slug for #read/<slug>/<chapter>[/<verse>]: lowercase book code (jhn) or lowercase book name (john). */
+function bookIdFromSlug(slug) {
+  var up = slug.toUpperCase();
+  if (NTApp.bookById(up)) return up;
+  if (!NTApp.NAME_INDEX) return null;
+  return NTApp.NAME_INDEX[slug.replace(/[-_\s]+/g, "").toLowerCase()] || null;
+}
+function parseLegacyHash(hash) {
+  var m = hash.match(/^#([A-Z0-9]+)\.(\d+)(?:\.(\d+))?$/);
   if (!m) return null;
   if (!NTApp.bookById(m[1])) return null;
-  var ch = +m[2];
-  if (ch < 1 || ch > NTApp.chapterCount(m[1])) return null;
-  NTApp.state.book = m[1];
-  NTApp.state.ch = ch;
-  return { book: m[1], ch: ch, v: m[3] ? +m[3] : undefined };
+  return { book: m[1], ch: +m[2], v: m[3] ? +m[3] : undefined };
+}
+function parseReadHash(hash) {
+  var m = hash.match(/^#read\/([a-z0-9-_]+)\/(\d+)(?:\/(\d+))?$/i);
+  if (!m) return null;
+  var id = bookIdFromSlug(m[1]);
+  if (!id) return null;
+  return { book: id, ch: +m[2], v: m[3] ? +m[3] : undefined };
+}
+function hashTargetOk(p) {
+  if (!p) return false;
+  if (p.ch < 1 || p.ch > NTApp.chapterCount(p.book)) return false;
+  return p.v === undefined || p.v >= 1;
+}
+function parseHash() {
+  var hash = window.location.hash || "";
+  var p = parseLegacyHash(hash) || parseReadHash(hash);
+  if (!hashTargetOk(p)) return null;
+  NTApp.state.book = p.book;
+  NTApp.state.ch = p.ch;
+  return p;
 }
 function wireHash() {
   window.addEventListener("hashchange", function () {
     var p = parseHash();
     if (p) NTApp.openBook(p.book, p.ch, p.v);
+    else updateDocMeta(NTApp.state.view);
   });
+}
+function updateBarButton(label, onClick) {
+  var b = document.createElement("button");
+  b.type = "button";
+  b.className = "btn";
+  b.textContent = label;
+  b.addEventListener("click", onClick);
+  return b;
+}
+function applyUpdate() {
+  var w = NTApp._waitingWorker;
+  if (!w) { window.location.reload(); return; }
+  var done = false;
+  function reloadOnce() {
+    if (done) return;
+    done = true;
+    window.location.reload();
+  }
+  navigator.serviceWorker.addEventListener("controllerchange", reloadOnce);
+  w.addEventListener("statechange", function () {
+    if (w.state === "activated") reloadOnce();
+  });
+  w.postMessage({ type: "SKIP_WAITING" });
+  window.setTimeout(reloadOnce, 3000);
+}
+function showUpdateBanner(worker) {
+  if (!worker || document.getElementById("updateBar")) return;
+  NTApp._waitingWorker = worker;
+  var bar = document.createElement("div");
+  bar.id = "updateBar";
+  bar.setAttribute("role", "region");
+  bar.setAttribute("aria-label", "Update available — Reload");
+  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--accent);border-radius:var(--r-md);padding:10px 14px;margin:10px auto;max-width:1180px;font-size:15px";
+  var txt = document.createElement("span");
+  txt.textContent = "Update available — Reload";
+  bar.appendChild(txt);
+  bar.appendChild(updateBarButton("Reload", applyUpdate));
+  bar.appendChild(updateBarButton("Dismiss", function () {
+    var el = document.getElementById("updateBar");
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }));
+  document.body.insertBefore(bar, document.body.firstChild);
+}
+function watchInstalling(reg) {
+  var w = reg.installing;
+  if (!w) return;
+  w.addEventListener("statechange", function () {
+    if (w.state === "installed" && navigator.serviceWorker.controller) showUpdateBanner(w);
+  });
+}
+function wireServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  if (window.location.protocol.indexOf("http") !== 0) return;
+  navigator.serviceWorker.register("sw.js").then(function (reg) {
+    if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+    reg.addEventListener("updatefound", function () { watchInstalling(reg); });
+  }).catch(function () { /* offline cache is progressive; the site works without it */ });
+}
+function focusHashVerse(p) {
+  if (p && p.v && NTApp.highlightVerse) NTApp.highlightVerse(p.v);
 }
 function init() {
   if (!NTApp.NT || !NTApp.NT.MAT) {
@@ -183,10 +311,9 @@ function init() {
   wireKeys();
   wireHash();
   NTApp.switchView(fromHash ? "read" : "overview");
+  focusHashVerse(fromHash);
   NTApp.updateBadges();
-  if ("serviceWorker" in navigator && window.location.protocol.indexOf("http") === 0) {
-    navigator.serviceWorker.register("sw.js").catch(function () { /* offline cache is progressive; the site works without it */ });
-  }
+  wireServiceWorker();
 }
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);

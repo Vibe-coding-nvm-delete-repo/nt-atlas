@@ -38,7 +38,7 @@ function defaultTheme() {
   return "light";
 }
 function emptyStore() {
-  return { cards: {}, done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, ui: { font: "serif", theme: defaultTheme(), size: "m" } };
+  return { cards: {}, done: {}, favs: [], notes: "", chNotes: {}, read: {}, visited: {}, planStart: {}, activityDays: [], recent: [], todayReviews: { date: "", count: 0 }, todayNew: { date: "", refs: [] }, freezesUsed: 0, ui: { font: "serif", theme: defaultTheme(), size: "m", newLimit: 10, reviewLimit: 50, comeback: false, comebackCap: 15, weeklyGoal: 5, resume: null } };
 }
 function isPlainObj(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
 function verseExists(book, ch, v) {
@@ -117,6 +117,18 @@ function pickUi(raw, s) {
       return Math.abs(o - raw.ui.rate) < Math.abs(best - raw.ui.rate) ? o : best;
     }, opts[1]);
   }
+  pickUiProgress(raw, s);
+}
+function pickUiNum(u, key, lo, hi, s) { var v = u[key]; if (Number.isInteger(v) && v >= lo && v <= hi) s.ui[key] = v; }
+function pickUiProgress(raw, s) {
+  pickUiNum(raw.ui, "newLimit", 0, 500, s); pickUiNum(raw.ui, "reviewLimit", 0, 5000, s); pickUiNum(raw.ui, "comebackCap", 1, 500, s); pickUiNum(raw.ui, "weeklyGoal", 1, 7, s);
+  if (typeof raw.ui.comeback === "boolean") s.ui.comeback = raw.ui.comeback; if (validDay(raw.ui.comebackPushedDay)) s.ui.comebackPushedDay = raw.ui.comebackPushedDay;
+  pickResume(raw.ui.resume, s);
+}
+function pickResume(r, s) {
+  if (!isPlainObj(r) || !NTApp.BOOK_INDEX[r.book] || !Number.isInteger(r.ch) || r.ch < 1 || r.ch > NTApp.chapterCount(r.book)) return;
+  var y = typeof r.y === "number" && isFinite(r.y) && r.y >= 0 ? Math.min(r.y, 10000000) : 0;
+  s.ui.resume = { book: r.book, ch: r.ch, v: Number.isInteger(r.v) && r.v >= 1 && verseExists(r.book, r.ch, r.v) ? r.v : null, y: y };
 }
 function validChNote(e) {
   return isPlainObj(e) && typeof e.t === "number" && isFinite(e.t) && typeof e.x === "string" && e.x.length > 0;
@@ -136,6 +148,26 @@ function pickLast(raw, s) {
     s.last = { book: raw.last.book, ch: raw.last.ch };
   }
 }
+function validDay(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && +s.slice(5, 7) >= 1 && +s.slice(5, 7) <= 12 && +s.slice(8, 10) >= 1 && +s.slice(8, 10) <= 31; }
+function dayListOf(x) { if (Array.isArray(x)) return x.filter(validDay); if (isPlainObj(x)) return Object.keys(x).filter(function (k) { return validDay(k) && !!x[k]; }); return []; }
+function pickActivityDays(raw, s) {
+  var seen = {}, out = [];
+  dayListOf(raw.activityDays).slice(0, 5000).forEach(function (d) { if (!seen[d]) { seen[d] = true; out.push(d); } });
+  out.sort(); s.activityDays = out.slice(-400);
+}
+function pickRecent(raw, s) {
+  if (!Array.isArray(raw.recent)) return;
+  var seen = {}, out = [];
+  raw.recent.slice(0, 100).forEach(function (e) {
+    if (!isPlainObj(e)) return;
+    var b = e.b || e.book, c = e.c || e.ch;
+    if (!NTApp.BOOK_INDEX[b] || !Number.isInteger(c) || c < 1 || c > NTApp.chapterCount(b)) return;
+    if (!seen[b + "|" + c]) { seen[b + "|" + c] = true; out.push({ b: b, c: c }); }
+  });
+  s.recent = out.slice(0, 5);
+}
+function pickTodayReviews(raw, s) { if (isPlainObj(raw.todayReviews) && validDay(raw.todayReviews.date) && Number.isInteger(raw.todayReviews.count) && raw.todayReviews.count >= 0) s.todayReviews = { date: raw.todayReviews.date, count: Math.min(raw.todayReviews.count, 100000) }; }
+function pickTodayNew(raw, s) { if (isPlainObj(raw.todayNew) && validDay(raw.todayNew.date) && Array.isArray(raw.todayNew.refs)) s.todayNew = { date: raw.todayNew.date, refs: raw.todayNew.refs.filter(function (x) { return typeof x === "string" && x.length <= 40; }).slice(0, 500) }; }
 function normalizeStore(raw) {
   var s = emptyStore();
   if (!isPlainObj(raw)) return s;
@@ -145,7 +177,8 @@ function normalizeStore(raw) {
   pickChNotes(raw, s);
   pickDone(raw, s);
   pickUi(raw, s);
-  pickLast(raw, s);
+  pickLast(raw, s); pickActivityDays(raw, s); pickRecent(raw, s); pickTodayReviews(raw, s); pickTodayNew(raw, s);
+  if (Number.isInteger(raw.freezesUsed) && raw.freezesUsed >= 0) s.freezesUsed = Math.min(raw.freezesUsed, 100);
   if (Array.isArray(raw.favs)) s.favs = raw.favs.filter(validFav).slice(0, 5000);
   if (typeof raw.notes === "string") s.notes = raw.notes.slice(0, 200000);
   return s;
@@ -241,6 +274,8 @@ NTApp.mergeStore = function (cur, inc) {
   out.planStart = mergePlanStart(cur.planStart, inc.planStart);
   out.favs = mergeFavs(cur.favs || [], inc.favs || []);
   out.notes = mergeNotesText(cur.notes, inc.notes);
+  out.activityDays = mergeDayLists(cur.activityDays, inc.activityDays); out.recent = mergeRecentLists(cur.recent, inc.recent);
+  out.todayReviews = mergeTodayReviews(cur.todayReviews, inc.todayReviews); out.todayNew = mergeTodayNew(cur.todayNew, inc.todayNew); out.freezesUsed = mergeMaxNum(cur.freezesUsed, inc.freezesUsed);
   out.ui = cur.ui || out.ui;
   out.last = cur.last;
   return out;
@@ -279,7 +314,7 @@ NTApp.chKey = function (bookId, ch) { return bookId + "|" + ch; };
 NTApp.isRead = function (bookId, ch) { return !!NTApp.S.read[NTApp.chKey(bookId, ch)]; };
 NTApp.setRead = function (bookId, ch, value) {
   var k = NTApp.chKey(bookId, ch);
-  if (value) NTApp.S.read[k] = Date.now(); else delete NTApp.S.read[k];
+  if (value) { NTApp.S.read[k] = Date.now(); NTApp.recordActivity(); } else delete NTApp.S.read[k];
   NTApp.persist();
   if (NTApp.updateOverallProgress) NTApp.updateOverallProgress();
 };
@@ -303,16 +338,58 @@ NTApp.dayKey = function (ts) {
   var d = new Date(ts);
   return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
 };
+function pad2(n) { return n < 10 ? "0" + n : String(n); }
+NTApp.localDay = function (ts) { var d = new Date(ts); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); };
+NTApp.todayKey = function () { return NTApp.localDay(Date.now()); };
+NTApp.activeDaySet = function () {
+  var set = new Set(dayListOf(NTApp.S.activityDays));
+  Object.values(NTApp.S.read || {}).forEach(function (v) { if (typeof v === "number") set.add(NTApp.localDay(v)); });
+  return set;
+};
+NTApp.recordActivity = function () {
+  NTApp.S.activityDays = dayListOf(NTApp.S.activityDays);
+  var t = NTApp.todayKey();
+  if (NTApp.S.activityDays.indexOf(t) >= 0) return;
+  NTApp.S.activityDays.push(t); NTApp.S.activityDays.sort(); NTApp.S.activityDays = NTApp.S.activityDays.slice(-400); NTApp.persist();
+};
+NTApp.pushRecent = function (bookId, ch) {
+  if (!NTApp.BOOK_INDEX[bookId]) return;
+  NTApp.S.recent = NTApp.S.recent || [];
+  if (NTApp.S.recent.length && NTApp.S.recent[0].b === bookId && NTApp.S.recent[0].c === ch) return;
+  NTApp.S.recent = NTApp.S.recent.filter(function (e) { return e.b !== bookId || e.c !== ch; });
+  NTApp.S.recent.unshift({ b: bookId, c: ch }); NTApp.S.recent = NTApp.S.recent.slice(0, 5); NTApp.persist();
+};
+NTApp.freezesRemaining = function () { return Math.max(0, Math.min(2, Math.floor(dayListOf(NTApp.S.activityDays).length / 7)) - (NTApp.S.freezesUsed || 0)); };
+NTApp.weeklyActiveCount = function () {
+  var set = NTApp.activeDaySet(), n = 0, d = new Date();
+  for (var i = 0; i < 7; i++) { if (set.has(NTApp.localDay(d.getTime()))) n++; d.setDate(d.getDate() - 1); }
+  return n;
+};
 NTApp.streakDays = function () {
-  var days = new Set(Object.values(NTApp.S.read).filter(function (v) { return typeof v === "number"; }).map(NTApp.dayKey));
-  var streak = 0;
-  var cursor = new Date();
-  if (!days.has(NTApp.dayKey(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
-  while (days.has(NTApp.dayKey(cursor.getTime()))) {
-    streak++;
+  var days = NTApp.activeDaySet(), cursor = new Date(), streak = 0, skips = 0, missed = false, bal = NTApp.freezesRemaining();
+  cursor.setHours(0, 0, 0, 0);
+  if (!days.has(NTApp.localDay(cursor.getTime()))) cursor.setDate(cursor.getDate() - 1);
+  while (streak + skips < 800) {
+    if (days.has(NTApp.localDay(cursor.getTime()))) { streak++; missed = false; }
+    else if (!missed && skips < bal) { skips++; missed = true; } else break;
     cursor.setDate(cursor.getDate() - 1);
   }
   return streak;
+};
+NTApp.todayReviewCount = function () { var t = NTApp.S.todayReviews || {}; return t.date === NTApp.todayKey() && Number.isInteger(t.count) ? t.count : 0; };
+NTApp.recordReview = function () {
+  var tk = NTApp.todayKey();
+  if (!isPlainObj(NTApp.S.todayReviews) || NTApp.S.todayReviews.date !== tk) NTApp.S.todayReviews = { date: tk, count: 0 };
+  NTApp.S.todayReviews.count++;
+};
+function uiLimit(key, def) { var lim = (NTApp.S.ui || {})[key]; return lim === undefined ? def : lim; }
+NTApp.atReviewLimit = function () { var lim = uiLimit("reviewLimit", 50); return lim > 0 && NTApp.todayReviewCount() >= lim; };
+NTApp.todayNewRefs = function () { var t = NTApp.S.todayNew || {}; return t.date === NTApp.todayKey() && Array.isArray(t.refs) ? t.refs : []; };
+NTApp.atNewLimit = function () { var lim = uiLimit("newLimit", 10); return lim > 0 && NTApp.todayNewRefs().length >= lim; };
+NTApp.noteNewIntroduced = function (ref) {
+  var tk = NTApp.todayKey();
+  if (!isPlainObj(NTApp.S.todayNew) || NTApp.S.todayNew.date !== tk) NTApp.S.todayNew = { date: tk, refs: [] };
+  if (NTApp.S.todayNew.refs.indexOf(ref) < 0) NTApp.S.todayNew.refs.push(ref);
 };
 NTApp.dueInfo = function () {
   var refs = NTApp.deckRefs();
@@ -375,10 +452,16 @@ NTApp.gradeCard = function (ref, q) {
     c.gap = Math.round((c.gap || 1) * c.ef * 1.4);
     c.due = Date.now() + c.gap * 86400000;
   }
+  NTApp.recordReview();
+  NTApp.recordActivity();
   NTApp.persist();
 };
 NTApp.rememberPosition = function () {
   NTApp.S.last = { book: NTApp.state.book, ch: NTApp.state.ch };
+  NTApp.S.ui = NTApp.S.ui || {};
+  var old = NTApp.S.ui.resume;
+  var same = !!old && old.book === NTApp.state.book && old.ch === NTApp.state.ch;
+  NTApp.S.ui.resume = { book: NTApp.state.book, ch: NTApp.state.ch, v: same ? old.v : null, y: same ? (old.y || 0) : 0 };
   NTApp.persist();
 };
 NTApp.openBook = function (bookId, ch, verse) {
@@ -387,6 +470,9 @@ NTApp.openBook = function (bookId, ch, verse) {
   NTApp.state.book = bookId;
   NTApp.state.ch = clamped;
   NTApp.rememberPosition();
+  NTApp.state._wantResume = !verse;
+  NTApp.pushRecent(bookId, clamped);
+  NTApp.recordActivity();
   var hash = "#" + bookId + "." + clamped + (verse ? "." + verse : "");
   try { window.history.replaceState(null, "", hash); } catch (e) { /* file:// may refuse */ }
   NTApp.switchView("read");

@@ -50,8 +50,20 @@ function planTodayHtml() {
   var btn = first ? "<button type='button' class='btn tonal' id='todayReadBtn' data-book='" + first[0] + "' data-ch='" + first[1] + "'>" + NTApp.icon("read") + "Read today's chapters</button>" : "";
   return "<p><b>Day " + idx + " of 90</b><br><span class='muted'>" + NTApp.esc(label) + "</span></p>" + btn;
 }
+function recentHtml() {
+  var list = NTApp.S.recent || [];
+  if (!list.length) return "";
+  var btns = list.map(function (e) {
+    var b = NTApp.bookById(e.b);
+    return b ? "<button type='button' class='btn tonal' data-recent='" + e.b + "|" + e.c + "'>" + NTApp.esc(b.name + " " + e.c) + "</button>" : "";
+  }).join(" ");
+  return btns ? "<div class='card'><h3>Recently read</h3><p>" + btns + "</p></div>" : "";
+}
 function todayCard() {
   var pct = Math.round(totalRead() / totalChapters() * 100);
+  var wkGoal = (NTApp.S.ui || {}).weeklyGoal || 5;
+  var wk = NTApp.weeklyActiveCount();
+  var wkTxt = wk + " distinct active days this week (goal " + wkGoal + ")" + (wk >= wkGoal ? " - goal met" : "") + ". " + NTApp.freezesRemaining() + " streak freeze(s) remaining.";
   var due = NTApp.dueInfo();
   var dueTxt = due.due > 0 ? due.due + " card(s) due now" :
     (due.nextInMins ? "Next card in about " + due.nextInMins + " min" : "No cards yet");
@@ -62,7 +74,7 @@ function todayCard() {
     "<div class='three'><div><p><b>" + NTApp.icon("refresh") + " " + NTApp.esc(dueTxt) + "</b></p>" +
     "<button type='button' class='btn tonal' id='todayMemoBtn'>Go to flashcards</button></div>" +
     "<div><p><b>" + NTApp.icon("flame") + " " + NTApp.streakDays() + "-day streak</b></p>" +
-    "<p class='muted'>Chapters read this week: " + NTApp.readLast7() + ".</p></div>" +
+    "<p class='muted'>Chapters read this week: " + NTApp.readLast7() + ".<br>" + NTApp.esc(wkTxt) + "</p></div>" +
     "<div><p><b>" + NTApp.icon("calendar") + " Reading plan</b></p>" + planTodayHtml() + "</div></div></div>";
   return h;
 }
@@ -82,7 +94,9 @@ function booksCard() {
   NTApp.GROUPS.forEach(function (g) {
     h += "<p style='margin:14px 0 6px'><b>" + NTApp.icon(GROUP_ICONS[g] || "read") + " " + NTApp.esc(g) + "</b> <span class='muted'>" +
       NTApp.esc(NTApp.GROUP_HOOKS[g]) + "</span></p><div class='grid'>";
-    NTApp.BOOKS.filter(function (b) { return b.group === g; }).forEach(function (b) { h += bookCard(b); });
+    NTApp.BOOKS.filter(function (b) { return b.group === g; }).forEach(function (b) {
+      h += "<span style='display:block'>" + bookCard(b) + "<button type='button' class='btn tonal' style='margin-top:4px' data-reset-book='" + b.id + "'>Reset progress for " + NTApp.esc(b.name) + "</button></span>";
+    });
     h += "</div>";
   });
   return h + "</div>";
@@ -134,14 +148,97 @@ function wireOverviewButtons(el) {
   if (memo) memo.addEventListener("click", function () { NTApp.switchView("memorize"); });
   var planBtn = el.querySelector("#todayPlanBtn");
   if (planBtn) planBtn.addEventListener("click", function () { NTApp.switchView("plans"); });
+  el.querySelectorAll("[data-recent]").forEach(function (b) {
+    b.addEventListener("click", function () { var p = b.dataset.recent.split("|"); NTApp.openBook(p[0], +p[1]); });
+  });
+  el.querySelectorAll("[data-reset-book]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var bk = NTApp.bookById(b.dataset.resetBook);
+      if (window.confirm("Reset progress for " + (bk ? bk.name : b.dataset.resetBook) + "? This clears only that book's read chapters and cards.")) {
+        NTApp.resetBook(b.dataset.resetBook);
+        NTApp.renderOverview();
+      }
+    });
+  });
   var readBtn = el.querySelector("#todayReadBtn");
   if (readBtn) readBtn.addEventListener("click", function () { NTApp.openBook(readBtn.dataset.book, +readBtn.dataset.ch); });
 }
 NTApp.renderOverview = function () {
   var el = document.getElementById("view-overview");
-  el.innerHTML = heroHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
+  el.innerHTML = heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
   el.querySelectorAll("[data-open]").forEach(function (b) {
     b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });
   });
   wireOverviewButtons(el);
+};
+/* Progress helpers that live here (state.js is at its LOC cap): backup merge for the new fields, per-book reset, comeback rescheduling, and exact reader resume. All run only after every script has loaded. */
+function mergeDayLists(a, b) {
+  var seen = {}, out = [];
+  dayListOf(a).concat(dayListOf(b)).forEach(function (d) { if (!seen[d]) { seen[d] = true; out.push(d); } });
+  out.sort(); return out.slice(-400);
+}
+function mergeRecentLists(a, b) {
+  var seen = {}, out = [];
+  (a || []).concat(b || []).forEach(function (e) { if (e && e.b && !seen[e.b + "|" + e.c]) { seen[e.b + "|" + e.c] = true; out.push({ b: e.b, c: e.c }); } });
+  return out.slice(0, 5);
+}
+function mergeTodayReviews(a, b) {
+  var ta = isPlainObj(a) ? a : { date: "", count: 0 }, tb = isPlainObj(b) ? b : { date: "", count: 0 };
+  if (ta.date === tb.date) return { date: ta.date, count: Math.max(ta.count || 0, tb.count || 0) };
+  return ta.date > tb.date ? ta : tb;
+}
+function mergeTodayNew(a, b) {
+  if (!isPlainObj(a)) return isPlainObj(b) ? b : { date: "", refs: [] };
+  if (!isPlainObj(b) || a.date !== b.date) return a.date >= (b.date || "") ? a : b;
+  var refs = (a.refs || []).slice();
+  (b.refs || []).forEach(function (r) { if (refs.indexOf(r) < 0) refs.push(r); });
+  return { date: a.date, refs: refs.slice(0, 500) };
+}
+function mergeMaxNum(a, b) { return Math.max(a || 0, b || 0); }
+NTApp.resetBook = function (bookId) {
+  if (!NTApp.BOOK_INDEX[bookId]) return;
+  var prefix = bookId + "|";
+  Object.keys(NTApp.S.read || {}).forEach(function (k) { if (k.indexOf(prefix) === 0) delete NTApp.S.read[k]; });
+  Object.keys(NTApp.S.visited || {}).forEach(function (k) { if (k.indexOf(prefix) === 0) delete NTApp.S.visited[k]; });
+  Object.keys(NTApp.S.cards || {}).forEach(function (ref) { var p = NTApp.parseRef(ref); if (p && p.book === bookId) delete NTApp.S.cards[ref]; });
+  NTApp.persist(); if (NTApp.updateOverallProgress) NTApp.updateOverallProgress();
+};
+function easiestFirst(a, b) {
+  var ca = NTApp.cardFor(a), cb = NTApp.cardFor(b);
+  if ((ca.rep || 0) !== (cb.rep || 0)) return (ca.rep || 0) - (cb.rep || 0);
+  return (ca.due || 0) - (cb.due || 0);
+}
+NTApp.applyComeback = function (refs) {
+  var ui = NTApp.S.ui || {};
+  if (!ui.comeback) return;
+  var tk = NTApp.todayKey();
+  if (ui.comebackPushedDay === tk) return;
+  var due = refs.filter(function (r) { return (NTApp.cardFor(r).due || 0) <= Date.now(); });
+  due.sort(easiestFirst);
+  due.slice(ui.comebackCap || 15).forEach(function (r) { NTApp.cardFor(r).due += 86400000; });
+  NTApp.S.ui.comebackPushedDay = tk; NTApp.persist();
+};
+var resumeTimer = null, resumeWired = false;
+function saveResumeNow() {
+  var best = null;
+  document.querySelectorAll("#chapterText .v").forEach(function (el) { if (el.getBoundingClientRect().top <= 160) best = el; });
+  NTApp.S.ui = NTApp.S.ui || {};
+  NTApp.S.ui.resume = { book: NTApp.state.book, ch: NTApp.state.ch, v: best ? +best.dataset.v : null, y: window.scrollY || 0 };
+  NTApp.persist();
+}
+NTApp.wireResumeScroll = function () {
+  if (resumeWired || typeof window.addEventListener !== "function") return;
+  resumeWired = true;
+  window.addEventListener("scroll", function () { window.clearTimeout(resumeTimer); resumeTimer = window.setTimeout(saveResumeNow, 250); }, { passive: true });
+};
+function resumeMatches(r) { return !!r && r.book === NTApp.state.book && r.ch === NTApp.state.ch; }
+NTApp.restoreResume = function () {
+  var key = NTApp.state.book + "|" + NTApp.state.ch, want = NTApp.state._wantResume;
+  NTApp.state._wantResume = false;
+  if (!want && NTApp._resumeDoneKey === key) return;
+  NTApp._resumeDoneKey = key;
+  var r = (NTApp.S.ui || {}).resume;
+  if (!resumeMatches(r)) return;
+  if (typeof r.y === "number" && r.y > 0) window.scrollTo(0, r.y);
+  if (r.v) { var el = document.querySelector("#chapterText .v[data-v='" + r.v + "']"); if (el) el.focus({ preventScroll: true }); }
 };

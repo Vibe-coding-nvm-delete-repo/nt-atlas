@@ -45,12 +45,16 @@ function habitsCard() {
 }
 function dataCard() {
   return section("7. Your data (backup and restore)",
-    "<p class='muted'>Cards, stars, read marks, plans, chapter notes and journal live only in this browser. Export a backup file, keep it somewhere safe, and import it on a new device or browser to restore. Tick Merge to combine two backups instead of replacing: progress from both devices is kept, and the stronger flashcard schedule wins per verse.</p>" +
+    "<p class='muted'>Cards, stars, read marks, plans, chapter notes and journal live only in this browser. Export a backup file, keep it somewhere safe, and import it on a new device or browser to restore. New exports are checksummed (format 2); older raw backups still import. Tick Merge to combine two backups instead of replacing: progress from both devices is kept, and the stronger flashcard schedule wins per verse. Every import shows a preview first, and undo snapshot keeps the exact pre-import progress until the next import.</p>" +
     "<div class='row'><button type='button' class='btn' id='exportBtn'>Export backup (JSON)</button>" +
     "<label class='btn' for='importFile' style='display:inline-flex;align-items:center'>Import backup</label>" +
     "<input type='file' id='importFile' accept='application/json,.json' hidden>" +
     "<label class='muted'><input type='checkbox' id='mergeImport'> Merge with current progress (keep both)</label></div>" +
-    "<p class='muted' id='dataMsg' aria-live='polite'></p>");
+    "<div id='importPreview' hidden><p id='importPreviewText' style='white-space:pre-line'></p>" +
+    "<div class='row'><button type='button' class='btn' id='importConfirm'>Confirm import</button>" +
+    "<button type='button' class='btn' id='importCancel'>Cancel</button></div></div>" +
+    "<p class='muted' id='dataMsg' aria-live='polite'></p>" +
+    "<p><button type='button' class='btn' id='importUndo' hidden>Undo last import</button></p>");
 }
 NTApp.renderMissing = function () {
   var el = document.getElementById("view-missing");
@@ -58,9 +62,42 @@ NTApp.renderMissing = function () {
     translationCard() + verseCountCard() + lettersCard() + placesCard() + resourcesCard() + habitsCard() + dataCard();
   wireData(el);
 };
+var PREIMPORT_KEY = "nt-atlas-preimport";
+/* FNV-1a 32-bit over the string, 8 hex chars. Integrity check only, not security. */
+function checksumOf(text) {
+  var h = 2166136261;
+  for (var i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return ("0000000" + (h >>> 0).toString(16)).slice(-8);
+}
+function backupPayload() {
+  var data = NTApp.S;
+  return { app: "nt-atlas", format: 2, exportedAt: new Date().toISOString(), checksum: checksumOf(JSON.stringify(data)), data: data };
+}
+function isWrapped(p) {
+  return !!p && typeof p === "object" && !Array.isArray(p) && p.app === "nt-atlas" && p.format === 2 && !!p.data;
+}
+function isNtAtlasWrapper(p) {
+  return !!p && p.app === "nt-atlas";
+}
+function checksumMatches(w) {
+  if (!w.checksum) return true;
+  return checksumOf(JSON.stringify(w.data)) === w.checksum;
+}
+function verifyWrapped(w) {
+  if (!checksumMatches(w)) throw new Error("checksum mismatch - this backup may be corrupt or tampered with");
+  return { data: w.data, wrapped: true };
+}
+function unwrapBackup(parsed) {
+  if (isWrapped(parsed)) return verifyWrapped(parsed);
+  if (isNtAtlasWrapper(parsed)) throw new Error("unsupported backup format version " + parsed.format);
+  return { data: parsed, wrapped: false };
+}
 function wireExport(el, msg) {
   el.querySelector("#exportBtn").addEventListener("click", function () {
-    var blob = new Blob([JSON.stringify(NTApp.S, null, 2)], { type: "application/json" });
+    var blob = new Blob([JSON.stringify(backupPayload(), null, 2)], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "nt-atlas-backup.json";
@@ -75,20 +112,194 @@ function validBackupShape(parsed) {
   return !!parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
     !!parsed.cards && typeof parsed.cards === "object" && !Array.isArray(parsed.cards);
 }
-function applyImport(parsed, msg, merge) {
-  var incoming = NTApp.normalizeStore(parsed);
-  NTApp.S = merge ? NTApp.mergeStore(NTApp.S, incoming) : incoming;
-  NTApp.persist();
+function parseBackupText(text) {
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new Error("corrupt or truncated JSON (" + e.message + ")");
+  }
+}
+function prepareImport(text, merge) {
+  var data = unwrapBackup(parseBackupText(text)).data;
+  if (!validBackupShape(data)) throw new Error("not an NT Atlas backup - no cards object found");
+  var incoming = NTApp.normalizeStore(data);
+  return { data: data, merge: merge, stats: importStats(incoming, merge) };
+}
+function isChecksumError(err) {
+  return !!(err && err.message && err.message.indexOf("checksum") >= 0);
+}
+function reportImportError(msg, err) {
+  var m = err && err.message ? err.message : "unknown error";
+  msg.textContent = "Import failed: " + m + ". Nothing was changed.";
+  if (isChecksumError(err)) NTApp.toast("Backup rejected: checksum mismatch");
+}
+function countOf(obj) {
+  return Object.keys(obj || {}).length;
+}
+function listCount(map) {
+  var n = 0;
+  Object.keys(map || {}).forEach(function (k) { n += (map[k] || []).length; });
+  return n;
+}
+function favKey(f) {
+  return f.book + "|" + f.ch + "|" + f.v;
+}
+function favKeys(list) {
+  var s = {};
+  (list || []).forEach(function (f) { s[favKey(f)] = true; });
+  return s;
+}
+function cardsAdded(cur, inc, merge) {
+  if (!merge) return countOf(inc);
+  return Object.keys(inc || {}).filter(function (k) { return !(cur || {})[k]; }).length;
+}
+function cardsMerged(cur, inc, merge) {
+  if (!merge) return 0;
+  return Object.keys(inc || {}).filter(function (k) { return !!(cur || {})[k]; }).length;
+}
+function markedChapters(cur, inc, merge) {
+  if (!merge) return countOf(inc.read);
+  return Object.keys(inc.read || {}).filter(function (k) { return !(cur.read || {})[k]; }).length;
+}
+function favsIn(cur, inc, merge) {
+  if (!merge) return (inc.favs || []).length;
+  var seen = favKeys(cur.favs);
+  return (inc.favs || []).filter(function (f) { return !seen[favKey(f)]; }).length;
+}
+function cardDiffers(a, b) {
+  return a.due !== b.due || a.ef !== b.ef || a.rep !== b.rep || a.gap !== b.gap;
+}
+function cardConflicts(cur, inc) {
+  var out = [];
+  Object.keys(inc || {}).forEach(function (k) {
+    if (cur[k] && cardDiffers(cur[k], inc[k])) out.push(k);
+  });
+  return out;
+}
+function noteTexts(list) {
+  return (list || []).map(function (e) { return e.x; }).sort().join("\n");
+}
+function chNoteConflicts(cur, inc) {
+  var out = [];
+  Object.keys(inc || {}).forEach(function (k) {
+    if (cur[k] && noteTexts(cur[k]) !== noteTexts(inc[k])) out.push(k);
+  });
+  return out;
+}
+function importStats(inc, merge) {
+  var cur = NTApp.S;
+  return {
+    cardsAdded: cardsAdded(cur.cards, inc.cards, merge),
+    cardsMerged: cardsMerged(cur.cards, inc.cards, merge),
+    chapters: markedChapters(cur, inc, merge),
+    notes: listCount(inc.chNotes),
+    favs: favsIn(cur, inc, merge),
+    journal: !!(inc.notes && inc.notes.length),
+    cardConflicts: cardConflicts(cur.cards || {}, inc.cards || {}),
+    chConflicts: chNoteConflicts(cur.chNotes || {}, inc.chNotes || {})
+  };
+}
+function modeLine(merge) {
+  if (!merge) return "Mode: replace current progress with this backup.";
+  return "Mode: merge with current progress (keep both).";
+}
+function countsLine(stats, merge) {
+  if (!merge) return "Cards: " + stats.cardsAdded + " in backup (replace).";
+  return "Cards: " + stats.cardsAdded + " new, " + stats.cardsMerged + " merged.";
+}
+function pushConflict(lines, label, list) {
+  if (!list.length) return;
+  var extra = list.length > 20 ? " (+" + (list.length - 20) + " more)" : "";
+  lines.push(label + " (" + list.length + "): " + list.slice(0, 20).join(", ") + extra);
+}
+function previewTextFor(stats, merge) {
+  var lines = [];
+  lines.push("Import preview");
+  lines.push(modeLine(merge));
+  lines.push(countsLine(stats, merge));
+  lines.push("Chapters marked: " + stats.chapters + " | Chapter notes: " + stats.notes + " | Favourites: " + stats.favs + " | Journal notes: " + (stats.journal ? "yes" : "none"));
+  lines.push("Conflicts: " + (stats.cardConflicts.length + stats.chConflicts.length));
+  pushConflict(lines, "Card scheduling conflicts", stats.cardConflicts);
+  pushConflict(lines, "Chapter-note conflicts", stats.chConflicts);
+  if (merge) lines.push("Merge keeps the stronger flashcard schedule per verse; notes from both sides are kept.");
+  return lines.join("\n");
+}
+function saveUndoSnapshot() {
+  try { localStorage.setItem(PREIMPORT_KEY, JSON.stringify(NTApp.S)); } catch (e) { /* undo unavailable if storage is blocked/full */ }
+}
+function readUndoSnapshot() {
+  try {
+    var raw = localStorage.getItem(PREIMPORT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+function clearUndoSnapshot() {
+  try { localStorage.removeItem(PREIMPORT_KEY); } catch (e) { /* ignore */ }
+}
+function setHidden(node, hidden) {
+  if (node) node.hidden = hidden;
+}
+function refreshUndoBtn(el) {
+  setHidden(el.querySelector("#importUndo"), !readUndoSnapshot());
+}
+function resetAfterApply() {
   if (NTApp.updateOverallProgress) NTApp.updateOverallProgress();
   NTApp.state.pendingQuiz = null;
   NTApp.state.reviewAnyway = false;
   if (NTApp.applyUiPrefs) NTApp.applyUiPrefs();
+}
+function replaceStore(parsed, merge, saveUndo) {
+  if (saveUndo) saveUndoSnapshot();
+  var incoming = NTApp.normalizeStore(parsed);
+  NTApp.S = merge ? NTApp.mergeStore(NTApp.S, incoming) : incoming;
+  NTApp.persist();
+  resetAfterApply();
+}
+function applyImport(parsed, msg, merge) {
+  replaceStore(parsed, merge, true);
   msg.textContent = NTApp.storeOK
     ? (merge ? "Backup merged into your current progress and saved." : "Backup imported and saved. Theme and font re-applied.")
     : "Imported in memory, but saving failed - see the warning at the top.";
   NTApp.toast(merge ? "Backup merged" : "Backup imported");
 }
+function doUndo(el, msg) {
+  var snap = readUndoSnapshot();
+  if (!snap) {
+    msg.textContent = "Nothing to undo: no pre-import snapshot is stored.";
+    refreshUndoBtn(el);
+    return;
+  }
+  replaceStore(snap, false, false);
+  clearUndoSnapshot();
+  refreshUndoBtn(el);
+  msg.textContent = NTApp.storeOK
+    ? "Import undone: your exact pre-import progress has been restored."
+    : "Import undone in memory, but saving failed - see the warning at the top.";
+  NTApp.toast("Import undone");
+}
 function wireImport(el, msg) {
+  var pending = null;
+  var preview = el.querySelector("#importPreview");
+  var previewTextEl = el.querySelector("#importPreviewText");
+  refreshUndoBtn(el);
+  el.querySelector("#importConfirm").addEventListener("click", function () {
+    if (!pending) return;
+    /* normalizeStore drops malformed fields and invalid favorites, so a corrupt or crafted backup cannot crash the app or inject markup. */
+    applyImport(pending.data, msg, pending.merge);
+    pending = null;
+    setHidden(preview, true);
+    refreshUndoBtn(el);
+  });
+  el.querySelector("#importCancel").addEventListener("click", function () {
+    pending = null;
+    setHidden(preview, true);
+    msg.textContent = "Import cancelled. Nothing was changed.";
+  });
+  el.querySelector("#importUndo").addEventListener("click", function () {
+    doUndo(el, msg);
+  });
   el.querySelector("#importFile").addEventListener("change", function (e) {
     var file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -98,16 +309,20 @@ function wireImport(el, msg) {
     }
     file.text().then(function (text) {
       try {
-        var parsed = JSON.parse(text);
-        if (!validBackupShape(parsed)) throw new Error("not an NT Atlas backup");
-        /* normalizeStore drops malformed fields and invalid favorites, so a corrupt or crafted backup cannot crash the app or inject markup. */
         var mergeBox = el.querySelector("#mergeImport");
-        applyImport(parsed, msg, !!(mergeBox && mergeBox.checked));
+        pending = prepareImport(text, !!(mergeBox && mergeBox.checked));
+        previewTextEl.textContent = previewTextFor(pending.stats, pending.merge);
+        setHidden(preview, false);
+        msg.textContent = "Review the import preview, then Confirm or Cancel. Nothing has changed yet.";
       } catch (err) {
-        msg.textContent = "Import failed: that file is not a valid NT Atlas backup (" + err.message + "). Nothing was changed.";
+        pending = null;
+        setHidden(preview, true);
+        reportImportError(msg, err);
       }
     }).catch(function (err) {
-      msg.textContent = "Import failed: could not read that file (" + err.message + "). Nothing was changed.";
+      pending = null;
+      setHidden(preview, true);
+      reportImportError(msg, err);
     });
   });
 }
