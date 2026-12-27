@@ -63,7 +63,8 @@ function ptNormEntry(e) {
     added: ptValidDay(e.added) ? e.added : ptDay(),
     prayed: ptNormPrayed(e.prayed),
     status: e.status === "answered" ? "answered" : "open",
-    updated: ptNormUpdated(e.updated)
+    updated: ptNormUpdated(e.updated),
+    sensitive: e.sensitive === true
   };
 }
 function ptNormList(x) {
@@ -110,7 +111,7 @@ NTApp.addPrayer = function (person, text, opts) {
   var entry = {
     id: id, person: cleanPerson, text: cleanText,
     added: ptDay(o.added !== undefined ? o.added : o.today),
-    prayed: [], status: "open",
+    prayed: [], status: "open", sensitive: false,
     updated: typeof o.now === "number" && isFinite(o.now) ? o.now : Date.now()
   };
   ptEnsure().push(entry);
@@ -166,12 +167,13 @@ function ptRowHtml(e, today) {
   var statusBtn = e.status === "answered"
     ? "<button type='button' class='btn' data-pr-action='reopen' data-pr-id='" + ptEsc(e.id) + "' aria-label='Reopen prayer request for " + ptEsc(e.person) + "'>Reopen</button>"
     : "<button type='button' class='btn' data-pr-action='answered' data-pr-id='" + ptEsc(e.id) + "' aria-label='Mark prayer request answered for " + ptEsc(e.person) + "'>Mark answered</button>";
+  var privBtn = "<button type='button' class='btn' data-pr-action='private' data-pr-id='" + ptEsc(e.id) + "' aria-pressed='" + (e.sensitive === true ? "true" : "false") + "' aria-label='" + (e.sensitive === true ? "Mark prayer request not private for " : "Mark prayer request private for ") + ptEsc(e.person) + "'>Private</button>";
   var delBtn = "<button type='button' class='btn' data-pr-action='delete' data-pr-id='" + ptEsc(e.id) + "' aria-label='Delete prayer request for " + ptEsc(e.person) + "'>Delete</button>";
   return "<div class='pr-row' style='border:1px solid var(--border, #ccc);border-radius:12px;padding:12px;margin:10px 0'>" +
     "<p><b>" + ptEsc(e.person) + "</b> " + chip + "</p>" +
     "<p>" + ptEsc(e.text) + "</p>" +
     "<p class='muted'>Added " + ptEsc(e.added) + " · Prayed " + n + (n === 1 ? " time" : " times") + (last ? " · Last prayed " + ptEsc(last) : "") + "</p>" +
-    "<div class='row'>" + prayBtn + statusBtn + delBtn + "</div></div>";
+    "<div class='row'>" + prayBtn + statusBtn + privBtn + delBtn + "</div></div>";
 }
 function ptListHtml() {
   var list = ptSorted();
@@ -236,6 +238,14 @@ function ptActReopen(ctx, id, found) {
   ptSay(ctx.msg, "Reopened the request for " + found.entry.person + ".");
   ptRenderList(ctx, "answered", id);
 }
+function ptActPrivate(ctx, id, found) {
+  var next = !(found.entry.sensitive === true);
+  if (typeof NTApp.setEntrySensitive === "function") NTApp.setEntrySensitive(id, next);
+  else found.entry.sensitive = next;
+  ptPersist();
+  ptSay(ctx.msg, next ? "Marked private for " + found.entry.person + "." : "Marked not private for " + found.entry.person + ".");
+  ptRenderList(ctx, "private", id);
+}
 function ptOfferUndo(ctx, idx, removed) {
   try {
     NTApp.toast("Prayer request deleted", { undo: function () {
@@ -256,6 +266,7 @@ function ptDispatchAction(ctx, action, id, found) {
   if (action === "pray") ptActPray(ctx, id, found);
   else if (action === "answered") ptActAnswered(ctx, id, found);
   else if (action === "reopen") ptActReopen(ctx, id, found);
+  else if (action === "private") ptActPrivate(ctx, id, found);
   else if (action === "delete") ptActDelete(ctx, id, found);
 }
 function ptOnListClick(ctx, ev) {

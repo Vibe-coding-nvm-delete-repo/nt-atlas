@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-25", version: "Chapter art, icon set & sensitive-note privacy", date: "Wave 25",
+    bullets: [
+      "John chapters now open with a small hand-drawn scene for each chapter (21 in total), hidden automatically when art is turned off; the icon set gains the missing everyday icons plus filled variants for starred and key states.",
+      "Chapter notes and prayers marked sensitive stay on this device: they are left out of journal and backup exports unless you explicitly include them, and the comparison view now marks where the KJV wording differs from the base text with a licence badge per text.",
+      "Bibliography records carry structured author/year/publisher data where the repo evidences it (BibTeX and CSL exports use it), and a data-pack builder tool generates a checksummed USFM pack of the bundled text for reuse."
+    ]
+  },
+  {
     id: "wave-24", version: "Voice commands, QR presenter & honest imports", date: "Wave 24",
     bullets: [
       "Voice control for switch scanning now understands go to John 3:16 (including spoken numbers), view names like go to search, and start/stop scanning phrases, alongside the existing verse commands.",

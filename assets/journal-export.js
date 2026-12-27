@@ -9,7 +9,13 @@
    NTApp.listHighlights()/listBookmarks() and NTApp.S. Only non-empty
    sections are emitted. Verse snippets come from NTApp.verseText and are
    truncated to about 200 characters. Note text is tag-stripped via
-   NTApp.stripHtml when citation.js is loaded, else a naive local strip. */
+   NTApp.stripHtml when citation.js is loaded, else a naive local strip.
+   US-225 sensitive notes: chapter-note entries flagged sensitive are
+   EXCLUDED by default; opts.includeSensitive === true is the explicit
+   opt-in and adds a header WARNING line. Uncovered here: the free
+   journal string (S.notes / opts.notes) has no per-entry flag storage,
+   and the live JSON backup builder backupPayload() in views-missing.js
+   is not this file (state.js NTApp.stripSensitive is the wiring point). */
 window.NTApp = window.NTApp || {};
 function jeStrip(s) {
   var text = String(s === null || s === undefined ? "" : s);
@@ -131,10 +137,10 @@ function jeChapterList(list) {
 function jeChapterNote(n) {
   var text = n && typeof n.x === "string" ? jeStrip(n.x) : "";
   if (!text) return null;
-  return { t: typeof n.t === "number" && isFinite(n.t) ? n.t : 0, x: text };
+  return { t: typeof n.t === "number" && isFinite(n.t) ? n.t : 0, x: text, sensitive: !!n.sensitive };
 }
 function jeChapterEntries(opts) {
-  var all = jeChapterSource(opts);
+  var all = jeChapterSource(opts), includeSensitive = !!(opts && opts.includeSensitive === true);
   var out = [];
   if (!all || typeof all !== "object" || Array.isArray(all)) return out;
   Object.keys(all).forEach(function (key) {
@@ -143,7 +149,8 @@ function jeChapterEntries(opts) {
     jeChapterList(all[key]).forEach(function (n) {
       var note = jeChapterNote(n);
       if (!note) return;
-      out.push({ book: parsed.book, ch: parsed.ch, t: note.t, x: note.x });
+      if (!includeSensitive && note.sensitive) return;
+      out.push({ book: parsed.book, ch: parsed.ch, t: note.t, x: note.x, sensitive: note.sensitive });
     });
   });
   return out;
@@ -183,12 +190,14 @@ function jePushSection(lines, title, body) {
 NTApp.buildJournalExport = function (opts) {
   var o = opts || {}, store = jeStore(), order = jeBookOrder();
   var lines = ["# NT Atlas study journal", "", "Exported: " + jeExportDate(o), ""];
+  var chEntries = jeChapterEntries(o);
+  if (chEntries.some(function (e) { return e.sensitive; })) lines.push("> WARNING: sensitive (device-only) notes are included in this export at your explicit request. Handle with care - do not share this file.", "");
   var before = lines.length;
   var favs = Object.prototype.hasOwnProperty.call(o, "favs") ? o.favs : store.favs;
   jePushSection(lines, "Stars", jeSorted(favs, order).map(jeVerseLine));
   jePushSection(lines, "Highlights", jeHighlightLines(jeSourceList(o, "highlights", "listHighlights"), order));
   jePushSection(lines, "Bookmarks", jeSorted(jeSourceList(o, "bookmarks", "listBookmarks"), order).map(jeVerseLine));
-  jePushSection(lines, "Chapter notes", jeChapterLines(jeChapterEntries(o), order));
+  jePushSection(lines, "Chapter notes", jeChapterLines(chEntries, order));
   var journalRaw = Object.prototype.hasOwnProperty.call(o, "notes") ? o.notes : store.notes;
   var journal = typeof journalRaw === "string" ? jeStrip(journalRaw) : "";
   if (journal) jePushSection(lines, "Journal notes", journal.split("\n").concat(""));

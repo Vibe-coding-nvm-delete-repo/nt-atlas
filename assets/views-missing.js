@@ -49,8 +49,8 @@ function dataCard() {
     "<h4><span data-i18n='missing.display'>Display</span></h4>" +
     "<p class='muted'>Hide the decorative illustrations, spots and covers to save attention (and, with Save-Data on, data): the space they occupy is kept, so nothing jumps, and print is unchanged. Decorative art also starts hidden when your device asks for reduced motion or Save-Data, until you choose here.</p>" +
     "<div class='row'><label><input type='checkbox' id='artOffCheckbox' data-art-toggle> <span data-i18n='missing.hideArt'>Hide decorative art</span></label></div>" +
-    "<div class='row'><button type='button' class='btn' id='exportBtn' data-i18n='missing.exportBackup'>Export backup (JSON)</button>" +
-    "<button type='button' class='btn' id='journalBtn' data-i18n='missing.exportJournal'>Export study journal</button>" +
+    "<div class='row'><button type='button' class='btn' id='exportBtn' data-i18n='missing.exportBackup'>Export backup (JSON)</button><label class='muted'><input type='checkbox' id='backupSensitive'> Include sensitive notes (Private entries)</label>" +
+    "<button type='button' class='btn' id='journalBtn' data-i18n='missing.exportJournal'>Export study journal</button><label class='muted'><input type='checkbox' id='journalSensitive'> Include sensitive notes (Private entries)</label>" +
     "<button type='button' class='btn' id='icsBtn' data-i18n='missing.tomorrowIcs'>Tomorrow verse (.ics)</button>" +
     "<button type='button' class='btn' id='csvBtn' data-i18n='missing.progressCsv'>Progress CSV</button>" +
     "<button type='button' class='btn' id='ankiBtn' data-i18n='missing.ankiDeck'>Anki deck</button><button type='button' class='btn' id='deckBtn' data-i18n='missing.exportDeck'>Export deck file</button><button type='button' class='btn' id='verseCardBtn' data-i18n='missing.verseCard'>Verse card image (uses citation below)</button><button type='button' class='btn' id='progressCardBtn' data-i18n='missing.progressCard'>Progress card image</button><button type='button' class='btn' data-welcome-replay data-i18n='missing.tourAgain'>Take the tour again</button><button type='button' class='btn' data-kids-print data-i18n='missing.kidsChecklist'>Kids checklist (printable)</button><button type='button' class='btn' data-lang-toggle data-i18n='missing.languageToggle'>Language: English / Español</button><button type='button' class='btn' data-rtl-toggle data-i18n='missing.rtlLayout'>Right-to-left layout</button><button type='button' class='btn' data-care-open data-i18n='missing.visiting'>Visiting someone</button><button type='button' class='btn' data-biblio data-i18n='missing.sources'>Sources &amp; citations</button><button type='button' class='btn' data-changelog data-i18n='missing.whatsNew'>What's new</button><button type='button' class='btn' data-lite-toggle aria-pressed='false' data-i18n='missing.liteMode'>Lite mode (less data)</button><button type='button' class='btn' data-switch-toggle aria-pressed='false' data-i18n='missing.switchScanning'>Switch scanning</button><button type='button' class='btn' data-packet-open data-i18n='missing.studyPacket'>Study packet (printable)</button><span role='group' aria-label='Reader age profile' data-i18n-aria='missing.readerAgeGroup'><span class='muted' data-i18n='missing.readerAge'>Reader age (comfort preset, not parental controls):</span><button type='button' class='btn' data-minor-band='6-9' data-i18n='missing.age69'>Ages 6-9</button><button type='button' class='btn' data-minor-band='10-12' data-i18n='missing.age1012'>Ages 10-12</button><button type='button' class='btn' data-minor-band='13-17' data-i18n='missing.age1317'>Ages 13-17</button><button type='button' class='btn' data-minor-band='none' data-i18n='missing.ageOff'>Age: off</button></span><button type='button' class='btn' data-migration-import aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.importReferences'>Import references</button><button type='button' class='btn' data-notices-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.privacyNotices'>Privacy &amp; notices</button><button type='button' class='btn' data-us101-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.certificates'>Certificates</button><button type='button' class='btn' data-us102-open aria-haspopup='dialog' aria-expanded='false' data-i18n='missing.resetBook'>Reset one book</button><button type='button' class='btn' data-pip-open data-i18n='missing.pipReader'>Floating reader (picture-in-picture)</button><button type='button' class='btn' data-qr-open aria-haspopup='dialog' aria-expanded='false'>QR code for this passage</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center' data-i18n='missing.importDeck'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
@@ -97,8 +97,8 @@ function stableStringify(x) {
   if (Array.isArray(x)) return "[" + x.map(stableStringify).join(",") + "]";
   return "{" + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ":" + stableStringify(x[k]); }).join(",") + "}";
 }
-function backupPayload() {
-  var data = Object.assign({}, NTApp.S);
+function backupPayload(opts) {
+  var data = NTApp.buildBackupData(opts);
   if (NTApp.exportHighlights) data.highlights = NTApp.exportHighlights();
   if (NTApp.listBookmarks) data.bookmarks = NTApp.listBookmarks();
   return { app: "nt-atlas", format: 2, exportedAt: new Date().toISOString(), checksum: checksumOf(stableStringify(data)), data: data };
@@ -122,9 +122,9 @@ function unwrapBackup(parsed) {
   if (isNtAtlasWrapper(parsed)) throw new Error("unsupported backup format version " + parsed.format);
   return { data: parsed, wrapped: false };
 }
-function wireExport(el, msg) {
+function sensitiveOpts(el, sel) { var b = el.querySelector(sel); return b && b.checked ? { includeSensitive: true } : {}; } function wireExport(el, msg) {
   el.querySelector("#exportBtn").addEventListener("click", function () {
-    var blob = new Blob([JSON.stringify(backupPayload(), null, 2)], { type: "application/json" });
+    var expOpts = sensitiveOpts(el, "#backupSensitive"); var blob = new Blob([JSON.stringify(backupPayload(expOpts), null, 2)], { type: "application/json" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "nt-atlas-backup.json";
@@ -132,10 +132,10 @@ function wireExport(el, msg) {
     a.click();
     document.body.removeChild(a);
     window.setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    msg.textContent = "Backup downloaded.";
+    msg.textContent = expOpts.includeSensitive ? "Backup downloaded. WARNING: sensitive (device-only) notes are included in this export at your explicit request. Handle with care - do not share this file." : "Backup downloaded.";
   });
   var journalBtn = el.querySelector("#journalBtn");
-  if (journalBtn) journalBtn.addEventListener("click", function () { if (typeof NTApp.downloadJournalExport !== "function") { msg.textContent = "Study journal export is unavailable. Reload the page and try again."; return; } msg.textContent = NTApp.downloadJournalExport() ? "Study journal downloaded." : "Could not download the study journal."; });
+  if (journalBtn) journalBtn.addEventListener("click", function () { var o = sensitiveOpts(el, "#journalSensitive"); if (typeof NTApp.downloadJournalExport !== "function") { msg.textContent = "Study journal export is unavailable. Reload the page and try again."; return; } msg.textContent = NTApp.downloadJournalExport(o) ? (o.includeSensitive ? "Study journal downloaded. WARNING: sensitive (device-only) notes are included in this export at your explicit request. Handle with care - do not share this file." : "Study journal downloaded.") : "Could not download the study journal."; });
   [["#icsBtn", "downloadTomorrowIcs", "Tomorrow verse calendar downloaded.", "Could not create the calendar file."], ["#csvBtn", "downloadProgressCsv", "Progress CSV downloaded.", "Could not create the CSV."], ["#ankiBtn", "downloadAnkiDeck", "Anki deck downloaded.", "Could not create the deck file."]].forEach(function (t) { var b = el.querySelector(t[0]); if (b) b.addEventListener("click", function () { msg.textContent = typeof NTApp[t[1]] === "function" && NTApp[t[1]]() ? t[2] : t[3]; }); });
   wireDeckDiagButtons(el, msg);
 }

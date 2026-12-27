@@ -1,5 +1,5 @@
 "use strict";
-/* App state + persistence. One store object, saved to localStorage; a failed save shows a visible warning (never silently dropped). */
+/* App state + persistence. One store object, saved to localStorage; a failed save shows a visible warning (never silently dropped). US-225 sensitive notes: chNotes entries and prayers carry sensitive (only ===true sets it; normalize defaults absent/non-true to false); NTApp.setEntrySensitive(id,on) sets it via id "book|ch|index" (chapter note) or prayer id; NTApp.stripSensitive(store,opts)/NTApp.buildBackupData(opts) drop sensitive entries unless opts.includeSensitive===true. Backup coverage: this file has NO backup builder -- the live builder backupPayload() is in views-missing.js (not owned here) and stays UNCOVERED until the parent wires NTApp.stripSensitive there; S.notes free-journal text has no per-entry flag (uncovered). */
 window.NTApp = window.NTApp || {};
 NTApp.BOOK_INDEX = {};
 NTApp.NAME_INDEX = {};
@@ -145,11 +145,11 @@ function pickChNotes(raw, s) {
   safeKeys(raw.chNotes).slice(0, 500).forEach(function (k) {
     if (!validReadKey(k) || !Array.isArray(raw.chNotes[k])) return;
     var list = raw.chNotes[k].filter(validChNote).slice(0, 50)
-      .map(function (e) { return { t: e.t, x: e.x.slice(0, 2000) }; });
+      .map(function (e) { return { t: e.t, x: e.x.slice(0, 2000), sensitive: e.sensitive === true }; });
     if (list.length) s.chNotes[k] = list;
   });
 }
-function pickPrayers(raw, s) { if (!Array.isArray(raw.prayers)) return; var seen = {}; s.prayers = raw.prayers.filter(function (e) { return isPlainObj(e) && typeof e.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(e.id) && !seen[e.id] && (seen[e.id] = 1); }).slice(0, 500).map(function (e) { return { id: e.id, person: String(e.person || "").trim().slice(0, 80), text: String(e.text || "").trim().slice(0, 1000), added: validDay(e.added) ? e.added : "", prayed: dayListOf(e.prayed).filter(function (d, i, a) { return a.indexOf(d) === i; }).sort().slice(0, 365), status: e.status === "answered" ? "answered" : "open", updated: Number.isFinite(e.updated) ? e.updated : 0 }; }); }
+function pickPrayers(raw, s) { if (!Array.isArray(raw.prayers)) return; var seen = {}; s.prayers = raw.prayers.filter(function (e) { return isPlainObj(e) && typeof e.id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(e.id) && !seen[e.id] && (seen[e.id] = 1); }).slice(0, 500).map(function (e) { return { id: e.id, person: String(e.person || "").trim().slice(0, 80), text: String(e.text || "").trim().slice(0, 1000), added: validDay(e.added) ? e.added : "", prayed: dayListOf(e.prayed).filter(function (d, i, a) { return a.indexOf(d) === i; }).sort().slice(0, 365), status: e.status === "answered" ? "answered" : "open", updated: Number.isFinite(e.updated) ? e.updated : 0, sensitive: e.sensitive === true }; }); }
 function pickLast(raw, s) {
   if (!isPlainObj(raw.last) || !NTApp.BOOK_INDEX[raw.last.book]) return;
   if (Number.isInteger(raw.last.ch) && raw.last.ch >= 1 && raw.last.ch <= NTApp.chapterCount(raw.last.book)) s.last = { book: raw.last.book, ch: raw.last.ch };
@@ -193,6 +193,10 @@ NTApp.chNotesFor = function (bookId, ch) {
   var all = NTApp.S.chNotes || {};
   return all[NTApp.chKey(bookId, ch)] || [];
 };
+/* Positional chapter-note ids shift when an entry is deleted; resolve by index at call time. */
+function entryById(id) { var m = /^([A-Za-z0-9_-]+)\|(\d+)\|(\d+)$/.exec(typeof id === "string" ? id : ""); if (m) return ((NTApp.S.chNotes || {})[NTApp.chKey(m[1], +m[2])] || [])[+m[3]] || null; var ps = NTApp.S.prayers || []; for (var i = 0; i < ps.length; i++) if (ps[i].id === id) return ps[i]; return null; } NTApp.setEntrySensitive = function (id, on) { var e = entryById(id); if (!e) return false; e.sensitive = on === true; NTApp.persist(); return true; };
+NTApp.stripSensitive = function (store, opts) { var s = JSON.parse(JSON.stringify(isPlainObj(store) ? store : {})); if (opts && opts.includeSensitive === true) return s; Object.keys(s.chNotes || {}).forEach(function (k) { var list = (s.chNotes[k] || []).filter(function (e) { return !(e && e.sensitive); }); if (list.length) s.chNotes[k] = list; else delete s.chNotes[k]; }); if (Array.isArray(s.prayers)) s.prayers = s.prayers.filter(function (e) { return !(e && e.sensitive); }); return s; };
+NTApp.buildBackupData = function (opts) { return NTApp.stripSensitive(NTApp.S, opts); };
 function mergeCards(cur, inc) {
   var out = {};
   Object.keys(cur).forEach(function (k) { out[k] = cur[k]; });
@@ -232,7 +236,7 @@ function mergeChNoteList(a, b) {
   var out = [];
   (a || []).concat(b || []).forEach(function (e) {
     var k = e.t + "|" + e.x;
-    if (!seen[k]) { seen[k] = true; out.push(e); }
+    if (!seen[k]) { seen[k] = e; out.push(e); } else seen[k].sensitive = !!(seen[k].sensitive || e.sensitive);
   });
   out.sort(function (x, y) { return x.t - y.t; });
   return out.slice(-50);
