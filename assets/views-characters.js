@@ -83,8 +83,8 @@ function charShortRole(w) {
   return (cut > 40 ? s.slice(0, cut) : s.slice(0, 72)) + "…";
 }
 function charOtherBtn(o) {
-  return "<button type='button' class='chip' data-charopen='" + NTApp.esc(o.n) + "'" +
-    " aria-label='Open " + NTApp.esc(o.n) + "'>" + NTApp.esc(o.n + " — " + charShortRole(o.w)) + "</button>";
+  return "<button type='button' class='chip' data-charopen='" + NTApp.esc(o.n) + "'>" +
+    NTApp.esc(o.n + " — " + charShortRole(o.w)) + "</button>";
 }
 function charConfuseHtml(c) {
   var g = charGroupOf(c);

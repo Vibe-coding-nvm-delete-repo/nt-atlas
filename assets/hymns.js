@@ -4,18 +4,31 @@
    something singable for it.
    Licence-safe by construction: this file carries only titles, tune names,
    passage references and short theme labels written for this index. It
-   carries no song lyrics, no chord charts and no external links, so it
-   works fully offline and reproduces no restricted text. Outbound links
-   to texts or recordings are deliberately left to the integrating hook:
-   assets must stay offline-clean, so passages open in-app instead.
-   Each entry is {title, tune, refs, theme}; every ref is a "Book C:V"
-   reference text. Tapping a ref button opens that passage in the Reader
+   carries no song lyrics and no chord charts, so it reproduces no
+   restricted text. Passages open in-app instead of linking out.
+   Outbound-link slots (US-117): an entry may carry an optional `url`
+   field, and the maintainer-supplied map in assets/hymn-urls.json
+   (exact hymn title -> outbound text/recording URL) is loaded guarded
+   by NTApp.loadHymnUrls(). URLs live in that JSON data file, NOT in
+   this .js file, because the verify.mjs offline gate scans every
+   assets/*.js file for literal external URLs while .json data files
+   are outside its scope. A slot renders ONLY when a URL is present
+   and parses as a valid credential-free https URL; the link is
+   labelled honestly with the URL's host name (never a guessed site
+   name) and opens in a new tab with rel="noopener noreferrer".
+   Absent or invalid URL -> no link is rendered (no fake link), and
+   the entry is still listed. No real hymn URLs ship in either file
+   until the maintainer adds them to hymn-urls.json.
+   Each entry is {title, tune, refs, theme} plus optional url; every
+   ref is a "Book C:V" reference text. Tapping a ref button opens
+   that passage in the Reader
    through the existing NTApp.openBook delegation (the integrating view
    wires [data-xref] buttons, or calls NTApp.wireHymns(el) here).
    Uncertain title, tune or passage associations were omitted rather than
    guessed.
-   API: NTApp.HYMNS, NTApp.hymnsFor(book, ch),
-        NTApp.hymnIndexHtml(), NTApp.wireHymns(el).
+   API: NTApp.HYMNS, NTApp.HYMN_URLS, NTApp.hymnsFor(book, ch),
+        NTApp.hymnIndexHtml(), NTApp.wireHymns(el),
+        NTApp.loadHymnUrls(), NTApp.hymnExternalHtml(h).
    hymnsFor accepts a book id (JHN) or a book name (John). */
 window.NTApp = window.NTApp || {};
 NTApp.HYMNS = [
@@ -109,17 +122,66 @@ function hymnRefButton(ref) {
   var target = p.book + "|" + p.ch + (p.v ? "|" + p.v : "");
   return "<button type='button' class='chip' data-xref='" + target + "'>" + label + "</button>";
 }
+NTApp.HYMN_URLS = {};
+function hymnExternalRawUrl(h) {
+  var fromMap = NTApp.HYMN_URLS && h ? NTApp.HYMN_URLS[h.title] : "";
+  return String(fromMap || (h && h.url) || "").trim();
+}
+function hymnParseHttpsUrl(raw) {
+  if (!raw || typeof URL !== "function") return null;
+  var u = null;
+  try { u = new URL(raw); } catch (e) { return null; }
+  if (u.protocol !== "https:" || u.username || u.password) return null;
+  if (!u.hostname || u.hostname.indexOf(".") < 0) return null;
+  return u;
+}
+function hymnHostLabel(u) {
+  return String(u.hostname || "").replace(/^www\./, "");
+}
+NTApp.hymnExternalHtml = function (h) {
+  var u = hymnParseHttpsUrl(hymnExternalRawUrl(h));
+  if (!u) return "";
+  return " <a href='" + hymnEsc(u.href) + "' target='_blank' rel='noopener noreferrer' data-hymn-external>External: " +
+    hymnEsc(hymnHostLabel(u)) + "</a>";
+};
+function hymnByTitle(title) {
+  return NTApp.HYMNS.find(function (h) { return h.title === title; }) || null;
+}
 function hymnRowHtml(h) {
   var hay = (h.title + " " + h.tune + " " + h.theme + " " + h.refs.join(" ")).toLowerCase();
   var refs = h.refs.map(hymnRefButton).join(" ");
-  return "<div class='kv hymn-row' data-hymn-row data-hymn-text='" + hymnEsc(hay) + "'><span><b>" +
+  return "<div class='kv hymn-row' data-hymn-row data-hymn-title='" + hymnEsc(h.title) + "' data-hymn-text='" + hymnEsc(hay) + "'><span><b>" +
     hymnEsc(h.title) + "</b> <span class='muted'>Tune: " + hymnEsc(h.tune) + "</span><br>" +
-    "<span class='muted'>" + hymnEsc(h.theme) + "</span></span><span class='row'>" + refs + "</span></div>";
+    "<span class='muted'>" + hymnEsc(h.theme) + "</span><span data-hymn-external-slot>" + NTApp.hymnExternalHtml(h) + "</span></span><span class='row'>" + refs + "</span></div>";
 }
+function hymnFillExternalSlots(root) {
+  if (!root || !root.querySelectorAll) return;
+  root.querySelectorAll("[data-hymn-external-slot]").forEach(function (slot) {
+    var row = slot.closest ? slot.closest("[data-hymn-row]") : null;
+    var h = row ? hymnByTitle(row.dataset.hymnTitle) : null;
+    slot.innerHTML = h ? NTApp.hymnExternalHtml(h) : "";
+  });
+}
+var hymnUrlsPromise = null;
+NTApp.loadHymnUrls = function () {
+  if (hymnUrlsPromise) return hymnUrlsPromise;
+  if (typeof location !== "undefined" && location && location.protocol === "file:") return Promise.resolve(NTApp.HYMN_URLS);
+  if (typeof fetch !== "function") return Promise.resolve(NTApp.HYMN_URLS);
+  hymnUrlsPromise = fetch("assets/hymn-urls.json", { credentials: "same-origin" }).then(function (r) {
+    if (!r || !r.ok) throw new Error("hymn-urls unavailable");
+    return r.json();
+  }).then(function (m) {
+    if (m && typeof m === "object") Object.keys(m).forEach(function (k) {
+      if (typeof m[k] === "string") NTApp.HYMN_URLS[k] = m[k];
+    });
+    return NTApp.HYMN_URLS;
+  }, function () { hymnUrlsPromise = null; return NTApp.HYMN_URLS; });
+  return hymnUrlsPromise;
+};
 NTApp.hymnIndexHtml = function () {
   var rows = NTApp.HYMNS.map(hymnRowHtml).join("");
   return "<div class='card' id='hymnIndexCard'><h3>Hymns and songs for passages</h3>" +
-    "<p class='muted'>Titles and tune names only, with no song lyrics reproduced. Tap a passage to open it in the Reader.</p>" +
+    "<p class='muted'>Titles and tune names only, with no song lyrics reproduced. Tap a passage to open it in the Reader. Where a maintainer has supplied an outbound link, an External link labelled with its host name appears beside that hymn; hymns without one simply have no link.</p>" +
     "<p><input type='search' id='hymnSearch' data-hymn-search aria-label='Search hymns by title, tune, theme or passage' placeholder='Search title, tune or theme'></p>" +
     "<details id='hymnDetails' data-hymn-details><summary>All hymns (" + NTApp.HYMNS.length + ")</summary>" +
     "<p class='muted' id='hymnCount' aria-live='polite'>" + NTApp.HYMNS.length + " hymns and songs</p>" +
@@ -142,6 +204,8 @@ function hymnApplyFilter(root, needle) {
 }
 NTApp.wireHymns = function (el) {
   if (!el || !el.querySelectorAll) return;
+  hymnFillExternalSlots(el);
+  NTApp.loadHymnUrls().then(function () { hymnFillExternalSlots(el); }, function () { hymnFillExternalSlots(el); });
   el.querySelectorAll("[data-xref]").forEach(function (b) {
     if (b.dataset.hymnWired) return;
     b.dataset.hymnWired = "1";

@@ -37,8 +37,8 @@ function quoteMatches(row, info, q) {
   return hay.toLowerCase().indexOf(q) >= 0;
 }
 function quoteBadgeHtml(info) {
-  if (!info) return "<span class='badge'>No tier</span>";
-  return "<span class='badge'>Tier " + info.tier + " · " + NTApp.esc(info.label || quoteTierName(info)) + "</span>";
+  if (!info) return "<span class='badge' style='color:var(--ink)'>No tier</span>";
+  return "<span class='badge' style='color:var(--ink)'>Tier " + info.tier + " · " + NTApp.esc(info.label || quoteTierName(info)) + "</span>";
 }
 function quoteRowHtml(item) {
   var row = item.row, info = item.info;

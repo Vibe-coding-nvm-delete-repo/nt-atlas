@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-43", version: "Accessibility fixes & strict recount", date: "Wave 43",
+    bullets: [
+      "Live accessibility auditing across all 18 views is now clean of the previously surfaced defects: character chips announce name and role together, the chapter text no longer misuses list semantics, and contrast and labelling violations are fixed.",
+      "Hymn entries gained honest external-link slots (rendered only when a maintainer supplies a verified https address in the new hymn-urls.json — no invented links).",
+      "A strict recount puts the programme at 192 of 253 stories fully done, with the feasible remainder, design-blocked and tooling-blocked sets itemised in docs/recount-wave43.md; the Luna image route works again via CLI, reopening illustration work."
+    ]
+  },
+  {
     id: "wave-42", version: "Lazy activation & full Spanish reader", date: "Wave 42",
     bullets: [
       "First load is dramatically lighter: only 29 core scripts load upfront and each tab's tools load when you open it; book text loads per-book on demand (first-paint payload cut by roughly three quarters).",
@@ -273,22 +281,10 @@ var CHANGELOG_ENTRIES = [
       "The app interface can be shown in more than one language, with book names following the chosen language.",
       "Other translations were handled honestly: freely usable texts are shown with their licence, others by publisher link.",
       "Spoken book and chapter names in search were added, so references can be typed the way they are heard." ] },
-  {
-    id: "wave-2", version: "Bookmarks, highlights & journal", date: "Wave 2",
-    bullets: [
-      "Bookmarks, colour highlights and personal notes keep study marks separate from memorization stars.",
-      "Tapping a verse opens one tidy action sheet - copy, share, listen, highlight, note - instead of accidental toggles.",
-      "Your marks can be exported as a readable study sheet, and mistakes can be undone from the toast."
-    ]
-  },
-  {
-    id: "wave-1", version: "Reader foundations", date: "Wave 1",
-    bullets: [
-      "The Reader opened at the exact verse where you left off, with a contents bar that always shows where you are.",
-      "Find-in-chapter and go-to-verse boxes made long chapters quick to navigate.",
-      "Listen lets any chapter be heard aloud, with speed control, one tap from where you are reading."
-    ]
-  }
+  { id: "wave-2", version: "Bookmarks, highlights & journal", date: "Wave 2", bullets: [
+      "Bookmarks, colour highlights and personal notes keep study marks separate from memorization stars.", "Tapping a verse opens one tidy action sheet - copy, share, listen, highlight, note - instead of accidental toggles.", "Your marks can be exported as a readable study sheet, and mistakes can be undone from the toast." ] },
+  { id: "wave-1", version: "Reader foundations", date: "Wave 1", bullets: [
+      "The Reader opened at the exact verse where you left off, with a contents bar that always shows where you are.", "Find-in-chapter and go-to-verse boxes made long chapters quick to navigate.", "Listen lets any chapter be heard aloud, with speed control, one tap from where you are reading." ] }
 ];
 
 var changelogSheetEl = null, changelogBackdropEl = null, changelogReturnEl = null, changelogWired = false, changelogBadgeGuard = false;

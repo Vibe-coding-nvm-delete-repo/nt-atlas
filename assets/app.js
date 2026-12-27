@@ -1,6 +1,6 @@
 "use strict";
 /* App bootstrap: view dispatch, tab icons + due badge, theme/font/size prefs, deep-link hash, keyboard shortcuts. */
-window.NTApp = window.NTApp || {}; NTApp.BUILD_ID = "v49"; /* US-221: mirror sw.js BUILD_ID, bump both together each wave so evidence packs stamp the live build. */
+window.NTApp = window.NTApp || {}; NTApp.BUILD_ID = "v50"; /* US-221: mirror sw.js BUILD_ID, bump both together each wave so evidence packs stamp the live build. */
 var VIEW_RENDERERS = { overview: function () { NTApp.renderOverview(); }, read: function () { NTApp.renderRead(); }, parallels: function () { NTApp.renderParallels(); },
   characters: function () { NTApp.renderCharacters(); }, teachings: function () { NTApp.renderTeachings(); }, places: function () { NTApp.renderPlaces(); },
   doctrines: function () { NTApp.renderDoctrines(); }, quotes: function () { NTApp.renderQuotes(); }, memorize: function () { NTApp.renderMemorize(); },

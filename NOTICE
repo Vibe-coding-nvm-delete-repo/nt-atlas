@@ -328,7 +328,7 @@ Row 8: assets/apple-touch-icon.png, assets/icon-16.png, assets/icon-192.png,
 Row 9: assets/bibliography.js
 Row 11: assets/illustrations.js
 Row 12: assets/ancient-excerpts.js
-Row 13: assets/hymns.js
+Row 13: assets/hymn-urls.json, assets/hymns.js
 Row 14: assets/ot-quote.js
 Row 15: 404.html, assets/style.css, index.html, manifest.webmanifest,
   package.json, robots.txt, sitemap.xml, sw.js
@@ -348,7 +348,8 @@ Row 17: tools/a11y-check.mjs, tools/build-data-pack.mjs, tools/build-data.py,
 Row 18: .gitignore, CONTRIBUTING.md, EPIC.md, LICENSE, NOTICE, README.md,
   docs/a11y-checklist.md, docs/charter.md, docs/code-of-conduct.md,
   docs/credits.md, docs/errata.md, docs/feasibility-audit.md,
-  docs/perf-baseline.md, docs/support.md, docs/testing.md
+  docs/perf-baseline.md, docs/recount-wave43.md, docs/support.md,
+  docs/testing.md
 END-TRACKED-FILE-MAP
 Rows 5 and 10 have no primary-row files: row 5 informs the row 4
 notes and the row 9 bibliography, and row 10 is the rule for any

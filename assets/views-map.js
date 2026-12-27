@@ -162,7 +162,7 @@ function mapDotSvg(c, selected, shown, boost) {
   var r = c[0] === selected ? 8 : 5;
   var op = shown ? "1" : "0.12";
   return "<g role='button' tabindex='" + (shown ? "0" : "-1") + "' data-place='" + NTApp.esc(c[0]) + "' aria-label='" +
-    NTApp.esc(c[0] + ", " + c[3]) + "' opacity='" + op + "' style='cursor:pointer" + (shown ? "" : ";pointer-events:none") + "'>" +
+    NTApp.esc((c[0].indexOf(label) >= 0 ? c[0] : label + " (" + c[0] + ")") + ", " + c[3]) + "' opacity='" + op + "' style='cursor:pointer" + (shown ? "" : ";pointer-events:none") + "'>" +
     "<circle cx='" + c[1] + "' cy='" + c[2] + "' r='" + (r + boost) + "' fill='transparent'/>" +
     "<circle cx='" + c[1] + "' cy='" + c[2] + "' r='" + r + "' fill='currentColor'/>" +
     "<text x='" + (c[1] + o[0]) + "' y='" + (c[2] + o[1]) + "' font-size='12' text-anchor='" + o[2] +
