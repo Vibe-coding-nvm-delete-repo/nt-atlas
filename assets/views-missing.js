@@ -53,7 +53,7 @@ function dataCard() {
     "<button type='button' class='btn' id='journalBtn'>Export study journal</button>" +
     "<button type='button' class='btn' id='icsBtn'>Tomorrow verse (.ics)</button>" +
     "<button type='button' class='btn' id='csvBtn'>Progress CSV</button>" +
-    "<button type='button' class='btn' id='ankiBtn'>Anki deck</button>" +
+    "<button type='button' class='btn' id='ankiBtn'>Anki deck</button><button type='button' class='btn' id='deckBtn'>Export deck file</button><label class='btn' for='deckImport' style='display:inline-flex;align-items:center'>Import deck file</label><input type='file' id='deckImport' accept='application/json,.json' hidden>" +
     "<label class='btn' for='importFile' style='display:inline-flex;align-items:center'>Import backup</label>" +
     "<input type='file' id='importFile' accept='application/json,.json' hidden>" +
     "<label class='muted'><input type='checkbox' id='mergeImport'> Merge with current progress (keep both)</label></div>" +
@@ -61,6 +61,7 @@ function dataCard() {
     "<div class='row'><button type='button' class='btn' id='importConfirm'>Confirm import</button>" +
     "<button type='button' class='btn' id='importCancel'>Cancel</button></div></div>" +
     "<p class='muted' id='dataMsg' aria-live='polite'></p>" +
+    "<div id='privacyMount'>" + (NTApp.privacyPanelHtml ? NTApp.privacyPanelHtml() : "") + "</div>" +
     "<p><button type='button' class='btn' id='importUndo' hidden>Undo last import</button></p>" +
     "<h4>Copy citation for a passage</h4>" +
     "<p class='muted'>Clean plain text for handouts: the passage with verse numbers, its section notes, chapter context and named sources — no app navigation markup.</p>" +
@@ -134,11 +135,14 @@ function wireExport(el, msg) {
     msg.textContent = "Backup downloaded.";
   });
   var journalBtn = el.querySelector("#journalBtn");
-  if (journalBtn) journalBtn.addEventListener("click", function () {
-    if (typeof NTApp.downloadJournalExport !== "function") { msg.textContent = "Study journal export is unavailable. Reload the page and try again."; return; }
-    msg.textContent = NTApp.downloadJournalExport() ? "Study journal downloaded." : "Could not download the study journal.";
-  });
+  if (journalBtn) journalBtn.addEventListener("click", function () { if (typeof NTApp.downloadJournalExport !== "function") { msg.textContent = "Study journal export is unavailable. Reload the page and try again."; return; } msg.textContent = NTApp.downloadJournalExport() ? "Study journal downloaded." : "Could not download the study journal."; });
   [["#icsBtn", "downloadTomorrowIcs", "Tomorrow verse calendar downloaded.", "Could not create the calendar file."], ["#csvBtn", "downloadProgressCsv", "Progress CSV downloaded.", "Could not create the CSV."], ["#ankiBtn", "downloadAnkiDeck", "Anki deck downloaded.", "Could not create the deck file."]].forEach(function (t) { var b = el.querySelector(t[0]); if (b) b.addEventListener("click", function () { msg.textContent = typeof NTApp[t[1]] === "function" && NTApp[t[1]]() ? t[2] : t[3]; }); });
+  wireDeckDiagButtons(el, msg);
+}
+function wireDeckDiagButtons(el, msg) {
+  var deckBtn = el.querySelector("#deckBtn"); if (deckBtn) deckBtn.addEventListener("click", function () { msg.textContent = typeof NTApp.downloadDeckFile === "function" && NTApp.downloadDeckFile() ? "Deck file downloaded." : "Could not create the deck file."; });
+  var deckImp = el.querySelector("#deckImport"); if (deckImp) deckImp.addEventListener("change", function () { var f = deckImp.files && deckImp.files[0]; if (!f || typeof NTApp.importDeckFile !== "function") return; NTApp.importDeckFile(f).then(function (r) { msg.textContent = "Deck imported: " + r.added + " added, " + r.skipped + " skipped."; }).catch(function () { msg.textContent = "That deck file could not be read."; }); deckImp.value = ""; });
+  [["#ntCopyDiagBtn", "copyDiagnostics"], ["#ntDownloadDiagBtn", "downloadDiagnostics"], ["#ntEraseAllBtn", "eraseAllData"]].forEach(function (t) { var b = el.querySelector(t[0]); if (b) b.addEventListener("click", function () { if (typeof NTApp[t[1]] === "function") NTApp[t[1]](); }); });
 }
 function validBackupShape(parsed) {
   return !!parsed && typeof parsed === "object" && !Array.isArray(parsed) &&

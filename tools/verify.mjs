@@ -73,11 +73,11 @@ function loadAppData() {
   vm.createContext(sandbox);
   for (const rel of ["assets\\util.js", "assets\\meta.js", "assets\\chapter-summaries.js", "assets\\characters.js",
     "assets\\teachings.js", "assets\\places.js", "assets\\doctrines.js", "assets\\glossary-terms.js", "assets\\ot-quotes.js", "assets\\quote-tiers.js", "assets\\icons.js",
-    "assets\\illustrations.js", "assets\\nt-data.js", "assets\\state.js", "assets\\art-toggle.js",
+    "assets\\illustrations.js", "assets\\nt-data.js", "assets\\state.js", "assets\\art-toggle.js", "assets\\diagnostics.js",
     "assets\\views-overview.js", "assets\\views-timeline.js", "assets\\views-read.js", "assets\\views-context.js", "assets\\views-quotes.js",
     "assets\\views-memorize.js", "assets\\views-plans.js", "assets\\views-parallels.js", "assets\\views-characters.js",
     "assets\\views-teachings.js", "assets\\views-places.js", "assets\\views-doctrines.js", "assets\\views-search.js",
-    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-difficult.js", "assets\\views-speeches.js", "assets\\views-map.js", "assets\\views-bookmarks.js", "assets\\views-trails.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\argument-outlines.js", "assets\\background-cards.js", "assets\\bibliography.js", "assets\\greek-occurrences.js", "assets\\ancient-excerpts.js", "assets\\difficult-passages.js", "assets\\textual-variants.js", "assets\\theme-trails.js", "assets\\evangelist-uniques.js", "assets\\paul-chronology.js", "assets\\acts-speeches.js", "assets\\allusions.js", "assets\\cross-refs.js", "assets\\ot-quote.js", "assets\\places-map.js", "assets\\evangelist-itineraries.js", "assets\\character-arcs.js", "assets\\genealogies.js", "assets\\goto-resolve.js", "assets\\lexicon.js", "assets\\highlights.js", "assets\\bookmarks.js", "assets\\focus-mode.js", "assets\\reading-ruler.js", "assets\\verse-range.js", "assets\\verse-actions.js", "assets\\citation.js", "assets\\single-verse-notes.js", "assets\\thumb-sheet.js", "assets\\print-covers.js", "assets\\journal-export.js", "assets\\prayer-tracker.js", "assets\\calendar-export.js", "assets\\progress-export.js", "assets\\reading-scaffold.js", "assets\\views-notes.js"]) {
+    "assets\\views-missing.js", "assets\\rev-symbols.js", "assets\\views-symbols.js", "assets\\views-difficult.js", "assets\\views-speeches.js", "assets\\views-map.js", "assets\\views-bookmarks.js", "assets\\views-trails.js", "assets\\views-terms.js", "assets\\verse-notes-gospels.js", "assets\\verse-notes-acts.js", "assets\\verse-notes-paul.js", "assets\\verse-notes-paul2.js", "assets\\verse-notes-hebrews.js", "assets\\verse-notes-revelation.js", "assets\\contested-passages.js", "assets\\genre-guides.js", "assets\\epistle-occasions.js", "assets\\argument-outlines.js", "assets\\background-cards.js", "assets\\bibliography.js", "assets\\greek-occurrences.js", "assets\\ancient-excerpts.js", "assets\\difficult-passages.js", "assets\\textual-variants.js", "assets\\theme-trails.js", "assets\\evangelist-uniques.js", "assets\\paul-chronology.js", "assets\\acts-speeches.js", "assets\\allusions.js", "assets\\cross-refs.js", "assets\\ot-quote.js", "assets\\places-map.js", "assets\\evangelist-itineraries.js", "assets\\character-arcs.js", "assets\\genealogies.js", "assets\\goto-resolve.js", "assets\\lexicon.js", "assets\\highlights.js", "assets\\bookmarks.js", "assets\\focus-mode.js", "assets\\reading-ruler.js", "assets\\verse-range.js", "assets\\verse-actions.js", "assets\\citation.js", "assets\\single-verse-notes.js", "assets\\thumb-sheet.js", "assets\\print-covers.js", "assets\\journal-export.js", "assets\\prayer-tracker.js", "assets\\calendar-export.js", "assets\\progress-export.js", "assets\\deck-share.js", "assets\\reading-scaffold.js", "assets\\views-notes.js"]) {
     vm.runInContext(readFileSync(join(ROOT, rel), "utf8"), sandbox, { filename: rel });
   }
   return sandbox.NTApp;
@@ -129,8 +129,8 @@ function checkIndex() {
   const scripts = [...html.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
   const expected = ["assets/util.js", "assets/meta.js", "assets/chapter-summaries.js", "assets/characters.js",
     "assets/teachings.js", "assets/places.js", "assets/doctrines.js", "assets/glossary-terms.js", "assets/ot-quotes.js", "assets/quote-tiers.js", "assets/icons.js", "assets/illustrations.js",
-    "assets/nt-data.js", "assets/state.js", "assets/art-toggle.js",
-    "assets/views-overview.js", "assets/views-timeline.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/textual-variants.js", "assets/theme-trails.js", "assets/evangelist-uniques.js", "assets/paul-chronology.js", "assets/acts-speeches.js", "assets/allusions.js", "assets/cross-refs.js", "assets/ot-quote.js", "assets/places-map.js", "assets/evangelist-itineraries.js", "assets/character-arcs.js", "assets/genealogies.js", "assets/goto-resolve.js", "assets/lexicon.js", "assets/highlights.js", "assets/bookmarks.js", "assets/focus-mode.js", "assets/reading-ruler.js", "assets/verse-range.js", "assets/verse-actions.js", "assets/citation.js", "assets/single-verse-notes.js", "assets/thumb-sheet.js", "assets/print-covers.js", "assets/journal-export.js", "assets/prayer-tracker.js", "assets/calendar-export.js", "assets/progress-export.js", "assets/reading-scaffold.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
+    "assets/nt-data.js", "assets/state.js", "assets/art-toggle.js", "assets/diagnostics.js",
+    "assets/views-overview.js", "assets/views-timeline.js", "assets/views-read.js", "assets/verse-notes-gospels.js", "assets/verse-notes-acts.js", "assets/verse-notes-paul.js", "assets/verse-notes-paul2.js", "assets/verse-notes-hebrews.js", "assets/verse-notes-revelation.js", "assets/contested-passages.js", "assets/genre-guides.js", "assets/epistle-occasions.js", "assets/argument-outlines.js", "assets/background-cards.js", "assets/bibliography.js", "assets/greek-occurrences.js", "assets/ancient-excerpts.js", "assets/difficult-passages.js", "assets/textual-variants.js", "assets/theme-trails.js", "assets/evangelist-uniques.js", "assets/paul-chronology.js", "assets/acts-speeches.js", "assets/allusions.js", "assets/cross-refs.js", "assets/ot-quote.js", "assets/places-map.js", "assets/evangelist-itineraries.js", "assets/character-arcs.js", "assets/genealogies.js", "assets/goto-resolve.js", "assets/lexicon.js", "assets/highlights.js", "assets/bookmarks.js", "assets/focus-mode.js", "assets/reading-ruler.js", "assets/verse-range.js", "assets/verse-actions.js", "assets/citation.js", "assets/single-verse-notes.js", "assets/thumb-sheet.js", "assets/print-covers.js", "assets/journal-export.js", "assets/prayer-tracker.js", "assets/calendar-export.js", "assets/progress-export.js", "assets/deck-share.js", "assets/reading-scaffold.js", "assets/views-notes.js", "assets/views-context.js", "assets/views-quotes.js", "assets/views-memorize.js", "assets/views-plans.js",
     "assets/views-parallels.js", "assets/views-characters.js", "assets/views-teachings.js", "assets/views-places.js",
     "assets/views-doctrines.js", "assets/views-search.js", "assets/views-missing.js", "assets/rev-symbols.js", "assets/views-symbols.js", "assets/views-difficult.js", "assets/views-speeches.js", "assets/views-map.js", "assets/views-bookmarks.js", "assets/views-trails.js", "assets/views-terms.js", "assets/shortcuts.js", "assets/app.js"];
   if (JSON.stringify(scripts) === JSON.stringify(expected)) pass(`index.html loads all ${expected.length} scripts in dependency order`);
@@ -438,12 +438,9 @@ function checkWave9(app) {
 function checkWave10(app) {
   var bad = 0;
   bad += w4CountEq("scaffold books", Object.keys(app.READING_SCAFFOLD || {}).length, 27);
-  var appSrc = readFileSync(join(ROOT, "assets", "app.js"), "utf8");
-  var cssSrc = readFileSync(join(ROOT, "assets", "style.css"), "utf8");
-  var thM = appSrc.match(/var THEMES = \[([^\]]+)\]/);
-  var thList = thM ? thM[1].split(",").map(function (x) { return x.trim().replace(/"/g, ""); }) : [];
-  if (thList.join(",") !== "light,dark,sepia,contrast,auto") { fail("wave10 theme cycle broken: " + thList.join(",")); bad++; }
-  if (cssSrc.indexOf('[data-theme="sepia"]') < 0 || cssSrc.indexOf('[data-theme="contrast"]') < 0) { fail("wave10 sepia/contrast CSS missing"); bad++; }
+  var appSrc = readFileSync(join(ROOT, "assets", "app.js"), "utf8"), cssSrc = readFileSync(join(ROOT, "assets", "style.css"), "utf8");
+  var thM = appSrc.match(/var THEMES = \[([^\]]+)\]/), thList = thM ? thM[1].split(",").map(function (x) { return x.trim().replace(/"/g, ""); }) : [];
+  if (thList.join(",") !== "light,dark,sepia,contrast,auto") { fail("wave10 theme cycle broken: " + thList.join(",")); bad++; } if (cssSrc.indexOf('[data-theme="sepia"]') < 0 || cssSrc.indexOf('[data-theme="contrast"]') < 0) { fail("wave10 sepia/contrast CSS missing"); bad++; }
   if (typeof app.buildJournalExport !== "function") { fail("wave10 journal API missing"); bad++; }
   else { var j = app.buildJournalExport(); if (typeof j !== "string" || j.length < 10) { fail("wave10 journal build empty"); bad++; } }
   if (!bad) pass("wave10 data: scaffold 27 books, theme cycle, journal export builds");
@@ -454,8 +451,7 @@ function checkWave11(app) {
   Object.keys(want).forEach(function (k) { var c = Object.keys(sn).filter(function (x) { return x.indexOf(k + "|") === 0; }).length; bad += w4CountEq("single notes " + k, c, want[k]); });
   Object.keys(sn).forEach(function (k) { total++; var t = sn[k] && sn[k].n; if (!t || seen[t]) bad++; else seen[t] = 1; });
   if (bad) fail("wave11 single-verse notes: " + total + " entries with duplicates/empties");
-  var oq = app.otQuoteHtml ? app.otQuoteHtml("MAT", 2, 15) : "";
-  if (!oq || oq.indexOf("Hosea") < 0 || oq.indexOf("public domain") < 0) { fail("wave11 OT quote MAT 2:15 missing Hosea/public-domain labels"); bad++; }
+  var oq = app.otQuoteHtml ? app.otQuoteHtml("MAT", 2, 15) : ""; if (!oq || oq.indexOf("Hosea") < 0 || oq.indexOf("public domain") < 0) { fail("wave11 OT quote MAT 2:15 missing Hosea/public-domain labels"); bad++; }
   if (typeof app.artOffOn !== "function") { fail("wave11 art toggle API missing"); bad++; }
   if (!bad) pass("wave11 data: " + total + " distinct single-verse notes, OT quote opener, art toggle");
   return bad;
@@ -463,10 +459,13 @@ function checkWave11(app) {
 function w12Apis(app) { return typeof app.verseOfTheDay === "function" && typeof app.buildIcs === "function" && typeof app.buildProgressCsv === "function" && typeof app.buildAnkiExport === "function"; } function w12PrayersOk(app) { var n = app.normalizeStore({ prayers: [{ id: "p1", person: " A ", text: " x ", added: "2027-01-01", prayed: ["2027-01-02", "2027-01-02"], status: "bogus" }, { id: "p1", person: "dup" }, { id: "bad id!", person: "z" }] }); return !!n && n.prayers.length === 1 && n.prayers[0].status === "open" && n.prayers[0].prayed.length === 1; }
 function checkWave12(app) { var bad = 0; if (!w12Apis(app)) { fail("wave12 export APIs missing"); return 1; }
   var d1 = app.verseOfTheDay("2027-01-01"); if (!d1 || d1 !== app.verseOfTheDay("2027-01-01")) { fail("wave12 verse-of-the-day not deterministic"); bad++; }
-  var ics = app.buildIcs("2027-01-02"); if (!ics || ics.indexOf("BEGIN:VCALENDAR") < 0 || ics.indexOf("20270102") < 0) { fail("wave12 ICS build broken"); bad++; }
-  var csv = app.buildProgressCsv(); if (typeof csv !== "string" || csv.indexOf("book,chapter,completed") !== 0) { fail("wave12 CSV header broken"); bad++; }
+  var ics = app.buildIcs("2027-01-02"), csv = app.buildProgressCsv(); if (!ics || ics.indexOf("BEGIN:VCALENDAR") < 0 || ics.indexOf("20270102") < 0) { fail("wave12 ICS build broken"); bad++; } if (typeof csv !== "string" || csv.indexOf("book,chapter,completed") !== 0) { fail("wave12 CSV header broken"); bad++; }
   if (!w12PrayersOk(app)) { fail("wave12 prayers whitelist broken"); bad++; }
   if (!bad) pass("wave12 data: verse-of-day + ICS + CSV exports, prayers whitelist"); return bad; }
+function checkWave13(app) { var bad = 0; if (typeof app.buildDiagnostics !== "function" || typeof app.privacyPanelHtml !== "function" || typeof app.buildDeckFile !== "function") { fail("wave13 APIs missing"); return 1; }
+  if (app.buildDiagnostics().length < 50) { fail("wave13 diagnostics empty"); bad++; }
+  var dk = JSON.parse(app.buildDeckFile()); if (!dk || dk.app !== "nt-atlas-deck" || !Array.isArray(dk.refs)) { fail("wave13 deck file broken"); bad++; }
+  if (!bad) pass("wave13 data: diagnostics + privacy panel + deck share"); return bad; }
 function checkNewData(app) {
   checkSummaries(app);
   checkCharacters(app);
@@ -482,8 +481,7 @@ function checkNewData(app) {
   checkWave8(app);
   checkWave9(app);
   checkWave10(app);
-  checkWave11(app);
-  checkWave12(app);
+  checkWave11(app); checkWave12(app); checkWave13(app);
   checkHeadings(app);
 }
 console.log("== References ==");

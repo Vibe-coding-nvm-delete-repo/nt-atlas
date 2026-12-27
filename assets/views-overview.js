@@ -1,6 +1,50 @@
 "use strict";
 /* Overview view: totals, continue-reading, book grid by group, size chart, timeline, list hooks. */
 window.NTApp = window.NTApp || {};
+/* US-070 (overview scope): hero is informative here; the other illustrations.js
+   scenes are decorative whenever this view uses them. Icons from NTApp.icon()
+   already carry aria-hidden and always sit beside a text label. */
+NTApp.ILLO_ALT = {
+  hero: "Illustration of an open hilltop scene with a bright star above it, suggesting the light of the New Testament story.",
+  dove: "Illustration of a dove in flight.",
+  lampstand: "Illustration of a seven-branched lampstand with lit lamps.",
+  scroll: "Illustration of an open scroll with lines of writing."
+};
+function overviewIllo(name) {
+  var svg = NTApp.illo(name), alt = NTApp.ILLO_ALT[name];
+  if (name === "hero" && alt) return svg.replace('aria-hidden="true"', 'role="img" aria-label="' + NTApp.esc(alt) + '"');
+  return svg; /* decorative: illustrations.js svg keeps aria-hidden="true" */
+}
+/* US-073: pref key ui.simpleHome (boolean, default off; whitelisted in state.js). */
+function simpleHomeOn() { return !!(NTApp.S && NTApp.S.ui && NTApp.S.ui.simpleHome === true); }
+NTApp.simpleHomeOn = simpleHomeOn;
+function lastChapter() {
+  var l = NTApp.S && NTApp.S.last;
+  return l && NTApp.bookById && NTApp.bookById(l.book) ? { book: l.book, ch: l.ch || 1 } : { book: "MAT", ch: 1 };
+}
+function clickSpeakGuarded(left) {
+  var b = document.getElementById("speakBtn");
+  try {
+    if (b && b.click) { b.click(); return; }
+    if (typeof NTApp.toggleSpeak === "function") { NTApp.toggleSpeak(b); return; }
+    if (typeof toggleSpeak === "function") { toggleSpeak(b); return; }
+  } catch (e) { return; }
+  if (left > 0) window.setTimeout(function () { clickSpeakGuarded(left - 1); }, 50); else if (NTApp.toast) NTApp.toast("Listen is not available right now — open a chapter and tap Listen.");
+}
+function simpleHomeHtml() {
+  var on = simpleHomeOn(), t = lastChapter();
+  var book = NTApp.bookById ? NTApp.bookById(t.book) : null;
+  var h = "<div class='card simple-home'><h3>Simple home</h3>" +
+    "<label style='display:flex;align-items:center;gap:10px;min-height:44px;font-size:1.05rem;cursor:pointer'>" +
+    "<input type='checkbox' id='simpleHomeChk' style='width:24px;height:24px;flex:0 0 auto'" + (on ? " checked" : "") + "> Simple home screen</label>";
+  if (!on) return h + "<p class='muted'>Turn this on for three large buttons: Read, Look Up, and Listen.</p></div>";
+  var st = " style='min-height:56px;min-width:56px;font-size:1.2rem;padding:16px 22px'";
+  return h + "<div class='row' role='group' aria-label='Simple home actions'>" +
+    "<button type='button' class='btn primary' id='simpleReadBtn'" + st + " aria-label='Read " + NTApp.esc(book ? book.name + " " + t.ch : "Matthew 1") + "'>" + NTApp.icon("read") + "Read</button>" +
+    "<button type='button' class='btn primary' id='simpleLookupBtn'" + st + ">" + NTApp.icon("search") + "Look Up</button>" +
+    "<button type='button' class='btn primary' id='simpleListenBtn'" + st + " aria-label='Listen to " + NTApp.esc(book ? book.name + " " + t.ch : "Matthew 1") + "'>" + NTApp.icon("volume") + "Listen</button>" +
+    "</div></div>";
+}
 function totalVerses() {
   return NTApp.NT_ORDER.reduce(function (a, id) { return a + NTApp.vcount(id); }, 0);
 }
@@ -35,7 +79,7 @@ function heroHtml() {
     "<button type='button' class='btn tonal' id='dailyCopy'>" + NTApp.icon("copy") + "Copy verse</button> " +
     (last && NTApp.bookById(last.book) ? "<button type='button' class='btn' id='resumeBtn'>Continue: " +
       NTApp.esc(NTApp.bookById(last.book).name + " " + last.ch) + "</button>" : "") +
-    "</div></div><div>" + NTApp.illo("hero") + "</div></div></div>";
+    "</div></div><div>" + overviewIllo("hero") + "</div></div></div>";
   return h;
 }
 function planTodayHtml() {
@@ -149,37 +193,62 @@ function listCard() {
     "<button type='button' class='btn primary ov-start'>Start reading: Matthew 1</button></div></div>";
 }
 function wireOverviewButtons(el) {
-  var resume = el.querySelector("#resumeBtn");
-  if (resume) resume.addEventListener("click", function () { NTApp.openBook(NTApp.S.last.book, NTApp.S.last.ch); });
+  wireSimpleHomeButtons(el);
+  wireResumeAndDailyButtons(el);
   el.querySelectorAll(".ov-start").forEach(function (b) { b.addEventListener("click", function () { NTApp.openBook("MAT", 1); }); });
   el.querySelectorAll(".ov-quiz").forEach(function (b) { b.addEventListener("click", function () { NTApp.switchView("memorize"); }); });
-  var daily = el.querySelector("#dailyCopy");
-  if (daily) daily.addEventListener("click", function () {
-    var ref = dailyVerse();
-    var p = NTApp.parseRef(ref);
-    if (!p) return;
-    var text = ref + " - " + NTApp.verseText(p.book, p.ch, p.v) + " (Berean Standard Bible)";
-    NTApp.copyText(text).then(function (ok) { NTApp.toast(ok ? "Verse copied" : "Copy failed in this browser"); });
-  });
-  var memo = el.querySelector("#todayMemoBtn");
-  if (memo) memo.addEventListener("click", function () { NTApp.switchView("memorize"); });
-  var planBtn = el.querySelector("#todayPlanBtn");
-  if (planBtn) planBtn.addEventListener("click", function () { NTApp.switchView("plans"); });
-  el.querySelectorAll("[data-reset-book]").forEach(function (b) {
-    b.addEventListener("click", function () {
-      var bk = NTApp.bookById(b.dataset.resetBook);
-      if (window.confirm("Reset progress for " + (bk ? bk.name : b.dataset.resetBook) + "? This clears only that book's read chapters and cards.")) {
-        NTApp.resetBook(b.dataset.resetBook);
-        NTApp.renderOverview();
-      }
+  wireTodayButtons(el);
+  wireResetBookButtons(el);
+  function wireSimpleHomeButtons(el) {
+    var chk = el.querySelector("#simpleHomeChk");
+    if (chk) chk.addEventListener("change", function () {
+      NTApp.S.ui = NTApp.S.ui || {}; NTApp.S.ui.simpleHome = !!chk.checked;
+      NTApp.persist(); NTApp.renderOverview(); var nc = document.querySelector("#simpleHomeChk"); if (nc && nc.focus) nc.focus({ preventScroll: true });
     });
-  });
-  var readBtn = el.querySelector("#todayReadBtn");
-  if (readBtn) readBtn.addEventListener("click", function () { NTApp.openBook(readBtn.dataset.book, +readBtn.dataset.ch); });
+    var sRead = el.querySelector("#simpleReadBtn");
+    if (sRead) sRead.addEventListener("click", function () { var t = lastChapter(); NTApp.openBook(t.book, t.ch); });
+    var sLook = el.querySelector("#simpleLookupBtn");
+    if (sLook) sLook.addEventListener("click", function () { NTApp.switchView("search"); });
+    var sListen = el.querySelector("#simpleListenBtn");
+    if (sListen) sListen.addEventListener("click", function () {
+      var t = lastChapter(); NTApp.openBook(t.book, t.ch); clickSpeakGuarded(5);
+    });
+  }
+  function wireResumeAndDailyButtons(el) {
+    var resume = el.querySelector("#resumeBtn");
+    if (resume) resume.addEventListener("click", function () { NTApp.openBook(NTApp.S.last.book, NTApp.S.last.ch); });
+    var daily = el.querySelector("#dailyCopy");
+    if (daily) daily.addEventListener("click", function () {
+      var ref = dailyVerse();
+      var p = NTApp.parseRef(ref);
+      if (!p) return;
+      var text = ref + " - " + NTApp.verseText(p.book, p.ch, p.v) + " (Berean Standard Bible)";
+      NTApp.copyText(text).then(function (ok) { NTApp.toast(ok ? "Verse copied" : "Copy failed in this browser"); });
+    });
+  }
+  function wireTodayButtons(el) {
+    var memo = el.querySelector("#todayMemoBtn");
+    if (memo) memo.addEventListener("click", function () { NTApp.switchView("memorize"); });
+    var planBtn = el.querySelector("#todayPlanBtn");
+    if (planBtn) planBtn.addEventListener("click", function () { NTApp.switchView("plans"); });
+    var readBtn = el.querySelector("#todayReadBtn");
+    if (readBtn) readBtn.addEventListener("click", function () { NTApp.openBook(readBtn.dataset.book, +readBtn.dataset.ch); });
+  }
+  function wireResetBookButtons(el) {
+    el.querySelectorAll("[data-reset-book]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var bk = NTApp.bookById(b.dataset.resetBook);
+        if (window.confirm("Reset progress for " + (bk ? bk.name : b.dataset.resetBook) + "? This clears only that book's read chapters and cards.")) {
+          NTApp.resetBook(b.dataset.resetBook);
+          NTApp.renderOverview();
+        }
+      });
+    });
+  }
 }
 NTApp.renderOverview = function () {
   var el = document.getElementById("view-overview");
-  el.innerHTML = heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
+  el.innerHTML = simpleHomeHtml() + heroHtml() + recentHtml() + todayCard() + booksCard() + sizeCard() + timelineCard() + listCard();
   el.querySelectorAll("[data-open]").forEach(function (b) {
     if (b.dataset.open.indexOf("|") >= 0) return; /* chapter chips are wired by wireOpenChips below */
     b.dataset.chipWired = "1"; b.addEventListener("click", function () { NTApp.openBook(b.dataset.open, 1); });
@@ -247,17 +316,6 @@ function easiestFirst(a, b) {
   if ((ca.rep || 0) !== (cb.rep || 0)) return (ca.rep || 0) - (cb.rep || 0);
   return (ca.due || 0) - (cb.due || 0);
 }
-NTApp.applyComeback = function (refs) {
-  var ui = NTApp.S.ui || {};
-  if (!ui.comeback) return;
-  var tk = NTApp.todayKey();
-  if (ui.comebackPushedDay === tk) return;
-  var due = refs.filter(function (r) { return (NTApp.cardFor(r).due || 0) <= Date.now(); });
-  if (typeof mzIsSuspended === "function") due = due.filter(function (r) { return !mzIsSuspended(r); });
-  due.sort(easiestFirst);
-  due.slice(ui.comebackCap || 15).forEach(function (r) { NTApp.cardFor(r).due += 86400000; });
-  NTApp.S.ui.comebackPushedDay = tk; NTApp.persist();
-};
 var resumeTimer = null, resumeWired = false;
 function saveResumeNow() {
   if ((NTApp.state || {}).view !== "read") return;

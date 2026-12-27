@@ -27,15 +27,17 @@ function mzRelearnQueue(ref, on) { var q = NTApp.state._relearn || []; NTApp.sta
 /* US-085 grades: 0 Again, 3 Hard, 1 Good, 2 Easy. Codes 0/1/2 keep state.js meanings (type-test Good = 1).
    Hard is new (3). This replaces NTApp.gradeCard from state.js for this view's calls and replicates
    its wave-1 counters (recordReview/recordActivity/persist) so daily limits still advance. */
+function mzGradeBlocked(ref, wasNew) { return (NTApp.atReviewLimit && NTApp.atReviewLimit()) || (wasNew && NTApp.atNewLimit && NTApp.atNewLimit() && NTApp.todayNewRefs().indexOf(ref) < 0); }
 NTApp.gradeCard = function (ref, q) {
   var c = NTApp.cardFor(ref), wasNew = !c.rep;
+  if (mzGradeBlocked(ref, wasNew)) return false;
   if (q === 0) { c.rep = 0; c.gap = 0; c.due = Date.now() + 600000; }
   else if (q === 3) { var hg = mzHardGap(c); c.ef = Math.max(1.3, (c.ef || 2.5) - 0.15); c.rep += 1; mzApplyGap(c, hg); }
   else if (q === 2) { var eg = mzEasyGap(c); c.ef = Math.max(1.3, (c.ef || 2.5) + 0.15); c.rep += 1; mzApplyGap(c, eg); }
   else { var gg = mzGoodGap(c); c.rep += 1; mzApplyGap(c, gg); }
   mzRelearnQueue(ref, q === 0 && wasNew);
   if (wasNew) mzMarkIntroduced(ref);
-  mzGradeNote(ref, q);
+  mzGradeNote(ref, q); return true;
   NTApp.recordReview(); NTApp.recordActivity(); NTApp.persist();
 };
 /* Suspended cards are excluded from due counts everywhere (badge/overview use dueInfo from state.js). */
@@ -132,39 +134,43 @@ function mzWireCardTools(el, getRef, refresh) {
 }
 function dueCards(refs) { var now = Date.now(); return refs.map(function (r) { return { ref: r, due: NTApp.cardFor(r).due || 0 }; }).filter(function (x) { return x.due <= now && !mzIsSuspended(x.ref); }).sort(function (a, b) { return a.due - b.due; }).map(function (x) { return x.ref; }); }
 function deckStats(refs) {
-  var due = dueCards(refs).length;
-  var mastered = refs.filter(function (r) { return (NTApp.cardFor(r).rep || 0) >= 3; }).length;
-  return { due: due, mastered: mastered, total: refs.length };
+  return { due: dueCards(refs).length, mastered: refs.filter(function (r) { return (NTApp.cardFor(r).rep || 0) >= 3; }).length, total: refs.length };
+}
+function mzGapDays() { /* days since last activity day before today; 0 if none */
+  var tk = NTApp.todayKey(), days = (NTApp.S.activityDays || []).filter(function (d) { return d < tk; }).sort(); if (!days.length) return 0;
+  var p = days[days.length - 1].split("-"), t = tk.split("-");
+  return Math.round((new Date(+t[0], +t[1] - 1, +t[2]) - new Date(+p[0], +p[1] - 1, +p[2])) / 86400000);
+}
+function mzComebackOn() { return !!(NTApp.S.ui || {}).comeback && mzGapDays() >= 7; }
+function mzEasiest(a, b) { var ca = NTApp.cardFor(a), cb = NTApp.cardFor(b); if ((ca.rep || 0) !== (cb.rep || 0)) return (ca.rep || 0) - (cb.rep || 0); return (ca.due || 0) - (cb.due || 0); }
+function mzWeekText() { var goal = (NTApp.S.ui || {}).weeklyGoal || 5, wk = NTApp.weeklyActiveCount(), fr = NTApp.freezesRemaining();
+  return "Weekly goal: <b>" + wk + " of " + goal + " days</b> in the last 7 days" + (wk >= goal ? " (met)" : "") + ". Streak freezes: <b>" + fr + " left</b> (" + (NTApp.S.freezesUsed || 0) + " used; earn 1 per 7 active days, auto-applied across one missed day; max 2 held)."; }
+function mzForecastCounts(refs) { /* real S.cards due timestamps only; new cards (no due) not counted */
+  var counts = [0, 0, 0, 0, 0, 0, 0], total = 0, today = new Date(); today.setHours(0, 0, 0, 0);
+  refs.forEach(function (r) { var c = NTApp.S.cards[r]; if (!c || !c.due || mzIsSuspended(r)) return;
+    for (var i = 0; i < 7; i++) { var s = new Date(today); s.setDate(s.getDate() + i); var e = new Date(s); e.setDate(e.getDate() + 1);
+      if (c.due < e.getTime() && (i === 0 || c.due >= s.getTime())) { counts[i]++; total++; break; } }
+  }); return { counts: counts, total: total };
 }
 function forecastHtml(refs) {
-  var rows = [], now = new Date();
-  now.setHours(0, 0, 0, 0);
+  var f = mzForecastCounts(refs), today = new Date(), rows = []; today.setHours(0, 0, 0, 0);
   for (var i = 0; i < 7; i++) {
-    var start = now.getTime() + i * 86400000, end = start + 86400000;
-    var n = refs.filter(function (r) {
-      var d = NTApp.cardFor(r).due || 0;
-      return !mzIsSuspended(r) && (i === 0 ? d < end : (d >= start && d < end));
-    }).length;
-    var label = i === 0 ? "Today" : new Date(start).toLocaleDateString(undefined, { weekday: "short" });
-    rows.push(label + ": " + n + " due");
+    var d = new Date(today); d.setDate(d.getDate() + i); var lab = (i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short" })) + " " + d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    rows.push(lab + ": " + f.counts[i] + " due");
   }
-  return "<div class='card'><h3>Next 7 days</h3><p class='muted'>" + rows.join("<br>") + "</p></div>";
+  return "<div class='card'><h3>Next 7 days</h3><p class='muted'>" + rows.join("<br>") + "</p><p><b>Total load next 7 days: " + f.total + " due</b> <span class='muted'>(new, unintroduced cards are not counted; overdue counts under Today)</span></p></div>";
 }
 function limitsHtml() {
   var ui = NTApp.S.ui || {};
   return "<div class='card'><h3>Daily limits &amp; comeback</h3>" +
-    "<p class='muted'><label for='newLimitIn'>New cards per day:</label> <input id='newLimitIn' type='number' min='0' value='" + (ui.newLimit === undefined ? 10 : ui.newLimit) + "' style='width:70px'> (0 = no limit). " +
-    "<label for='reviewLimitIn'>Reviews per day:</label> <input id='reviewLimitIn' type='number' min='0' value='" + (ui.reviewLimit === undefined ? 50 : ui.reviewLimit) + "' style='width:70px'> (0 = no limit). " +
-    "<label for='weeklyGoalIn'>Weekly goal (active days):</label> <input id='weeklyGoalIn' type='number' min='1' max='7' value='" + (ui.weeklyGoal || 5) + "' style='width:50px'>.</p>" +
+    "<p class='muted'><label for='newLimitIn'>New cards per day:</label> <input id='newLimitIn' inputmode='numeric' type='number' min='0' value='" + (ui.newLimit === undefined ? 10 : ui.newLimit) + "' style='width:70px'> (0 = no limit). " +
+    "<label for='reviewLimitIn'>Reviews per day:</label> <input id='reviewLimitIn' inputmode='numeric' type='number' min='0' value='" + (ui.reviewLimit === undefined ? 50 : ui.reviewLimit) + "' style='width:70px'> (0 = no limit). " +
+    "<label for='weeklyGoalIn'>Weekly goal (active days):</label> <input id='weeklyGoalIn' inputmode='numeric' type='number' min='1' max='7' value='" + (ui.weeklyGoal || 5) + "' style='width:50px'>.</p>" +
     "<p><label><input type='checkbox' id='comebackIn'" + (ui.comeback ? " checked" : "") + "> Comeback mode</label> " +
-    "<label for='comebackCapIn'>Cap today's session at</label> <input id='comebackCapIn' type='number' min='1' value='" + (ui.comebackCap || 15) + "' style='width:70px'> cards (easiest/new first; the rest move a day later, nothing is deleted). " +
+    "<label for='comebackCapIn'>Cap today's session at</label> <input id='comebackCapIn' inputmode='numeric' type='number' min='1' value='" + (ui.comebackCap || 15) + "' style='width:70px'> cards (after a 7+ day gap: easiest/new first, the rest spread over the following days, nothing is deleted). " +
     "<button type='button' class='btn' id='limitsSave'>Save limits</button> <span class='muted' id='limitsSaved' role='status'></span></p></div>";
 }
-function clampGoal(v, lo, hi, def) {
-  var n = parseInt(v, 10);
-  if (isNaN(n)) return def;
-  return Math.max(lo, Math.min(hi, n));
-}
+function clampGoal(v, lo, hi, def) { var n = parseInt(v, 10); return isNaN(n) ? def : Math.max(lo, Math.min(hi, n)); }
 function wireLimits(el) {
   el.querySelector("#limitsSave").addEventListener("click", function () {
     NTApp.S.ui = NTApp.S.ui || {};
@@ -198,16 +204,24 @@ function capNewCards(list) {
 }
 function sessionDue(refs) {
   if (NTApp.atReviewLimit()) return [];
-  NTApp.applyComeback(refs);
-  var list = dueCards(refs), ui = NTApp.S.ui || {};
-  if (ui.comeback) list = list.slice().sort(easiestFirst).slice(0, ui.comebackCap || 15);
+  var ui = NTApp.S.ui || {}, cap = ui.comebackCap || 15;
+  if (mzComebackOn() && ui.comebackPushedDay !== NTApp.todayKey()) {
+    dueCards(refs).sort(mzEasiest).slice(cap).forEach(function (r, i) { var t = new Date(Date.now() + 86400000 * (1 + Math.floor(i / cap))); t.setHours(12, 0, 0, 0); NTApp.cardFor(r).due = t.getTime(); });
+    ui.comebackPushedDay = NTApp.todayKey(); NTApp.persist();
+  }
+  var list = dueCards(refs);
+  if (mzComebackOn()) list = list.sort(mzEasiest).slice(0, cap);
   return capNewCards(list);
 }
+function mzComebackDoneToday(refs, ui) { return mzComebackOn() && ui.comebackPushedDay === NTApp.todayKey() && NTApp.todayReviewCount() > 0 && !dueCards(refs).length; }
+function mzNewLimitDone(refs) { return NTApp.atNewLimit() && dueCards(refs).every(isNewCard); }
 function doneTodayText(refs) {
+  var ui = NTApp.S.ui || {};
+  if (mzComebackDoneToday(refs, ui)) return "Done for today - comeback cap reached (" + (ui.comebackCap || 15) + " cards). The remaining backlog was spread over the next day(s), not deleted - see the 7-day forecast below.";
   if (!dueCards(refs).length) return "";
   if (NTApp.atReviewLimit()) return "Done for today - you have reached today's review limit (" + ((NTApp.S.ui || {}).reviewLimit || 50) + "). More cards remain due; they will wait until tomorrow.";
-  if (NTApp.atNewLimit() && dueCards(refs).every(isNewCard)) return "Done for today - you have reached today's new-card limit (" + ((NTApp.S.ui || {}).newLimit || 10) + "). No review cards are due; new cards wait until tomorrow.";
-  if ((NTApp.S.ui || {}).comeback) return "Done for today - comeback cap reached. The remaining cards were moved a day later, not deleted.";
+  if (mzNewLimitDone(refs)) return "Done for today - you have reached today's new-card limit (" + ((NTApp.S.ui || {}).newLimit || 10) + "). No review cards are due; new cards wait until tomorrow.";
+  if (mzComebackOn()) return "Done for today - comeback cap reached. The remaining cards were spread over the next day(s), not deleted.";
   return "";
 }
 function flashCardHtml() {
@@ -236,9 +250,7 @@ function hooksHtml() {
     "<li><b>Paul's journey in Acts:</b> called (9) - first trip (13-14) - Jerusalem Council (15) - second trip (16-18) - third trip (19-21) - arrested to Rome (22-28).</li></ul></div>";
 }
 function greekHtml() {
-  var rows = NTApp.GREEK.map(function (g) {
-    return "<tr><td>G" + NTApp.esc(g[0]) + "</td><td><b>" + NTApp.esc(g[1]) + "</b></td><td>" + NTApp.esc(g[2]) + "</td></tr>";
-  }).join("");
+  var rows = NTApp.GREEK.map(function (g) { return "<tr><td>G" + NTApp.esc(g[0]) + "</td><td><b>" + NTApp.esc(g[1]) + "</b></td><td>" + NTApp.esc(g[2]) + "</td></tr>"; }).join("");
   return "<div class='card'><h3>Greek words worth knowing</h3>" +
     "<p class='muted'>Strong's number - Greek word - plain meaning. You do not need Greek to trust a translation; these unlock repeated keywords.</p>" +
     "<div class='scrollx'><table><tr><th>G#</th><th>Word</th><th>Means</th></tr>" + rows + "</table></div></div>";
@@ -259,7 +271,7 @@ NTApp.renderMemorize = function () {
   el.innerHTML = "<h2 tabindex='-1'>Memorize what matters most</h2>" +
     "<p class='muted'>Deck: <b>" + st.total + " verses</b> (" + NTApp.KEY_VERSES.length + " built in + starred verses). " +
     "Due now: <b>" + st.due + "</b>. Mastered (3+ correct in a row): <b>" + st.mastered + "</b>. " +
-    "Spaced repetition: Again/Hard/Good/Easy grades, learning steps for new cards, fuzzed intervals anchored near midday. Saved in this browser only.</p>" +
+    "Spaced repetition: Again/Hard/Good/Easy grades, learning steps for new cards, fuzzed intervals anchored near midday. Saved in this browser only. " + mzWeekText() + "</p>" +
     flashCardHtml() + mzClozeHtml() + mzStubbornHtml(refs) + forecastHtml(refs) + limitsHtml() + typeTestHtml() +
     "<div class='card'><h3>Quiz: books, groups, teachings, and people</h3><p id='quizQ'></p><div class='pills' id='quizOpts'></div>" +
     "<p class='muted' id='quizMsg' aria-live='polite'>" + NTApp.esc(NTApp.state.quizMsg) + "</p></div>" +
@@ -286,6 +298,7 @@ function nextDueText(refs) {
   var mins = Math.round((Math.min.apply(null, dues) - Date.now()) / 60000);
   return mins < 60 ? "Next card due in about " + mins + " min." : "Next card due in about " + Math.round(mins / 60) + " h.";
 }
+function mzPracticeOk(pr) { return pr && NTApp.state.cardMode !== "forward" && !NTApp.atReviewLimit() && !(!NTApp.cardFor(pr).rep && NTApp.atNewLimit() && NTApp.todayNewRefs().indexOf(pr) < 0); }
 function wireFlashcards(el, refs) {
   var refEl = el.querySelector("#fcRef");
   var txtEl = el.querySelector("#fcTxt");
@@ -296,10 +309,10 @@ function wireFlashcards(el, refs) {
     while (rq.length && mzIsSuspended(rq[0])) rq.shift();
     if (rq.length && !NTApp.atReviewLimit()) return rq[0];
     var pr = mzPracticeRef(refs);
-    if (pr && NTApp.state.cardMode !== "forward" && !NTApp.atReviewLimit()) return pr;
+    if (mzPracticeOk(pr)) return pr;
     var due = sessionDue(refs);
     if (due.length) return due[0];
-    if (NTApp.state.reviewAnyway && !NTApp.atReviewLimit()) return weakestCard(refs);
+    if (NTApp.state.reviewAnyway && !NTApp.atReviewLimit()) return capNewCards([weakestCard(refs)].filter(Boolean))[0] || null;
     return null;
   }
   function show() {
@@ -328,7 +341,7 @@ function wireFlashcards(el, refs) {
       btnsEl.innerHTML = mzGradeButtonsHtml(ref);
       btnsEl.querySelectorAll("[data-g]").forEach(function (b) {
         b.addEventListener("click", function () {
-          NTApp.gradeCard(ref, +b.dataset.g);
+          if (!NTApp.gradeCard(ref, +b.dataset.g)) { NTApp.toast("Daily limit reached — today's session is done. Raise it in Daily limits below."); return; }
           NTApp.state.cardShown = false;
           NTApp.state._restoreScroll = true;
           NTApp.renderMemorize();
@@ -350,6 +363,8 @@ function wireFlashcards(el, refs) {
   mzWireCardTools(el, currentRef, show);
   if (NTApp.updateBadges) NTApp.updateBadges();
 }
+function mzTypeBlocked(ref, card, pct) { if (pct >= 80 && mzIsSuspended(ref)) return "That verse is suspended in Stubborn verses, so it was not graded."; if (pct >= 80 && NTApp.atReviewLimit()) return "Done for today - you have reached today's review limit, so it was not graded."; if (pct >= 80 && !card.rep && NTApp.atNewLimit() && NTApp.todayNewRefs().indexOf(ref) < 0) return "Done for today - you have reached today's new-card limit, so it was not graded."; return ""; }
+function mzTypeVerdict(ref, card, pct, today) { var blocked = mzTypeBlocked(ref, card, pct); if (blocked) return blocked; if (pct >= 80 && card._typedDay !== today) { card._typedDay = today; NTApp.gradeCard(ref, 1); return "Strong - counted as a Good flashcard grade (once per day per verse)."; } if (pct >= 80) return "Strong again - already counted today, so no extra grade (anti-farming)."; if (pct >= 50) return "Good start. Reveal it below, read once aloud, retry tomorrow."; return "Reveal it, say it out loud three times, then retry."; }
 function wireTypeTest(el) {
   var out = el.querySelector("#typeOut");
   el.querySelector("#typeCheck").addEventListener("click", function () {
@@ -364,14 +379,7 @@ function wireTypeTest(el) {
     var msg = "You recalled about " + pct + "% of the distinct words (" + hit + " of " + wantUnique.length + "). ";
     var today = new Date().toISOString().slice(0, 10);
     var card = NTApp.cardFor(ref);
-    if (pct >= 80 && mzIsSuspended(ref)) { msg += "That verse is suspended in Stubborn verses, so it was not graded."; }
-    else if (pct >= 80 && card._typedDay !== today) {
-      card._typedDay = today;
-      NTApp.gradeCard(ref, 1);
-      msg += "Strong - counted as a Good flashcard grade (once per day per verse).";
-    } else if (pct >= 80) { msg += "Strong again - already counted today, so no extra grade (anti-farming)."; }
-    else if (pct >= 50) { msg += "Good start. Reveal it below, read once aloud, retry tomorrow."; }
-    else { msg += "Reveal it, say it out loud three times, then retry."; }
+    msg += mzTypeVerdict(ref, card, pct, today);
     out.textContent = msg;
   });
   el.querySelector("#typeShow").addEventListener("click", function () {
