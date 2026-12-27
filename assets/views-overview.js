@@ -18,6 +18,12 @@ function overviewIllo(name) {
 /* US-073: pref key ui.simpleHome (boolean, default off; whitelisted in state.js). */
 function simpleHomeOn() { return !!(NTApp.S && NTApp.S.ui && NTApp.S.ui.simpleHome === true); }
 NTApp.simpleHomeOn = simpleHomeOn;
+/* US-108: kids bands must not see broken-streak copy on Overview. Hide the
+   reset message, streak pills, and freeze counts when the minors API says
+   to suppress; absent API (or any error) shows as today. */
+function ovStreakSuppressed() {
+  try { return typeof NTApp.brokenStreakSuppressedForMinor === "function" && !!NTApp.brokenStreakSuppressedForMinor(); } catch (e) { return false; }
+}
 function lastChapter() {
   var l = NTApp.S && NTApp.S.last;
   return l && NTApp.bookById && NTApp.bookById(l.book) ? { book: l.book, ch: l.ch || 1 } : { book: "MAT", ch: 1 };
@@ -109,7 +115,8 @@ function welcomeBackHtml() {
   var info = welcomeBackInfo();
   if (!info.show) return "";
   var leftTxt = info.leftOff ? " You left off at <b>" + NTApp.esc(info.leftOff.label) + "</b>." : " You had not started a chapter yet.";
-  var streakTxt = info.streak > 0
+  var streakTxt = ovStreakSuppressed() ? ""
+    : info.streak > 0
     ? " Your <b>" + info.streak + "-day streak</b> is still going — one chapter or review today keeps it alive."
     : " Your streak has reset — no penalty, just start again today.";
   var contLabel = info.leftOff ? "Continue: " + info.leftOff.label : "Start reading";
@@ -172,6 +179,7 @@ function heroHtml() {
   var p = NTApp.parseRef(ref);
   var txt = p ? NTApp.verseText(p.book, p.ch, p.v) : "";
   var last = NTApp.S.last;
+  var streakPill = ovStreakSuppressed() ? "" : "<span class='statpill'>" + NTApp.icon("flame") + " " + NTApp.streakDays() + " <span>day streak</span></span>";
   var h = "<div class='hero'><div class='hero-grid'><div>" +
     "<h2 tabindex='-1'>Everything in the New Testament, made visible.</h2>" +
     "<p class='hero-sub'>Every book, chapter, teaching, character, and place - with scholar-guided summaries and tools that help it stick.</p>" +
@@ -180,7 +188,7 @@ function heroHtml() {
     "<div class='statrow'>" +
     "<span class='statpill'>27 <span>books</span></span><span class='statpill'>260 <span>chapters</span></span>" +
     "<span class='statpill'>" + totalVerses().toLocaleString() + " <span>verses</span></span>" +
-    "<span class='statpill'>" + NTApp.icon("flame") + " " + NTApp.streakDays() + " <span>day streak</span></span></div>" +
+    streakPill + "</div>" +
     "<div class='daily'><span class='ref'>Verse of the day - " + NTApp.esc(ref || "not available right now") + "</span>" +
     "<p class='txt'>" + NTApp.esc(txt || (ref ? "Verse text is unavailable right now — open the passage to read it." : "No verse of the day is available right now.")) + "</p>" +
     "<button type='button' class='btn tonal' id='dailyCopy'>" + NTApp.icon("copy") + "Copy verse</button> " +
@@ -231,7 +239,8 @@ function todayCard() {
   var pct = Math.round(totalRead() / totalChapters() * 100);
   var wkGoal = (NTApp.S.ui || {}).weeklyGoal || 5;
   var wk = NTApp.weeklyActiveCount();
-  var wkTxt = wk + " distinct active days in the last 7 days (goal " + wkGoal + ")" + (wk >= wkGoal ? " - goal met" : "") + ". " + NTApp.freezesRemaining() + " streak freeze(s) remaining.";
+  var wkTxt = wk + " distinct active days in the last 7 days (goal " + wkGoal + ")" + (wk >= wkGoal ? " - goal met" : "") + (ovStreakSuppressed() ? "." : ". " + NTApp.freezesRemaining() + " streak freeze(s) remaining.");
+  var streakHead = ovStreakSuppressed() ? "" : "<p><b>" + NTApp.icon("flame") + " " + NTApp.streakDays() + "-day streak</b></p>";
   var due = NTApp.dueInfo();
   var dueTxt = due.due > 0 ? due.due + " card(s) due now" :
     (due.nextInMins ? "Next card in about " + due.nextInMins + " min" : "No cards yet");
@@ -241,7 +250,7 @@ function todayCard() {
     NTApp.readLast7() + " in the last 7 days.</p>" +
     "<div class='three'><div><p><b>" + NTApp.icon("refresh") + " " + NTApp.esc(dueTxt) + "</b></p>" +
     "<button type='button' class='btn tonal' id='todayMemoBtn'>Go to flashcards</button></div>" +
-    "<div><p><b>" + NTApp.icon("flame") + " " + NTApp.streakDays() + "-day streak</b></p>" +
+    "<div>" + streakHead +
     "<p class='muted'>Chapters read this week: " + NTApp.readLast7() + ".<br>" + NTApp.esc(wkTxt) + "</p></div>" +
     "<div><p><b>" + NTApp.icon("calendar") + " Reading plan</b></p>" + planTodayHtml() + "</div></div></div>";
   return h;

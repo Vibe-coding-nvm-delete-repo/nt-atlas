@@ -52,6 +52,12 @@
      (share actions, outbound-link rendering) must check
      shareBlockedForMinor() and abort/prompt. hideAdultSurfaces only hides
      the three in-app surfaces listed in MINOR_CSS.
+   - US-108 remainder (this file): NTApp.KIDS_MAX_VERSE_WORDS (12; EPIC names
+     no number, so <=12 words is the labelled limit),
+     NTApp.kidsNewCardBlock(textOrRef)/kidsVerseTooLong() for new-card
+     creation in kids bands, and NTApp.brokenStreakSuppressedForMinor() so
+     streak display can be suppressed while freezes still work in state.js.
+     Enforcement lives in views-memorize.js at grade/cloze/type-test/session.
    What IS delivered: NTApp.MINOR_BANDS, NTApp.setMinorBand()/minorBand()
    persisted as ui.minorBand (already whitelisted in state.js pickUiProgress:
    "none"|"6-9"|"10-12"|"13-17"), html[data-minor="<band>"] mirroring (plus
@@ -79,10 +85,10 @@ var MINOR_CSS = "@media screen{"
   + "body[data-minor=\"young\"] [data-va-pub-toggle]{display:none!important}}";
 
 NTApp.MINOR_BANDS = {
-  "none": { label: "Off", simpleHome: false, hideAdultSurfaces: false, listenDefault: false },
-  "6-9": { label: "Ages 6-9", simpleHome: true, hideAdultSurfaces: true, listenDefault: true },
-  "10-12": { label: "Ages 10-12", simpleHome: true, hideAdultSurfaces: true, listenDefault: false },
-  "13-17": { label: "Ages 13-17", simpleHome: false, hideAdultSurfaces: false, listenDefault: false }
+  "none": { label: "Off", simpleHome: false, hideAdultSurfaces: false, listenDefault: false, kidsShortVerses: false, suppressBrokenStreak: false },
+  "6-9": { label: "Ages 6-9", simpleHome: true, hideAdultSurfaces: true, listenDefault: true, kidsShortVerses: true, suppressBrokenStreak: true },
+  "10-12": { label: "Ages 10-12", simpleHome: true, hideAdultSurfaces: true, listenDefault: false, kidsShortVerses: true, suppressBrokenStreak: true },
+  "13-17": { label: "Ages 13-17", simpleHome: false, hideAdultSurfaces: false, listenDefault: false, kidsShortVerses: false, suppressBrokenStreak: false }
 };
 NTApp.MINOR_GUARDIAN_NOTE = MINOR_GUARDIAN_NOTE;
 
@@ -91,7 +97,7 @@ var minorWired = false;
 function minorUi() { NTApp.S = NTApp.S || {}; if (!NTApp.S.ui || typeof NTApp.S.ui !== "object") NTApp.S.ui = {}; return NTApp.S.ui; }
 function minorNormalize(band) { if (band === "off") return "none"; return (typeof band === "string" && NTApp.MINOR_BANDS.hasOwnProperty(band)) ? band : null; }
 function minorBand() { var ui = NTApp.S && NTApp.S.ui; var v = ui ? minorNormalize(ui.minorBand) : null; return v || "none"; }
-function minorSettings(band) { var b = (band === undefined) ? minorBand() : minorNormalize(band); if (!b) return null; var s = NTApp.MINOR_BANDS[b]; return { label: s.label, simpleHome: s.simpleHome, hideAdultSurfaces: s.hideAdultSurfaces, listenDefault: s.listenDefault }; }
+function minorSettings(band) { var b = (band === undefined) ? minorBand() : minorNormalize(band); if (!b) return null; var s = NTApp.MINOR_BANDS[b]; return { label: s.label, simpleHome: s.simpleHome, hideAdultSurfaces: s.hideAdultSurfaces, listenDefault: s.listenDefault, kidsShortVerses: !!s.kidsShortVerses, suppressBrokenStreak: !!s.suppressBrokenStreak }; }
 function minorDocEl() { return (typeof document !== "undefined" && document.documentElement) || null; }
 function minorEnsureStyle() {
   if (typeof document === "undefined" || !document.createElement) return;
@@ -287,6 +293,38 @@ function shareBlockedForMinor() {
   var b = minorBand();
   return b === "6-9" || b === "10-12";
 }
+/* US-108 remainder: kids modes (bands "6-9"/"10-12") limit NEW cards to short
+   verses and suppress broken-streak display. EPIC US-108 names no word limit,
+   so the labelled limit here is <=12 words (KIDS_MAX_VERSE_WORDS). Existing
+   cards and adult bands ("none"/"13-17") are unaffected; streak freezes in
+   state.js still work, only their display is suppressed in kids bands.
+   Callers (views-memorize.js) enforce this at new-card creation. */
+var KIDS_MAX_VERSE_WORDS = 12;
+function kidsIsMinorBand() { var s = minorSettings(); return !!(s && s.kidsShortVerses); }
+function brokenStreakSuppressedForMinor() { var s = minorSettings(); return !!(s && s.suppressBrokenStreak); }
+function kidsVerseWordCount(text) {
+  var t = String(text == null ? "" : text).trim();
+  return t ? t.split(/\s+/).filter(Boolean).length : 0;
+}
+function kidsResolveVerseText(textOrRef) {
+  var t = String(textOrRef == null ? "" : textOrRef).trim();
+  if (!t || !NTApp.parseRef || !NTApp.verseText) return t;
+  try {
+    var p = NTApp.parseRef(t);
+    if (p && p.book && p.v) { var v = NTApp.verseText(p.book, p.ch, p.v); if (v) return String(v); }
+  } catch (e) { /* plain verse text, not a ref */ }
+  return t;
+}
+function kidsVerseTooLong(textOrRef) {
+  return kidsIsMinorBand() && kidsVerseWordCount(kidsResolveVerseText(textOrRef)) > KIDS_MAX_VERSE_WORDS;
+}
+function minorT(key, fallback) { try { if (typeof NTApp.t === "function") { var v = NTApp.t(key); if (v && v !== key) return v; } } catch (e) { /* fall through to en fallback */ } return fallback; }
+function kidsNewCardBlock(textOrRef) {
+  if (!kidsIsMinorBand()) return "";
+  var n = kidsVerseWordCount(kidsResolveVerseText(textOrRef));
+  if (n <= KIDS_MAX_VERSE_WORDS) return "";
+  return minorT("minors.kidsNewCardBlockPre", "Kids mode: new cards are limited to short verses (") + KIDS_MAX_VERSE_WORDS + minorT("minors.kidsNewCardBlockMid", " words or fewer); this verse has ") + n + minorT("minors.kidsNewCardBlockSuffix", " words.");
+}
 var MINOR_CONSENT_KEY = "nt-atlas-minor-consent";
 var GUARDIAN_PIN_KEY = "nt-atlas-guardian-pin";
 var PIN_ALGO_SHA256 = "sha256";
@@ -383,6 +421,12 @@ NTApp.guardianSignalCount = function () { return minorSignalsList().length; };
 NTApp.tellGrownUpHtml = tellGrownUpHtml;
 NTApp.wireTellGrownUp = wireTellGrownUp;
 NTApp.shareBlockedForMinor = shareBlockedForMinor;
+NTApp.KIDS_MAX_VERSE_WORDS = KIDS_MAX_VERSE_WORDS;
+NTApp.isKidsMinorBand = kidsIsMinorBand;
+NTApp.brokenStreakSuppressedForMinor = brokenStreakSuppressedForMinor;
+NTApp.kidsVerseWordCount = kidsVerseWordCount;
+NTApp.kidsVerseTooLong = kidsVerseTooLong;
+NTApp.kidsNewCardBlock = kidsNewCardBlock;
 NTApp.minorBand = minorBand;
 NTApp.setMinorBand = setMinorBand;
 NTApp.minorSettings = minorSettings;

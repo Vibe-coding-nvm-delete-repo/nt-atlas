@@ -5,31 +5,26 @@ NTApp.BOOK_INDEX = {};
 NTApp.NAME_INDEX = {};
 NTApp.BOOKS.forEach(function (b) {
   NTApp.BOOK_INDEX[b.id] = b;
-  NTApp.NAME_INDEX[b.name.replace(/\s+/g, "").toLowerCase()] = b.id;
-});
+  NTApp.NAME_INDEX[b.name.replace(/\s+/g, "").toLowerCase()] = b.id; });
 /* Standard abbreviations used in the parallels table. */
 NTApp.NAME_INDEX.matt = "MAT";
 NTApp.NAME_INDEX.mrk = "MRK";
 NTApp.NAME_INDEX.luk = "LUK";
 NTApp.NAME_INDEX.jhn = "JHN";
 NTApp.NT_ORDER = NTApp.BOOKS.map(function (b) { return b.id; });
-
 var STORE_KEY = "nt-atlas-v2";
 var LEGACY_KEY = "nt-atlas-v1";
 function showSaveWarn() {
   if (typeof document === "undefined") return;
   var el = document.getElementById("saveWarn");
   if (el) el.style.display = "block";
-  NTApp.storeOK = false;
-}
+  NTApp.storeOK = false; }
 function readStore(key) {
   try {
     var raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) {
+    return raw ? JSON.parse(raw) : null; } catch (e) {
     showSaveWarn();
-    return null;
-  }
+    return null; }
 }
 function defaultTheme() {
   try {
@@ -486,11 +481,17 @@ NTApp.openBook = function (bookId, ch, verse) {
   if (verse) NTApp.highlightVerse(verse);
 };
 NTApp.highlightVerse = function (v) {
-  window.setTimeout(function () {
-    var el = document.querySelector("#chapterText .v[data-v='" + v + "']");
-    if (!el) return;
-    el.scrollIntoView({ block: "center" });
-    el.classList.add("vflash");
-    window.setTimeout(function () { el.classList.remove("vflash"); }, 2400);
-  }, 60);
-};
+  window.setTimeout(function () { var el = document.querySelector("#chapterText .v[data-v='" + v + "']"); if (!el) return; el.scrollIntoView({ block: "center" }); el.classList.add("vflash"); window.setTimeout(function () { el.classList.remove("vflash"); }, 2400); }, 60);
+}; /* US-109 co-read session: own storage key nt-atlas-coread-session + memory fallback (install-dismissal pattern in app.js), so it survives the pickUi whitelist stripping unknown ui keys on load. NTApp.startCoRead(book,ch,verse)/coReadSession()/coReadActive()/advanceCoReadTurn(nextVerse)/setCoReadAnswer(text)/coReadExitGated()/exitCoRead(pin)->Promise<boolean> (guardian PIN via minors checkGuardianPin/hasGuardianPin when set, else plain exit the caller labels honestly). Finished record is retained (active:false, completed:true) with both turn counts + promptAnswer. Guest session writes memory-only (no own-key write). */
+var COREAD_KEY = "nt-atlas-coread-session", coReadMem = null; function coReadTurns(r) { var t = { parent: 0, child: 0 }; if (r.turns && typeof r.turns === "object") { if (Number.isFinite(r.turns.parent)) t.parent = Math.max(0, Math.floor(r.turns.parent)); if (Number.isFinite(r.turns.child)) t.child = Math.max(0, Math.floor(r.turns.child)); } return t; } function coReadPos(v, d) { return Number.isInteger(v) && v >= 1 ? v : d; } function coReadText(v, n) { return typeof v === "string" ? v.slice(0, n) : ""; }
+function coReadNorm(r) { if (!r || typeof r !== "object") return null; return { active: r.active === true, completed: r.completed === true, book: typeof r.book === "string" ? r.book : null, ch: coReadPos(r.ch, null), verse: coReadPos(r.verse, 1), turn: r.turn === "child" ? "child" : "parent", turns: coReadTurns(r), prompt: coReadText(r.prompt, 200), promptAnswer: coReadText(r.promptAnswer, 500), startedAt: +r.startedAt || 0, updatedAt: +r.updatedAt || 0 }; }
+function coReadRead() { var guest = typeof NTApp.isGuestSession === "function" && !!NTApp.isGuestSession(); var r = null; if (!guest) { try { var raw = localStorage.getItem(COREAD_KEY); if (raw) r = JSON.parse(raw); } catch (e) { /* memory fallback */ } } var n = guest ? coReadNorm(coReadMem) : (coReadNorm(r) || coReadNorm(coReadMem)); if (n) coReadMem = n; return n; }
+function coReadWrite(r) { var n = coReadNorm(r); if (!n) return null; coReadMem = n; if (!guestSnapFull) { try { localStorage.setItem(COREAD_KEY, JSON.stringify(n)); } catch (e) { /* memory fallback keeps this session */ } } return n; }
+NTApp.coReadSession = function () { return coReadRead(); };
+NTApp.coReadActive = function () { var r = coReadRead(); return !!(r && r.active); };
+NTApp.coReadExitGated = function () { return typeof NTApp.hasGuardianPin === "function" && !!NTApp.hasGuardianPin(); };
+NTApp.startCoRead = function (book, ch, verse) { return coReadWrite({ active: true, completed: false, book: typeof book === "string" ? book : null, ch: Number.isInteger(ch) && ch >= 1 ? ch : null, verse: Number.isInteger(verse) && verse >= 1 ? verse : 1, turn: "parent", turns: { parent: 0, child: 0 }, prompt: "In your own words: what stood out in these verses?", promptAnswer: "", startedAt: Date.now(), updatedAt: Date.now() }); };
+NTApp.advanceCoReadTurn = function (nextVerse) { var r = coReadRead(); if (!r || !r.active) return null; var cur = r.turn === "child" ? "child" : "parent"; r.turns[cur]++; r.turn = cur === "parent" ? "child" : "parent"; if (Number.isInteger(nextVerse) && nextVerse >= 1) r.verse = nextVerse; r.updatedAt = Date.now(); return coReadWrite(r); };
+NTApp.setCoReadAnswer = function (text) { var r = coReadRead(); if (!r) return null; r.promptAnswer = String(text || "").trim().slice(0, 500); r.updatedAt = Date.now(); return coReadWrite(r); };
+function coReadFinish() { var r = coReadRead(); if (!r || !r.active) return false; r.active = false; r.completed = true; r.updatedAt = Date.now(); coReadWrite(r); return true; }
+NTApp.exitCoRead = function (pin) { var r = coReadRead(); if (!r || !r.active) return Promise.resolve(false); if (!NTApp.coReadExitGated() || typeof NTApp.checkGuardianPin !== "function") return Promise.resolve(coReadFinish()); return NTApp.checkGuardianPin(pin).then(function (ok) { return ok ? coReadFinish() : false; }, function () { return false; }); };

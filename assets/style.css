@@ -357,6 +357,7 @@ mark{background:var(--mark);color:inherit;border-radius:3px;padding:0 1px}
 [data-art="off"] .chapter-head{display:none !important}
 .chapter-head{max-width:240px;margin:8px auto}
 #encPass,#encPassImport{min-height:44px;font-size:16px}
+input[type=password]{min-height:44px;padding:10px 12px;font-size:16px;border:1px solid var(--line-strong);border-radius:var(--radius);background:var(--card);color:var(--foreground)}
 input[type=file]{max-width:100%}
 #cmpA,#cmpB{max-width:100%;box-sizing:border-box}
 .flagged-card{display:block;background:var(--card);border:2px solid var(--border);border-radius:12px;padding:12px;margin:6px 0}

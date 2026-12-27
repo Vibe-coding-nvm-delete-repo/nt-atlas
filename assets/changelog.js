@@ -37,12 +37,16 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
 
 /* Newest first. Wave numbers descend 11 -> 1; `date` carries the same
    honest wave label as `version` rather than an invented calendar date. */
-var CHANGELOG_ENTRIES = [
-  {
+var CHANGELOG_ENTRIES = [ {
+    id: "wave-37", version: "Co-reading, kids limits & guardian tools", date: "Wave 37",
+    bullets: [
+      "Kids modes gain short-verse limits for new cards (12 words or fewer in the younger bands) and a calmer streak experience, and a co-read mode lets a grown-up and a child take turns reading verse by verse with a typed discussion prompt and PIN-gated exit.",
+      "New arrivals get a dismissible orientation bar when they land mid-chapter, and if saving is blocked by the browser the app says so plainly instead of pretending.",
+      "Guardians get consent recording, PIN setting and PIN-gated withdrawal in Missing; shared verse links use clean book/chapter URLs on prerender pages, and import previews note where the bundled wording differs from familiar KJV phrasing (John 3:16 and friends)." ]
+  }, {
     id: "wave-36", version: "Auto-advance, templates & install prompt", date: "Wave 36",
     bullets: [
-      "Memorize gains an optional auto-advance pause (3, 5 or 8 seconds after the first-words cue; off by default), deck exports can carry your memory hooks and image cues, and study packets can be saved as reusable templates.",
-      "Every stored preference now says whether it applies to this profile or the whole device, the favourites empty state gets its illustration, and the install offer appears once after your first finished chapter — dismissing it pauses offers for 30 days."
+      "Memorize gains an optional auto-advance pause (3, 5 or 8 seconds after the first-words cue; off by default), deck exports can carry your memory hooks and image cues, and study packets can be saved as reusable templates.", "Every stored preference now says whether it applies to this profile or the whole device, the favourites empty state gets its illustration, and the install offer appears once after your first finished chapter — dismissing it pauses offers for 30 days."
     ]
   },
   { id: "wave-35", version: "Missing & Memorize in Spanish", date: "Wave 35",

@@ -27,14 +27,14 @@
    NTApp.closeMigration, NTApp.isMigrationOpen, NTApp.wireMigration,
    NTApp.migrationPanelHtml, NTApp.webdavSettings,
    NTApp.saveWebdavSettings, NTApp.webdavSyncNow, NTApp.webdavPending,
-   NTApp.webdavRetry, NTApp.discardWebdavPending. */
+   NTApp.webdavRetry, NTApp.discardWebdavPending. US-133 wording notes: NTApp.wordingNoteHtml, NTApp.migrationWordingNotesHtml. */
 window.NTApp = window.NTApp || {};
 
 var MIG_CSS = "#migrationBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9100}"
   + "#migrationSheet{position:fixed;left:0;right:0;bottom:0;z-index:9101;max-height:82vh;overflow:auto;padding:14px 16px calc(18px + env(safe-area-inset-bottom,0px));background:var(--card,#fff);color:var(--ink,#161617);border-top:1px solid var(--line,#e6e6ea);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25)}"
   + "#migrationSheet textarea{width:100%;box-sizing:border-box;min-height:96px;font:inherit;font-size:1.05rem;padding:10px;margin:8px 0}"
   + "#migrationSheet .migration-act{min-height:48px;padding:10px 16px;margin:2px 6px 2px 0;font:inherit;font-size:1.05rem;cursor:pointer}"
-  + "#migrationSheet .migration-invalid{word-break:break-word}"
+  + "#migrationSheet .migration-invalid{word-break:break-word}" + "#migrationSheet .migration-wording{border-left:3px solid currentColor;padding-left:8px}"
   + "#migrationSheet[hidden],#migrationBackdrop[hidden]{display:none!important}"
   + "@media print{#migrationSheet,#migrationBackdrop{display:none!important}}";
 var MIG_MAX_TOKENS = 5000;
@@ -247,6 +247,17 @@ function migImportParsed(parsed) {
 function migImportRefList(text) {
   return migImportParsed(migParseRefList(text));
 }
+function migWordingNoteHtml(p) {
+  var entries = NTApp.COMPARE_DIFFS && NTApp.COMPARE_DIFFS[p.book + "|" + p.ch + "|" + p.v];
+  if (!entries || !entries.length) return "";
+  if (typeof NTApp.verseExists === "function") { try { if (!NTApp.verseExists(p.book, p.ch, p.v)) return ""; } catch (e) { return ""; } }
+  var pairs = entries.map(function (e) { return "BSB \u201C" + migEsc(e.bsbText) + "\u201D vs KJV \u201C" + migEsc(e.kjvText) + "\u201D (" + migEsc(e.kind) + ")"; }).join("; ");
+  var lic = NTApp.COMPARE_LICENCES, src = lic ? migEsc(lic.BSB) + "; " + migEsc(lic.KJV) : "bundled BSB/KJV compare pilot";
+  return "<p class='migration-wording muted'><strong>Wording note \u2014 " + migEsc(migRefLabel(p)) + " (BSB vs common KJV wording):</strong> the BSB wording here differs from the familiar KJV wording you may have memorised: " + pairs + ". Same reference, different translation wording \u2014 no ESV/NIV text is reproduced here. Source: " + src + " (translations-compare.js).</p>";
+}
+function migWordingNotesHtml(parsed) {
+  var out = "", seen = {}; ((parsed && parsed.refs) || []).forEach(function (p) { var k = p.book + "|" + p.ch + "|" + p.v; if (seen[k]) return; seen[k] = true; out += migWordingNoteHtml(p); }); return out;
+}
 function migPreviewHtml(parsed) {
   var sample = parsed.invalid.slice(0, 8);
   var extra = parsed.invalid.length > sample.length ? " and " + (parsed.invalid.length - sample.length) + " more" : "";
@@ -254,7 +265,7 @@ function migPreviewHtml(parsed) {
     ", <strong>" + parsed.chapters.length + "</strong> chapter reference" + (parsed.chapters.length === 1 ? "" : "s") +
     ", <strong>" + parsed.invalid.length + "</strong> not recognised.</p>" +
     (parsed.chapters.length ? "<p class='muted'>Chapter references are preview-only here: they are counted above, but importing does not import or star them and does not mark them read — only verse references are imported.</p>" : "") +
-    (sample.length ? "<p class='migration-invalid muted'>Not recognised: " + sample.map(migEsc).join(", ") + extra + "</p>" : "");
+    (sample.length ? "<p class='migration-invalid muted'>Not recognised: " + sample.map(migEsc).join(", ") + extra + "</p>" : "") + migWordingNotesHtml(parsed);
 }
 function migPanelHtml() {
   return "<div class='row' style='align-items:center;justify-content:space-between;flex-wrap:nowrap'>" +
@@ -468,6 +479,7 @@ NTApp.webdavPending = wdPendingList; NTApp.webdavRetry = wdSyncNow; NTApp.discar
 NTApp.parseRefList = migParseRefList;
 NTApp.importRefList = migImportRefList;
 NTApp.migrationPanelHtml = migPanelHtml;
+NTApp.wordingNoteHtml = function (book, ch, v) { return migWordingNoteHtml({ book: book, ch: ch, v: v }); }; NTApp.migrationWordingNotesHtml = migWordingNotesHtml;
 NTApp.openMigration = migOpen;
 NTApp.closeMigration = function () { migClose(true); };
 NTApp.isMigrationOpen = migIsOpen;
