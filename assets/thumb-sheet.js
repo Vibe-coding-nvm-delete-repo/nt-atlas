@@ -259,7 +259,7 @@ function thumbToggleSheet() {
 }
 function thumbForeignDialogOpen() {
   if (document.querySelector && document.querySelector(".shortcuts-dialog")) return true;
-  var sels = ["[data-va-sheet]", "#comfortSheet", "#presenterSheet", "#welcomeSheet"];
+  var sels = ["[data-va-sheet]", "#comfortSheet", "#presenterSheet", "#welcomeSheet", "#discussionSheet", "#kidsSheet", "#audioExtrasPanel"];
   for (var i = 0; i < sels.length; i++) {
     var el = document.querySelector && document.querySelector(sels[i]);
     if (el && !el.hidden) return true;

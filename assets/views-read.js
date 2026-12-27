@@ -481,11 +481,11 @@ NTApp.renderRead = function () {
   NTApp.markVisited(NTApp.state.book, NTApp.state.ch); NTApp.recordActivity(); NTApp.pushRecent(NTApp.state.book, NTApp.state.ch);
   if (NTApp.updateOverallProgress) NTApp.updateOverallProgress(); var el = document.getElementById("view-read");
   var book = NTApp.bookById(NTApp.state.book); var chs = NTApp.chapterCount(NTApp.state.book); el.innerHTML = "<h2 tabindex='-1'>Read: " + NTApp.esc(book.name) + " " + NTApp.state.ch + "</h2>" +
-    chapterControls(book, chs) + navRow() + chapProgHtml() + miniBarHtml() + chapterIntroCard(book) + (NTApp.verseNotesCard ? NTApp.verseNotesCard() : "") + findBarHtml() + chapterTextCard() +
+    chapterControls(book, chs) + navRow() + chapProgHtml() + miniBarHtml() + chapterIntroCard(book) + (NTApp.verseNotesCard ? NTApp.verseNotesCard() : "") + findBarHtml() + chapterTextCard() + (NTApp.chapterQuizHtml ? NTApp.chapterQuizHtml() : "") +
     (NTApp.contextCardHtml ? NTApp.contextCardHtml(book) : "") + chNotesCard() +
     "<div class='two'>" + aboutCard(book) + scholarsCard(book) + "</div>" +
     keyVerseCard(book) + starredCard() + nextTeaserCard() + bottomBarHtml();
-  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); wireVerseActions(el); wireRulerBtn(el); wireEasyReadBtn(el); wireBrailleBtn(el); wireCompareBtn(el); wirePrintControls(el); NTApp.restoreResume(); updateChapProgress(); updateMiniBar();
+  if (NTApp.applyUiPrefs) NTApp.applyUiPrefs(); wireRead(el, book); wireVerseActions(el); wireRulerBtn(el); wireEasyReadBtn(el); wireBrailleBtn(el); wireCompareBtn(el); wirePrintControls(el); if (NTApp.wireChapterQuiz) NTApp.wireChapterQuiz(el); NTApp.restoreResume(); updateChapProgress(); updateMiniBar();
 };
 /* US-237: wake lock while listening + resume sync on foreground return. */
 var wlSentinel = null, wlGen = 0;

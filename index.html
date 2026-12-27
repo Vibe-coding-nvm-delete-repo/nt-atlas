@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
-<a class="skip" href="#main">Skip to content</a>
+<a class="skip" href="#main" data-i18n="skip.content">Skip to content</a>
 <a class="skip skip-nav" href="#chapterText">Skip to chapter text</a>
 <a class="skip skip-nav" href="#verseNotesCard">Skip to notes</a>
 <a class="skip skip-nav" href="#bookSel">Skip to controls</a>
@@ -26,8 +26,8 @@
 <noscript><div class="card" style="margin:12px"><h2>This reader needs JavaScript</h2><p>NT Atlas runs entirely in your browser, so it cannot show the text without JavaScript. Please enable JavaScript and reload — or open a plain-text Bible at a local library or bookshop. The app sends no data anywhere and works fully offline once loaded.</p></div></noscript>
 <header>
   <div class="hrow">
-    <h1><span class="brandmark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5C4.5 3 7 3 9.5 4.5v15c-2.5-1.5-5-1.5-7.5 0z"/><path d="M22 4.5C19.5 3 17 3 14.5 4.5v15c2.5-1.5 5-1.5 7.5 0z"/><path d="M9.5 4.5v15"/><path d="M14.5 4.5v15"/></svg></span>New Testament Atlas</h1>
-    <span class="sub">All 27 books, visualized</span>
+    <h1><span class="brandmark" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5C4.5 3 7 3 9.5 4.5v15c-2.5-1.5-5-1.5-7.5 0z"/><path d="M22 4.5C19.5 3 17 3 14.5 4.5v15c2.5-1.5 5-1.5 7.5 0z"/><path d="M9.5 4.5v15"/><path d="M14.5 4.5v15"/></svg></span><span data-i18n="brand.title">New Testament Atlas</span></h1>
+    <span class="sub" data-i18n="brand.tagline">All 27 books, visualized</span>
     <span class="spacer"></span>
     <span class="op" id="overallProgress" role="img" aria-label="0 of 260 chapters completed (0%)" title="Chapters completed: opened in the reader or marked read"><span class="op-track"><span class="op-fill"></span></span><span class="op-pct">0%</span></span>
     <button class="iconbtn" id="themeBtn" type="button" aria-label="Switch to dark theme"></button>
@@ -95,6 +95,8 @@
 <script defer src="assets/diagnostics.js"></script>
 <script defer src="assets/comfort.js"></script>
 <script defer src="assets/verse-card.js"></script>
+<script defer src="assets/i18n.js"></script>
+<script defer src="assets/kids-print.js"></script>
 <script defer src="assets/presenter.js"></script>
 <script defer src="assets/welcome.js"></script>
 <script defer src="assets/translation-links.js"></script>
@@ -102,6 +104,8 @@
 <script defer src="assets/views-timeline.js"></script>
 <script defer src="assets/views-read.js"></script>
 <script defer src="assets/translations-compare.js"></script>
+<script defer src="assets/chapter-quiz.js"></script>
+<script defer src="assets/discussion.js"></script>
 <script defer src="assets/verse-notes-gospels.js"></script>
 <script defer src="assets/verse-notes-acts.js"></script>
 <script defer src="assets/verse-notes-paul.js"></script>
@@ -172,6 +176,7 @@
 <script defer src="assets/views-trails.js"></script>
 <script defer src="assets/views-terms.js"></script>
 <script defer src="assets/shortcuts.js"></script>
+<script defer src="assets/audio-extras.js"></script>
 <script defer src="assets/app.js"></script>
 </body>
 </html>

@@ -63,9 +63,11 @@
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 html{-webkit-text-size-adjust:100%;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
+html[dir="rtl"]{overflow-x:hidden}
+html[dir="rtl"] nav.tabs{-webkit-mask-image:linear-gradient(to left,#000 94%,transparent);mask-image:linear-gradient(to left,#000 94%,transparent)}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font-ui);line-height:1.55;-webkit-font-smoothing:antialiased}
-.skip{position:absolute;left:-9999px;top:0;background:var(--accent);color:#fff;padding:10px 16px;border-radius:0 0 12px 0;z-index:60;min-height:var(--tap);display:inline-flex;align-items:center}
-.skip:focus{left:0}
+.skip{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;top:0;background:var(--accent);color:#fff;padding:10px 16px;border-radius:0 0 12px 0;z-index:60;min-height:var(--tap);display:inline-flex;align-items:center}
+.skip:focus{width:auto;height:auto;overflow:visible;clip:auto;clip-path:none;white-space:normal}
 .sr-gen{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 header{position:sticky;top:0;z-index:20;background:var(--header-bg);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border-bottom:1px solid var(--line);padding:calc(10px + env(safe-area-inset-top,0px)) 16px 8px}
 .hrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1180px;margin:0 auto}

@@ -1,9 +1,8 @@
 "use strict";
 /* Memorize view: spaced-repetition flashcards (due cards first), type-the-verse test, book quizzes, Greek glossary, hooks, journal. */
 window.NTApp = window.NTApp || {};
-/* Sidecar stores (state.js cards only hold due/ef/rep/gap, so these live in dedicated keys):
-   nt-atlas-mnemonics {ref: "hook text"}; nt-atlas-leech {ref: {fails, suspended, hintFirst, split}};
-   nt-atlas-cloze {ref: "blanked phrase"}; nt-atlas-mem-prefs {mode}. Parsed safely; corrupt data falls back to {}. */
+/* Sidecar stores (state.js cards only hold due/ef/rep/gap, so these live in dedicated keys): nt-atlas-mnemonics {ref: "hook text"}; nt-atlas-leech {ref: {fails, suspended, hintFirst, split}};
+   nt-atlas-cloze {ref: "blanked phrase"}; nt-atlas-mem-prefs {mode}. Parsed safely; corrupt data falls back to {}. Card tags differ: S.cards[ref].tags (comma-separated string) survives normalizeStore because pickCards copies card objects whole and validCard only checks due/ef/rep/gap. */
 var MZ_MNEM_KEY = "nt-atlas-mnemonics", MZ_LEECH_KEY = "nt-atlas-leech", MZ_CLOZE_KEY = "nt-atlas-cloze", MZ_PREF_KEY = "nt-atlas-mem-prefs", mzCache = {};
 function mzSideGet(k) {
   if (mzCache[k]) return mzCache[k];
@@ -57,17 +56,16 @@ function mzGradeButtonsHtml(ref) {
 }
 function mzVerseText(ref) { var p = NTApp.parseRef(ref); return p ? NTApp.verseText(p.book, p.ch, p.v) : ""; }
 function mzRecallHint(ref) {
-  var parts = [], note = mzSideGet(MZ_MNEM_KEY)[ref];
-  if (note) parts.push("Hook: " + note);
-  var le = mzLeechEntry(ref); if (le.hintFirst || le.split) parts.push((le.split ? "Split, first chunk: " : "First words: ") + mzVerseText(ref).split(/\s+/).slice(0, le.split ? 4 : 3).join(" "));
-  return parts.join(" ");
+  var parts = [], note = mzSideGet(MZ_MNEM_KEY)[ref]; if (note) parts.push("Hook: " + note);
+  var le = mzLeechEntry(ref); if (le.hintFirst || le.split) parts.push((le.split ? "Split, first chunk: " : "First words: ") + mzVerseText(ref).split(/\s+/).slice(0, le.split ? 4 : 3).join(" ")); return parts.join(" ");
 }
 function mzChunkText(text) { var w = String(text || "").split(/\s+/).filter(Boolean), out = []; for (var i = 0; i < w.length; i += 4) out.push(w.slice(i, i + 4).join(" ")); return out.join(" / "); }
 function mzMetaFor(ref) {
   var c = NTApp.cardFor(ref), le = mzLeechEntry(ref);
   var flag = mzIsLeech(ref) ? "Leech: failed " + le.fails + " times in a row - see the leech list below to suspend, split, or hint first. " : "";
   var base = flag + (c.rep ? "Streak: " + c.rep + " - after a Good grade, next wait about " + (c.gap || 0) + " day(s)." : "New card. Recall it first, then grade yourself honestly.");
-  if (NTApp.state.cardShown) return base;
+  var tg = mzCardTags(ref); if (tg.length) base += " Tag: " + tg.join(", ") + ".";
+  if (NTApp.state.cardShown) { var ac = mzAcronymHint(ref); return base + (ac ? " " + ac : ""); }
   if (NTApp.state.cardMode === "cloze" && NTApp.state.clozeHint) return "Missing phrase: " + mzClozePhrase(ref, mzVerseText(ref)) + " | " + base;
   var hint = mzRecallHint(ref); return hint ? hint + " | " + base : base;
 }
@@ -91,15 +89,12 @@ function mzClozePhrase(ref, text) { var s = mzSideGet(MZ_CLOZE_KEY)[ref]; return
 function mzBlanked(text, ph) { if (!ph) return text; var i = text.indexOf(ph); if (i === 0) i = text.indexOf(ph, 1); return i < 0 ? text : text.slice(0, i) + "_____" + text.slice(i + ph.length); }
 function mzNormalizePhrase(text, entered) { var t = String(entered || "").trim(); if (!t) return mzAutoPhrase(text); var lo = text.toLowerCase(), q = t.toLowerCase(), i = lo.indexOf(q); if (i === 0) i = lo.indexOf(q, 1); return i > 0 ? text.slice(i, i + t.length) : mzAutoPhrase(text); }
 function mzPracticeRef(refs) {
-  var want = NTApp.state.modeRef || null;
-  if (want && refs.indexOf(want) >= 0 && !mzIsSuspended(want)) return want;
-  if (NTApp.state.cardMode === "cloze") return mzFavRefs().filter(function (r) { return !mzIsSuspended(r); })[0] || null;
-  return null;
+  var want = NTApp.state.modeRef || null; if (want && refs.indexOf(want) >= 0 && !mzIsSuspended(want)) return want;
+  if (NTApp.state.cardMode === "cloze") return mzFavRefs().filter(function (r) { return !mzIsSuspended(r); })[0] || null; return null;
 }
 function mzStubbornRefs(refs) { return refs.filter(function (r) { return mzIsLeech(r); }).sort(function (a, b) { return mzLeechEntry(b).fails - mzLeechEntry(a).fails; }); }
 function mzStubbornAction(act, ref) {
-  var a = mzSideGet(MZ_LEECH_KEY), e = mzLeechEntry(ref);
-  if (act === "suspend") e.suspended = true; else if (act === "resume") e.suspended = false; else if (act === "hint") e.hintFirst = true; else if (act === "split") e.split = !e.split;
+  var a = mzSideGet(MZ_LEECH_KEY), e = mzLeechEntry(ref); if (act === "suspend") e.suspended = true; else if (act === "resume") e.suspended = false; else if (act === "hint") e.hintFirst = true; else if (act === "split") e.split = !e.split;
   a[ref] = e; mzSideSet(MZ_LEECH_KEY, a); NTApp.state._restoreScroll = true; NTApp.renderMemorize();
 }
 function mzStubbornHtml(refs) {
@@ -126,16 +121,26 @@ function mzWireCloze(el) {
 }
 function mzSetCardMode(mode) { NTApp.state.cardMode = mode; mzSetPrefMode(mode); NTApp.state.modeRef = null; NTApp.state.cardShown = false; NTApp.state.clozeHint = false; NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }
 function mzSetMnemonic(ref, text) { var a = mzSideGet(MZ_MNEM_KEY), t = String(text || "").trim(); if (t) a[ref] = t.slice(0, 500); else delete a[ref]; mzSideSet(MZ_MNEM_KEY, a); }
-function mzWireCardTools(el, getRef, refresh) {
-  var modeEl = el.querySelector("#fcMode"); if (modeEl) modeEl.value = NTApp.state.cardMode || "forward";
-  if (modeEl) modeEl.addEventListener("change", function () { mzSetCardMode(modeEl.value); });
+function mzCardTags(ref) { return String((NTApp.cardFor(ref) || {}).tags || "").split(",").map(function (x) { return x.trim().slice(0, 60); }).filter(Boolean); }
+function mzAllTags(refs) { var seen = {}, out = []; (refs || []).forEach(function (r) { mzCardTags(r).forEach(function (t) { if (!seen[t]) { seen[t] = 1; out.push(t); } }); }); return out.sort(); }
+function mzSetTag(ref, text) { var c = NTApp.cardFor(ref), t = String(text || "").split(",").map(function (x) { return x.trim().slice(0, 60); }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).join(", "); if (t) c.tags = t; else delete c.tags; NTApp.persist(); if (NTApp.toast && NTApp.storeOK === false) NTApp.toast("Tag not saved - storage unavailable."); }
+function mzTagOk(ref) { var want = NTApp.state.cardTag || ""; return !want || mzCardTags(ref).indexOf(want) >= 0; }
+function mzAcronym(text) { var stop = { the:1,a:1,an:1,and:1,or:1,of:1,to:1,in:1,on:1,for:1,with:1,by:1,at:1,from:1,is:1,are:1,was:1,were:1,be:1,it:1,its:1,his:1,her:1,their:1,he:1,she:1,they:1,i:1,you:1,we:1,my:1,me:1,that:1,this:1,not:1,no:1,as:1,but:1,if:1,then:1,so:1,into:1,over:1 }, words = String(text || "").split(/\s+/).map(function (w) { return w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ""); }).filter(Boolean), pick = words.filter(function (w) { return !stop[w.toLowerCase()]; }); if (!pick.length) pick = words; return pick.slice(0, 24).map(function (w) { return w.charAt(0).toUpperCase(); }).join(""); }
+function mzAcronymHint(ref) { var a = mzAcronym(mzVerseText(ref)); return a.length > 1 ? "Generated memory aid - first letters: " + a + " (a generated hook, not part of the verse)." : ""; }
+function mzWireTagFilter(el, refs, refresh) { var tagSel = el.querySelector("#fcTagFilter"); if (tagSel) { var cur = NTApp.state.cardTag || "", opts = mzAllTags(refs); tagSel.innerHTML = "<option value=''>All tags</option>" + opts.map(function (t) { return "<option" + (t === cur ? " selected" : "") + ">" + NTApp.esc(t) + "</option>"; }).join(""); if (cur && opts.indexOf(cur) < 0) { NTApp.state.cardTag = ""; tagSel.value = ""; } tagSel.addEventListener("change", function () { NTApp.state.cardTag = tagSel.value || ""; NTApp.state.cardShown = false; refresh(); }); } }
+function mzWireCardTools(el, getRef, refresh, refs) {
+  var modeEl = el.querySelector("#fcMode"); if (modeEl) modeEl.value = NTApp.state.cardMode || "forward"; if (modeEl) modeEl.addEventListener("change", function () { mzSetCardMode(modeEl.value); });
+  mzWireTagFilter(el, refs, refresh);
+  var tagBtn = el.querySelector("#fcTagBtn"), tagEdit = el.querySelector("#fcTagEdit"), tagIn = el.querySelector("#fcTagIn");
+  if (tagBtn) tagBtn.addEventListener("click", function () { var ref = getRef(); if (!ref || !tagEdit) return; tagEdit.hidden = false; tagIn.value = mzCardTags(ref).join(", "); tagIn.focus(); tagIn.select(); });
+  function saveTag() { var ref = getRef(); if (!ref || !tagIn) return; mzSetTag(ref, tagIn.value); NTApp.state._restoreScroll = true; NTApp.renderMemorize(); }
+  var tagSave = el.querySelector("#fcTagSave"); if (tagSave) tagSave.addEventListener("click", saveTag);
+  if (tagIn) tagIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveTag(); } });
   el.querySelector("#fcMnemBtn").addEventListener("click", function () { var ref = getRef(); if (!ref) return; var entered = window.prompt("Mnemonic / why it matters for " + ref + " (shown on the recall side only):", mzSideGet(MZ_MNEM_KEY)[ref] || ""); if (entered === null) return; mzSetMnemonic(ref, entered); NTApp.state._restoreScroll = true; NTApp.renderMemorize(); });
   el.querySelector("#fcHintBtn").addEventListener("click", function () { NTApp.state.clozeHint = !NTApp.state.clozeHint; this.setAttribute("aria-pressed", String(!!NTApp.state.clozeHint)); refresh(); var hb = el.querySelector("#fcHintBtn"); if (hb) hb.focus(); });
 }
 function dueCards(refs) { var now = Date.now(); return refs.map(function (r) { return { ref: r, due: NTApp.cardFor(r).due || 0 }; }).filter(function (x) { return x.due <= now && !mzIsSuspended(x.ref); }).sort(function (a, b) { return a.due - b.due; }).map(function (x) { return x.ref; }); }
-function deckStats(refs) {
-  return { due: dueCards(refs).length, mastered: refs.filter(function (r) { return (NTApp.cardFor(r).rep || 0) >= 3; }).length, total: refs.length };
-}
+function deckStats(refs) { return { due: dueCards(refs).length, mastered: refs.filter(function (r) { return (NTApp.cardFor(r).rep || 0) >= 3; }).length, total: refs.length }; }
 function mzGapDays() { /* days since last activity day before today; 0 if none */
   var tk = NTApp.todayKey(), days = (NTApp.S.activityDays || []).filter(function (d) { return d < tk; }).sort(); if (!days.length) return 0;
   var p = days[days.length - 1].split("-"), t = tk.split("-");
@@ -226,8 +231,8 @@ function doneTodayText(refs) {
 }
 function flashCardHtml() {
   return "<div class='card flash'><div class='ref' id='fcRef'>Card</div>" +
-    "<div class='txt' id='fcTxt'>Press start.</div><div id='fcBtns'></div>" +
-    "<p class='row'><label>Card type <select id='fcMode' aria-label='Card type'><option value='forward'>Forward (reference to verse)</option><option value='reverse'>Reverse (verse to reference)</option><option value='cloze'>Cloze (blanked verse)</option></select></label> <button type='button' class='btn tonal' id='fcMnemBtn'>Edit hook</button> <button type='button' class='btn tonal' id='fcHintBtn'>Cloze hint</button></p>" +
+    "<div class='txt' id='fcTxt'>Press start.</div><div id='fcBtns'></div>" + "<p class='row'><label>Session tag <select id='fcTagFilter' aria-label='Filter session by tag'><option value=''>All tags</option></select></label></p>" +
+    "<p class='row'><label>Card type <select id='fcMode' aria-label='Card type'><option value='forward'>Forward (reference to verse)</option><option value='reverse'>Reverse (verse to reference)</option><option value='cloze'>Cloze (blanked verse)</option></select></label> <button type='button' class='btn tonal' id='fcMnemBtn'>Edit hook</button> <button type='button' class='btn tonal' id='fcHintBtn'>Cloze hint</button> <button type='button' class='btn tonal' id='fcTagBtn'>Tag</button> <span id='fcTagEdit' hidden><input type='text' id='fcTagIn' aria-label='Card tags, comma separated' placeholder='e.g. Sermon, Kids' maxlength='120'> <button type='button' class='btn' id='fcTagSave'>Save tag</button></span> <span id='fcTagCur' class='muted'></span></p>" +
     "<p class='muted' id='fcMeta' aria-live='polite'></p></div>";
 }
 function typeTestHtml() {
@@ -283,11 +288,7 @@ NTApp.renderMemorize = function () {
   if (NTApp.state._restoreScroll) { window.scrollTo(0, sy); NTApp.state._restoreScroll = false; }
 };
 function weakestCard(refs) {
-  return refs.filter(function (r) { return !mzIsSuspended(r); }).sort(function (a, b) {
-    var ca = NTApp.cardFor(a); var cb = NTApp.cardFor(b);
-    if ((ca.rep || 0) !== (cb.rep || 0)) return (ca.rep || 0) - (cb.rep || 0);
-    return (ca.due || 0) - (cb.due || 0);
-  })[0] || null;
+  return refs.filter(function (r) { return !mzIsSuspended(r); }).sort(function (a, b) { var ca = NTApp.cardFor(a), cb = NTApp.cardFor(b); if ((ca.rep || 0) !== (cb.rep || 0)) return (ca.rep || 0) - (cb.rep || 0); return (ca.due || 0) - (cb.due || 0); })[0] || null;
 }
 function nextDueText(refs) {
   var dues = refs.filter(function (r) { return !mzIsSuspended(r); }).map(function (r) { return NTApp.cardFor(r).due || 0; }).filter(function (d) { return d > Date.now(); });
@@ -307,9 +308,8 @@ function wireFlashcards(el, refs) {
     if (rq.length && !NTApp.atReviewLimit()) return rq[0];
     var pr = mzPracticeRef(refs);
     if (mzPracticeOk(pr)) return pr;
-    var due = sessionDue(refs);
-    if (due.length) return due[0];
-    if (NTApp.state.reviewAnyway && !NTApp.atReviewLimit()) return capNewCards([weakestCard(refs)].filter(Boolean))[0] || null;
+    var due = sessionDue(refs).filter(mzTagOk); if (due.length) return due[0];
+    if (NTApp.state.reviewAnyway && !NTApp.atReviewLimit()) return capNewCards([weakestCard(refs.filter(mzTagOk))].filter(Boolean))[0] || null;
     return null;
   }
   function show() {
@@ -331,7 +331,7 @@ function wireFlashcards(el, refs) {
       });
       return;
     }
-    refEl.textContent = mzRefLabel(ref);
+    refEl.textContent = mzRefLabel(ref); var tcEl = el.querySelector("#fcTagCur"); if (tcEl) tcEl.textContent = mzCardTags(ref).length ? "Tag: " + mzCardTags(ref).join(", ") : "";
     txtEl.textContent = mzPromptText(ref);
     metaEl.textContent = mzMetaFor(ref);
     if (NTApp.state.cardShown) {
@@ -357,7 +357,7 @@ function wireFlashcards(el, refs) {
     }
   }
   show();
-  mzWireCardTools(el, currentRef, show);
+  mzWireCardTools(el, currentRef, show, refs);
   if (NTApp.updateBadges) NTApp.updateBadges();
 }
 function mzTypeBlocked(ref, card, pct) { if (pct >= 80 && mzIsSuspended(ref)) return "That verse is suspended in Stubborn verses, so it was not graded."; if (pct >= 80 && NTApp.atReviewLimit()) return "Done for today - you have reached today's review limit, so it was not graded."; if (pct >= 80 && !card.rep && NTApp.atNewLimit() && NTApp.todayNewRefs().indexOf(ref) < 0) return "Done for today - you have reached today's new-card limit, so it was not graded."; return ""; }
