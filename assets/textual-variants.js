@@ -9,7 +9,10 @@
    t = short title; w = what differs between manuscripts, in plain words; r = refs ("Book Ch:V"
    or "Book Ch:V-V") whose endpoints resolve in nt-data.js (for a verse BSB leaves out, r cites
    the verses bracketing it).
-   NTApp.variantHtml(book, ch, v) returns "" or an escaped card for the containing section. */
+   NTApp.variantHtml(book, ch, v) returns "" or an escaped card for the containing section.
+   When NTApp.variantArt(key) is present and returns an <img> (currently MRK|16|9), the
+   card includes that art in a <figure> with a visible concept-illustration caption;
+   otherwise the card text is unchanged. */
 window.NTApp = window.NTApp || {};
 NTApp.TEXT_VARIANTS = {
   "MRK|16|9": {
@@ -146,13 +149,20 @@ function variantEntry(book, ch, v) {
   });
   return found;
 }
+function variantArtFigure(key) {
+  if (typeof NTApp.variantArt !== "function") return "";
+  var art = NTApp.variantArt(key) || "";
+  if (art.indexOf("<"+"img") < 0) return "";
+  return "<figure class='variant-art'>" + art +
+    "<figcaption>Concept illustration — not a photograph/facsimile.</figcaption></figure>";
+}
 NTApp.variantHtml = function (book, ch, v) {
   var found = variantEntry(book, ch, +v);
   if (!found) return "";
   var e = found.entry;
   var key = String(book) + "|" + String(ch) + "|" + String(found.start);
   return "<div class='card no-print vnote-variant' data-variant-key='" + variantEsc(key) + "'>" +
-    "<p><b>Textual variant: " + variantEsc(e.t) + "</b></p>" +
+    "<p><b>Textual variant: " + variantEsc(e.t) + "</b></p>" + variantArtFigure(key) +
     "<p class='muted'>Manuscripts differ here · " + variantEsc((e.r || []).join("; ")) + "</p>" +
     "<p>" + variantEsc(e.w) + "</p></div>";
 };

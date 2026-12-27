@@ -5,8 +5,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "23b91ece4cf1297e0bddac8d66836e539d7ae91ecd9c6ad60e448f2dc86d5e2d",
-    "bytes": 81921,
+    "sha256": "2738fa5045fc4f006b3a5434692da0dae4c6d5b915f47fa23e47a927c8ff73a9",
+    "bytes": 88113,
     "driver": "playwright-chromium"
   },
   "overview-390x844.png": {
@@ -15,8 +15,8 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "87efb1420f5009385f2f132542d83f655306960dfb8fa511e101087042a8f00b",
-    "bytes": 49732,
+    "sha256": "b29500c09fc66acad0e7560d3404a345660b93f819740fb984f3a194f7dc5cda",
+    "bytes": 56174,
     "driver": "playwright-chromium"
   },
   "read-john3-1280x900.png": {
@@ -25,8 +25,8 @@
     "vh": 900,
     "w": 1280,
     "h": 900,
-    "sha256": "28785d614927a70dae465bab731f2c68e885f3e4a03f5025102a41d5941c5e5c",
-    "bytes": 130024,
+    "sha256": "3e0a8e72122f11790563db7368064711c4919ec85deb4c863f658aeb43b72baa",
+    "bytes": 149659,
     "driver": "playwright-chromium"
   },
   "read-john3-390x844.png": {
@@ -35,8 +35,138 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "4aae263e17f050e1863c9b9d58e7d81524f4f80da9b091bf5b9eea184b4941f2",
-    "bytes": 75008,
+    "sha256": "5d0f6f1bb8e8da9f5ee61deebe55e792a7813f1f922d60c0581cecb74b1ce71d",
+    "bytes": 77365,
+    "driver": "playwright-chromium"
+  },
+  "parallels-1280x900.png": {
+    "view": "parallels",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "c0a135810b9894da4d817eeaeaaa00bd803a90098245afbc4d8103be5d97baa5",
+    "bytes": 96193,
+    "driver": "playwright-chromium"
+  },
+  "parallels-390x844.png": {
+    "view": "parallels",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "128e2a85e723d8c17fa83ec22bf1934fe5da1115416f724cf04e56599715deee",
+    "bytes": 57310,
+    "driver": "playwright-chromium"
+  },
+  "characters-1280x900.png": {
+    "view": "characters",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "6d0267bc8055644408469e5e5cb9840455f82700fd07fde430396e1fe3b5d4c3",
+    "bytes": 116087,
+    "driver": "playwright-chromium"
+  },
+  "characters-390x844.png": {
+    "view": "characters",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "55240078cb98810d410994980749adb89b97db27806260f13ce134247abf96b2",
+    "bytes": 66583,
+    "driver": "playwright-chromium"
+  },
+  "teachings-1280x900.png": {
+    "view": "teachings",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "3cda4b43f57872b574484eaf1f2814378f9e6f860dd0b2a2766c23a5a94ff9d2",
+    "bytes": 102679,
+    "driver": "playwright-chromium"
+  },
+  "teachings-390x844.png": {
+    "view": "teachings",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "f3eb339202a70f7451f92642913ff551ba38547dd3c9a9cda193bf7c10a9b10c",
+    "bytes": 39021,
+    "driver": "playwright-chromium"
+  },
+  "places-1280x900.png": {
+    "view": "places",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "13b01b4ffa0f5c335e92b532d9a90959170621ce1f015220a338240f241d5ecf",
+    "bytes": 88623,
+    "driver": "playwright-chromium"
+  },
+  "places-390x844.png": {
+    "view": "places",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "13e5871139869794896d02d83c31a3fc625579eb87e5941be771257ecb84d7e5",
+    "bytes": 48742,
+    "driver": "playwright-chromium"
+  },
+  "doctrines-1280x900.png": {
+    "view": "doctrines",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "3e55b0ed4cd9ba124dd479e009c8df96c5af24aa285f68bb7a6995196f544dc5",
+    "bytes": 94983,
+    "driver": "playwright-chromium"
+  },
+  "doctrines-390x844.png": {
+    "view": "doctrines",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "c08deb736f2d10e3a98f3f4680bcf43c566d1358464c78eb10209eb4322d74d3",
+    "bytes": 54334,
+    "driver": "playwright-chromium"
+  },
+  "quotes-1280x900.png": {
+    "view": "quotes",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "90eb8dde7881a41a87bbba2359d4b03813fc81c73a6880ac0ef06983a12e0a85",
+    "bytes": 117199,
+    "driver": "playwright-chromium"
+  },
+  "quotes-390x844.png": {
+    "view": "quotes",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "d660ccf7be1b9fe29d32941d367ccc1a9bd761ebe5f9d01b3e4748c410c3de4c",
+    "bytes": 49548,
+    "driver": "playwright-chromium"
+  },
+  "memorize-1280x900.png": {
+    "view": "memorize",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "982be88acfb65c5cfd702e3429b537758eddf08862f22cc5162203145d4c5607",
+    "bytes": 73087,
     "driver": "playwright-chromium"
   },
   "memorize-390x844.png": {
@@ -45,18 +175,18 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "0ee0527ed51372ada6fae130b487186318737021688b6d80ebea90190064efeb",
-    "bytes": 51676,
+    "sha256": "1602d432418052fddfc96905a76a4f74f77c7a138158932c81c65540c9a04671",
+    "bytes": 47030,
     "driver": "playwright-chromium"
   },
-  "search-390x844.png": {
-    "view": "search",
-    "vw": 390,
-    "vh": 844,
-    "w": 390,
-    "h": 844,
-    "sha256": "cbef6a3c8f2406443b54287bac28c902ab8157fb7bfeb54b24ca7839f0312cba",
-    "bytes": 52071,
+  "plans-1280x900.png": {
+    "view": "plans",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "de52f6d05493a54f513e19747151fde22a617fc650a4ce67e9abdcacc169ad3b",
+    "bytes": 101547,
     "driver": "playwright-chromium"
   },
   "plans-390x844.png": {
@@ -65,8 +195,168 @@
     "vh": 844,
     "w": 390,
     "h": 844,
-    "sha256": "e72abe8046bd7bf5aab6c3501e7cefedb6e530b9f89a3e55284d218947ed7411",
-    "bytes": 51061,
+    "sha256": "73f2c2385b7b5a1751d6f8b0e9694a54c73fb40c6685e8ac6346e5c183e52c6b",
+    "bytes": 48524,
+    "driver": "playwright-chromium"
+  },
+  "search-1280x900.png": {
+    "view": "search",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "2db8506b15bd860e956da4869e98aef101052ebd856000549a365e36fca19834",
+    "bytes": 82706,
+    "driver": "playwright-chromium"
+  },
+  "search-390x844.png": {
+    "view": "search",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "e21e0463bb16cfd2708015ae27dc734aa15ce76fa76573c99b3cd78a592e978b",
+    "bytes": 53488,
+    "driver": "playwright-chromium"
+  },
+  "missing-1280x900.png": {
+    "view": "missing",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "0dd0e20bd38e9384a17eb243075a4f580cb4efb706299e2636e39b0d7d33196b",
+    "bytes": 112618,
+    "driver": "playwright-chromium"
+  },
+  "missing-390x844.png": {
+    "view": "missing",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "99ff0bfec788e2816d23f9a3b76a58de8b06f5856e2d607a9963a05472cb8960",
+    "bytes": 59068,
+    "driver": "playwright-chromium"
+  },
+  "symbols-1280x900.png": {
+    "view": "symbols",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "1f6c5b8a79f54556c395930bdaff3615a9fbf64a1afefa85ed1cd1c93dc887b1",
+    "bytes": 47172,
+    "driver": "playwright-chromium"
+  },
+  "symbols-390x844.png": {
+    "view": "symbols",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "582f09d3365d538689e12fdd38eb29199c1f3c230a65697250cd404b7256c326",
+    "bytes": 36483,
+    "driver": "playwright-chromium"
+  },
+  "difficult-1280x900.png": {
+    "view": "difficult",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "9e070284ac8fc32260b0dbdca3c2dcbe64b55f625ccf9406a559169c881b45b3",
+    "bytes": 59025,
+    "driver": "playwright-chromium"
+  },
+  "difficult-390x844.png": {
+    "view": "difficult",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "251b290f6fff5432c1297d1a8227fc6f56cdc555c0bc6052075f579885b82c71",
+    "bytes": 47032,
+    "driver": "playwright-chromium"
+  },
+  "speeches-1280x900.png": {
+    "view": "speeches",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "2abd4912d76fbee87adcec927d39d958c1c2f791b8d42bd4f9c0afa98223b0f3",
+    "bytes": 48802,
+    "driver": "playwright-chromium"
+  },
+  "speeches-390x844.png": {
+    "view": "speeches",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "99866e29e5028575a745fb8a6fa10fec7c138a8369a75b0a227b0c8eec6d031a",
+    "bytes": 38814,
+    "driver": "playwright-chromium"
+  },
+  "map-1280x900.png": {
+    "view": "map",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "92d6e9b0a7a2ca79f5508e01a8ec6b6fa7f7a40063b4731e6c1a4993a7149b19",
+    "bytes": 155856,
+    "driver": "playwright-chromium"
+  },
+  "map-390x844.png": {
+    "view": "map",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "a26c619eb6088cae8d533a5f4ba634e66524fd902f964387055036818ec02085",
+    "bytes": 65106,
+    "driver": "playwright-chromium"
+  },
+  "trails-1280x900.png": {
+    "view": "trails",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "2814c66cc31027a24e2455082bd90f29222aefaacf26602b3b8ac913bed6f05c",
+    "bytes": 98104,
+    "driver": "playwright-chromium"
+  },
+  "trails-390x844.png": {
+    "view": "trails",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "1e923470b1d33851b159dc2ee2b3dfe6a8ad9ab1e5aab5d0161e24d3680e859a",
+    "bytes": 51078,
+    "driver": "playwright-chromium"
+  },
+  "bookmarks-1280x900.png": {
+    "view": "bookmarks",
+    "vw": 1280,
+    "vh": 900,
+    "w": 1280,
+    "h": 900,
+    "sha256": "eb2f7936e16559f85e99efd5efeddc02f5c6400d561d735d8fbd43e50695df27",
+    "bytes": 56136,
+    "driver": "playwright-chromium"
+  },
+  "bookmarks-390x844.png": {
+    "view": "bookmarks",
+    "vw": 390,
+    "vh": 844,
+    "w": 390,
+    "h": 844,
+    "sha256": "66899ee8f43857cc4e51e845ac66b94b89563ada0787b3d0976c8d29728edff5",
+    "bytes": 41545,
     "driver": "playwright-chromium"
   }
 }

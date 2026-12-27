@@ -1,5 +1,6 @@
 "use strict";
-/* Teachings of Jesus tab: sortable table. Columns each have a (?) button explaining them. Sorting/filtering re-renders only tbody. */
+/* Teachings of Jesus tab: sortable table. Columns each have a (?) button explaining them. Sorting/filtering re-renders only tbody.
+   When NTApp.parableArt(title) is present and returns an <img> (currently "Good Samaritan"), the title cell shows it in a <figure> with a visible concept-illustration caption; otherwise rows are unchanged. */
 window.NTApp = window.NTApp || {};
 var TEACH_COLS = [
   { key: "title", label: "Teaching", help: "Teaching (?): the name Jesus' saying or parable is commonly known by. One row per teaching unit, so the Sermon on the Mount is broken into its distinct sayings instead of one giant row." },
@@ -34,9 +35,16 @@ function sortedTeachings() {
     return cmp * s.dir;
   });
 }
+function teachParableArt(t) {
+  if (typeof NTApp.parableArt !== "function") return "";
+  var art = NTApp.parableArt(t[0]) || "";
+  if (art.indexOf("<"+"img") < 0) return "";
+  return "<figure class='parable-art'>" + art +
+    "<figcaption>Concept illustration — not a photograph.</figcaption></figure>";
+}
 function teachRowHtml(t) {
   var pct = Math.round(t[3] * 10);
-  return "<tr><td><b>" + NTApp.esc(t[0]) + "</b></td><td>" + NTApp.refChip(t[1]) + "</td><td>" + NTApp.esc(t[2]) +
+  return "<tr><td><b>" + NTApp.esc(t[0]) + "</b>" + teachParableArt(t) + "</td><td>" + NTApp.refChip(t[1]) + "</td><td>" + NTApp.esc(t[2]) +
     "</td><td>" + NTApp.esc(t[4]) + "</td>" +
     "<td><span class='ratebar' aria-hidden='true'><span style='width:" + pct + "%'></span></span> <b>" + t[3] + "/10</b></td>" +
     "<td>" + NTApp.esc(t[5]) + "</td></tr>";

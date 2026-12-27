@@ -1,5 +1,4 @@
-"use strict";
-/* Decorative inline SVG illustrations (geometric, minimal). Classes: .a = accent fill, .s = soft fill, .l = line stroke.
+"use strict"; /* Decorative inline SVG illustrations (geometric, minimal). Classes: .a = accent fill, .s = soft fill, .l = line stroke.
    US-208 slice (this file only): per-state empty artwork + why/action metadata
    (NTApp.emptyArt / NTApp.emptyState / NTApp.emptyStateHtml, keys search,
    favourites, bookmarks, notes, due, plan, quizComplete), each a unique
@@ -9,17 +8,13 @@
    dove), views-bookmarks bmEmptyHtml, the notes/journal empty, views-plans
    no-plan/overview-today, chapter-quiz all-answered), and verify in the
    browser suite once one exists (US-192); TEMP probe only until then. */
-window.NTApp = window.NTApp || {};
-function illoWrap(body, viewBox) {
-  return '<svg class="illo" viewBox="' + viewBox + '" fill="none" aria-hidden="true" focusable="false">' + body + "</svg>";
-}
+window.NTApp = window.NTApp || {}; function illoWrap(body, viewBox) { return '<svg class="illo" viewBox="' + viewBox + '" fill="none" aria-hidden="true" focusable="false">' + body + "</svg>"; }
 /* US-208: one unique aria-hidden SVG per listed empty state, plus the why
    text and the first working action each view should offer. Caller-supplied
    why/actionHtml in emptyStateHtml lets each view retain its existing copy
    and buttons verbatim; the action itself stays the caller's (working)
    control, never a dead button invented here. */
-var EMPTY_ART = {
-  search: '<circle class="l" cx="52" cy="52" r="26"/>' +
+var EMPTY_ART = { search: '<circle class="l" cx="52" cy="52" r="26"/>' +
     '<path class="l" d="M70 70l22 22"/>' +
     '<path class="l" d="M38 46h28M38 58h20"/>' +
     '<path class="a" d="M82 24l2.5 5 5 2.5-5 2.5L82 39l-2.5-5-5-2.5 5-2.5z"/>',
@@ -329,17 +324,67 @@ function bookHeadAltText(bookId, ch) {
 function chapterHeadMergeAlt() {
   NTApp.ILLO_ALT = Object.assign({}, NTApp.ILLO_ALT || {}, JOHN_HEAD_ALT, BOOK_HEAD_ALT);
 }
-NTApp.chapterHeadArt = function (bookId, ch) {
+/* Luna batch-1 WebP concepts (assets/img-luna/, manifest.json): WIRED into
+   the existing slots below, but wiring is NOT approval: every manifest entry
+   keeps approved:false / pending-human-review (US-180), and US-041 ship
+   acceptance still needs a licensed real photograph (Bethesda) and a real
+   manuscript facsimile (Mark) with archive credit. These concepts are
+   therefore alt-labelled "Illustration (concept): ..." and never described
+   as a photograph or facsimile. Wired: place-bethesda-pool-concept ->
+   placeArt (Bethesda name) + chapterHeadArt JHN5; manuscript-mark-pages-
+   concept -> variantArt MRK|16|9; scene-good-samaritan-road ->
+   chapterHeadArt LUK10 + parableArt("Good Samaritan"); medallion-peter-net
+   -> characterArt("Peter") (helper ready; views-characters.js has no art
+   slot yet, so no live caller). Documented available assets with NO slot
+   in this file (not rendered): app-icon-hero-book-dove.webp (800x800, hero/
+   app-icon exploration; committed SVG/PNG icon set unchanged) and
+   cover-revelation-throne-door.webp (400x600, Revelation cover exploration;
+   REV book-motif SVG remains the chapter-head art). */
+var LUNA_IMAGES = {
+  bethesda: { file: "place-bethesda-pool-concept.webp", width: 600, height: 338, alt: "Illustration (concept): a rectangular stone pool surrounded by colonnade arcs suggesting five porticoes, recalling the Pool of Bethesda (John 5). Concept artwork, not a photograph of the site." },
+  manuscript: { file: "manuscript-mark-pages-concept.webp", width: 600, height: 338, alt: "Illustration (concept): two manuscript pages side by side with abstract decorative ink marks and a bookmark ribbon, for the Mark 16 longer ending (16:9-20). Concept artwork, not a facsimile photograph." },
+  samaritan: { file: "scene-good-samaritan-road.webp", width: 800, height: 450, alt: "Illustration (concept): a winding road descending between hills toward a distant town, with a small donkey and a cloaked figure beside the road, recalling the Good Samaritan parable (Luke 10:25-37)." },
+  peterMedallion: { file: "medallion-peter-net.webp", width: 320, height: 320, alt: "Illustration (concept): a circular medallion containing a fishing net gathered at the top with a small fish below, recalling Peter the fisherman. Symbolic motif, not a portrait." },
+  appIcon: { file: "app-icon-hero-book-dove.webp", width: 800, height: 800, alt: "Illustration (concept): an open book with a small abstract dove above it." },
+  revelationCover: { file: "cover-revelation-throne-door.webp", width: 400, height: 600, alt: "Illustration (concept): a throne shape before a tall arched doorway with soft rays, recalling Revelation." }
+};
+NTApp.LUNA_IMAGES = LUNA_IMAGES;
+function lunaImg(img, cls, style) {
+  return '<img class="' + cls + '" src="assets/img-luna/' + img.file + '" alt="' + escAlt(img.alt) + '" width="' + img.width + '" height="' + img.height + '" loading="lazy" decoding="async"' + (style ? ' style="' + style + '"' : "") + ">";
+}
+function chapterHeadRef(bookId, ch) {
   var id = String(bookId || "").toUpperCase();
   var n = Number(ch);
-  if (n !== Math.floor(n) || n < 1) return "";
+  if (n !== Math.floor(n) || n < 1) return null;
   var body = id === "JHN" ? JOHN_HEAD_ART[n] : BOOK_HEAD_ART[id];
   var max = BOOK_CHAPTERS[id];
-  if (!body || !max || n > max) return "";
+  if (!body || !max || n > max) return null;
+  return { id: id, n: n, body: body };
+}
+/* Visible caption for Luna chapter-head concepts (JHN5/LUK10): plain EN
+   text, matching the existing plain <figcaption> style in
+   placeArtFigure; no i18n key, as adding one would need edits outside
+   this file. The <figure class="chapter-head"> wrapper reuses the
+   existing .chapter-head sizing (max-width/margin, art-off hiding)
+   and the <img> keeps its width/height + .chapter-head class, so the
+   reserved aspect-ratio space is unchanged. */
+var LUNA_CHAPTER_CAPTION = "Concept illustration — not a photograph";
+function chapterHeadLuna(id, n) {
+  var img = "";
+  if (id === "JHN" && n === 5) img = lunaImg(LUNA_IMAGES.bethesda, "illo chapter-head");
+  if (id === "LUK" && n === 10) img = lunaImg(LUNA_IMAGES.samaritan, "illo chapter-head");
+  if (!img) return "";
+  return '<figure class="chapter-head">' + img + "<figcaption>" + LUNA_CHAPTER_CAPTION + "</figcaption></figure>";
+}
+NTApp.chapterHeadArt = function (bookId, ch) {
+  var ref = chapterHeadRef(bookId, ch);
+  if (!ref) return "";
+  var luna = chapterHeadLuna(ref.id, ref.n);
+  if (luna) return luna;
   chapterHeadMergeAlt();
-  var altTxt = id === "JHN" ? (JOHN_HEAD_ALT["JHN" + n] || "") : bookHeadAltText(id, n);
+  var altTxt = ref.id === "JHN" ? (JOHN_HEAD_ALT["JHN" + ref.n] || "") : bookHeadAltText(ref.id, ref.n);
   if (NTApp.esc) altTxt = NTApp.esc(altTxt);
-  return '<svg class="illo chapter-head" viewBox="0 0 240 120" fill="none" role="img" aria-label="' + altTxt + '" focusable="false">' + body + "</svg>";
+  return '<svg class="illo chapter-head" viewBox="0 0 240 120" fill="none" role="img" aria-label="' + altTxt + '" focusable="false">' + ref.body + "</svg>";
 };
 NTApp.chapterHeadAlt = function (bookId, ch) {
   var id = String(bookId || "").toUpperCase();
@@ -347,14 +392,18 @@ NTApp.chapterHeadAlt = function (bookId, ch) {
   if (n !== Math.floor(n) || n < 1) return "";
   var max = BOOK_CHAPTERS[id];
   if (!max || n > max) return "";
+  if (id === "JHN" && n === 5) return LUNA_IMAGES.bethesda.alt;
+  if (id === "LUK" && n === 10) return LUNA_IMAGES.samaritan.alt;
   return id === "JHN" ? (JOHN_HEAD_ALT["JHN" + n] || "") : bookHeadAltText(id, n);
 };
 /* US-041 hand-SVG slice. BLOCKED remainder: EPIC acceptance asks for real
    licensed photographs (Pool of Bethesda) and a manuscript facsimile
-   (Mark 16 longer ending) with photographer/archive credit+licence. No
-   photo/generated-art tooling and no licence-verified image assets exist
-   in this repo, so that literal acceptance is NOT met here; it needs
-   externally sourced, licence-checked files. What ships instead, in the
+   (Mark 16 longer ending) with photographer/archive credit+licence. Luna
+   batch-1 WebP concepts now exist in assets/img-luna/ and are wired below
+   (see LUNA_IMAGES), but they are unapproved concepts (manifest
+   approved:false), not licence-verified assets, so that literal acceptance
+   is still NOT met here; it needs externally sourced, licence-checked
+   files. What ships instead, in the
    same .a/.s/.l stroke style: shared place-scene motifs (specific names
    mapped to an archetype, every other place covered by tag or generic
    fallback) and a manuscript-page medallion for textual variants. Every
@@ -403,12 +452,15 @@ NTApp.placeMotifFor = function (name, tags) {
   return "town";
 };
 NTApp.placeArt = function (name, tags) {
+  if (/bethesda/i.test(String(name || ""))) return lunaImg(LUNA_IMAGES.bethesda, "illo place-art");
   var key = NTApp.placeMotifFor(name, tags);
   var body = PLACE_MOTIFS[key] || PLACE_MOTIFS.town;
   return placeArtWrap(body, "Illustration of " + (name || "place") + ": " + key + " scene motif.");
 };
 NTApp.placeArtFigure = function (name, tags) {
-  return "<figure>" + NTApp.placeArt(name, tags) + "<figcaption>" + escAlt(NTApp.placeArtCredit()) + "</figcaption></figure>";
+  var art = NTApp.placeArt(name, tags);
+  var credit = art.indexOf("<" + "img") === 0 ? "Concept illustration — not a photograph." : NTApp.placeArtCredit();
+  return "<figure>" + art + "<figcaption>" + escAlt(credit) + "</figcaption></figure>";
 };
 NTApp.placeArtCoverage = function (places) {
   var missing = [];
@@ -424,8 +476,21 @@ var VARIANT_MOTIFS = {
   page: '<rect class="s" x="64" y="14" width="112" height="92" rx="4"/><path class="l" d="M80 32h80M80 44h80M80 56h80M80 68h56M80 88h80M80 100h64"/><path class="a" d="M120 74l4 8c0 3-2 5-4 5s-4-2-4-5z"/>'
 };
 NTApp.variantArt = function (key) {
+  if (String(key || "") === "MRK|16|9") return lunaImg(LUNA_IMAGES.manuscript, "illo place-art");
   var v = VARIANT_ART[String(key || "")];
   if (!v) return "";
   return placeArtWrap(VARIANT_MOTIFS[v.motif], "Manuscript-page medallion illustration for " + v.label + ". " + NTApp.placeArtCredit() + " Not a facsimile photograph.");
 };
 NTApp.variantArtKeys = function () { return Object.keys(VARIANT_ART); };
+/* Named helpers for Luna scenes with no live caller in this file yet:
+   parableArt matches the TEACHINGS title "Good Samaritan" (Luke 10:25-37);
+   characterArt matches the CHARACTERS name "Peter" exactly. Both return ""
+   for anything else so callers can use them unguarded. */
+NTApp.parableArt = function (title) {
+  if (!/good samaritan/i.test(String(title || ""))) return "";
+  return lunaImg(LUNA_IMAGES.samaritan, "illo scene-art", "max-width:480px;width:100%;height:auto");
+};
+NTApp.characterArt = function (name) {
+  if (String(name || "").trim().toLowerCase() !== "peter") return "";
+  return lunaImg(LUNA_IMAGES.peterMedallion, "luna-medallion", "width:96px;max-width:100%;height:auto");
+};

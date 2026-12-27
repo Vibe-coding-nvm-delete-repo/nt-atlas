@@ -1,51 +1,16 @@
-"use strict";
-/* Search view: full-text substring search with group filter; also accepts a reference like "John 3" or "Romans 8:28". */
-window.NTApp = window.NTApp || {}; var FILTERS = ["All", "Gospels", "History", "Paul's letters", "General letters", "Prophecy"];
-function filterChipsHtml() {
-  return "<div class='pills' id='filterChips'>" + FILTERS.map(function (f) {
-    return "<button type='button' class='chip' data-filter='" + NTApp.esc(f) + "' aria-pressed='" +
-      (NTApp.state.searchFilter === f) + "'>" + NTApp.esc(f) + "</button>"; }).join("") + "</div>";
-}
-var DERIV_SUFFIXES = ["ingly", "edly", "ious", "ness", "ment", "ance", "ence", "ism", "ist", "dom", "est", "er", "ly"]; var INFL_SUFFIXES = [["ing", 3], ["ed", 3], ["ize", 3], ["er", 4], ["es", 4], ["s", 3], ["e", 3]];
-var SEARCH_SYNONYMS = { faith: ["believ", "trust"], believ: ["faith", "trust"], trust: ["faith", "believ"],
-  king: ["reign"], reign: ["king"], grac: ["favor"], favor: ["grac"],
-  discipl: ["follow"], follow: ["discipl"]
-};
-function stripSuffixOnce(s, suffixes, isPair) {
-  for (var i = 0; i < suffixes.length; i++) { var suf = isPair ? suffixes[i][0] : suffixes[i]; var minRem = isPair ? suffixes[i][1] : 4; if (s.slice(-suf.length) === suf && s.length - suf.length >= minRem) { if (suf === "s" && s.slice(-3) === "ous") continue; return s.slice(0, s.length - suf.length); } } return s;
-}
-function izStrip(s, last) { if (s.slice(-2) !== "iz" || s.length - 2 < 3) return null;
-  if (last !== "ed" && last !== "ing") return null;
-  return s.slice(0, s.length - 2); }
-function sStripBlocked(s, last, rem) {
-  if (s.slice(-3) === "ous") return true;
-  return last === "e" && rem === 3;
-}
-function inflBlocked(suf, s, last, rem) { if (suf === last) return true;
-  if (suf === "s") return sStripBlocked(s, last, rem);
-  if (suf === "e" && last === "s" && rem === 3) return /[sl]$/.test(s.slice(0, rem));
-  return false; }
-function pickInfl(s, last) {
-  for (var i = 0; i < INFL_SUFFIXES.length; i++) { var suf = INFL_SUFFIXES[i][0]; var rem = s.length - suf.length; if (suf === "ize") { var iz = izStrip(s, last); if (iz) return ["ize", iz]; } if (s.slice(-suf.length) !== suf || rem < INFL_SUFFIXES[i][1]) continue; if (inflBlocked(suf, s, last, rem)) continue; return [suf, s.slice(0, rem)]; } return null;
-}
-function stripInflectional(s) { var last = "";
-  for (var iter = 0; iter < 2; iter++) {
-    var hit = pickInfl(s, last);
-    if (!hit) break; s = hit[1];
-    last = hit[0];
-  }
+"use strict"; /* Search view: full-text substring search with group filter; also accepts a reference like "John 3" or "Romans 8:28". */
+window.NTApp = window.NTApp || {}; var FILTERS = ["All", "Gospels", "History", "Paul's letters", "General letters", "Prophecy"]; function filterChipsHtml() { return "<div class='pills' id='filterChips'>" + FILTERS.map(function (f) { return "<button type='button' class='chip' data-filter='" + NTApp.esc(f) + "' aria-pressed='" + (NTApp.state.searchFilter === f) + "'>" + NTApp.esc(f) + "</button>"; }).join("") + "</div>"; }
+var DERIV_SUFFIXES = ["ingly", "edly", "ious", "ness", "ment", "ance", "ence", "ism", "ist", "dom", "est", "er", "ly"]; var INFL_SUFFIXES = [["ing", 3], ["ed", 3], ["ize", 3], ["er", 4], ["es", 4], ["s", 3], ["e", 3]]; var SEARCH_SYNONYMS = { faith: ["believ", "trust"], believ: ["faith", "trust"], trust: ["faith", "believ"], king: ["reign"], reign: ["king"], grac: ["favor"], favor: ["grac"], discipl: ["follow"], follow: ["discipl"]
+}; function stripSuffixOnce(s, suffixes, isPair) { for (var i = 0; i < suffixes.length; i++) { var suf = isPair ? suffixes[i][0] : suffixes[i]; var minRem = isPair ? suffixes[i][1] : 4; if (s.slice(-suf.length) === suf && s.length - suf.length >= minRem) { if (suf === "s" && s.slice(-3) === "ous") continue; return s.slice(0, s.length - suf.length); } } return s; }
+function izStrip(s, last) { if (s.slice(-2) !== "iz" || s.length - 2 < 3) return null; return last === "ed" || last === "ing" ? s.slice(0, s.length - 2) : null; }
+function sStripBlocked(s, last, rem) { if (s.slice(-3) === "ous") return true; return last === "e" && rem === 3; }
+function inflBlocked(suf, s, last, rem) { if (suf === last) return true; if (suf === "s") return sStripBlocked(s, last, rem); if (suf === "e" && last === "s" && rem === 3) return /[sl]$/.test(s.slice(0, rem)); return false; }
+function pickInfl(s, last) { for (var i = 0; i < INFL_SUFFIXES.length; i++) { var suf = INFL_SUFFIXES[i][0]; var rem = s.length - suf.length; if (suf === "ize") { var iz = izStrip(s, last); if (iz) return ["ize", iz]; } if (s.slice(-suf.length) !== suf || rem < INFL_SUFFIXES[i][1]) continue; if (inflBlocked(suf, s, last, rem)) continue; return [suf, s.slice(0, rem)]; } return null; }
+function stripInflectional(s) { var last = ""; for (var iter = 0; iter < 2; iter++) { var hit = pickInfl(s, last); if (!hit) break; s = hit[1]; last = hit[0]; }
   return s; }
-function stemWord(w) {
-  var s = String(w || "").toLowerCase().replace(/[^a-z]/g, "");
-  if (s.length <= 3) return s; s = stripSuffixOnce(s, DERIV_SUFFIXES, false);
-  return stripInflectional(s);
-}
-function queryStems(q) {
-  return String(q || "").split(/\s+/).filter(Boolean).map(stemWord).filter(function (s) { return s.length >= 2; }); }
-function stemSetFor(textLow) {
-  var set = {};
-  (textLow.match(/[a-z']+/g) || []).forEach(function (w) { set[stemWord(w)] = true; });
-  return set; }
+function stemWord(w) { var s = String(w || "").toLowerCase().replace(/[^a-z]/g, ""); if (s.length <= 3) return s; s = stripSuffixOnce(s, DERIV_SUFFIXES, false); return stripInflectional(s); }
+function queryStems(q) { return String(q || "").split(/\s+/).filter(Boolean).map(stemWord).filter(function (s) { return s.length >= 2; }); }
+function stemSetFor(textLow) { var set = {}; (textLow.match(/[a-z']+/g) || []).forEach(function (w) { set[stemWord(w)] = true; }); return set; }
 function stemHit(set, stem) {
   if (set[stem]) return true;
   var syns = SEARCH_SYNONYMS[stem] || []; return syns.some(function (s) { return !!set[s]; });
@@ -64,22 +29,12 @@ function contiguousHit(hay, words) {
   if (!words.length) return true; for (var i = 0; i + words.length <= hay.length; i++) { var ok = true; for (var j = 0; j < words.length; j++) { if (hay[i + j] !== words[j]) { ok = false; break; } } if (ok) return true; } return false;
 }
 function splitQueryPhrases(q) { var src = String(q || "").replace(/[“”]/g, '"');
-  var phrases = [];
-  var phraseBuf = "";
-  var restBuf = ""; var inQuote = false;
-  for (var i = 0; i < src.length; i++) {
-    var ch = src[i];
-    if (ch === '"') { if (inQuote) phrases.push(phraseBuf);
-      phraseBuf = "";
-      inQuote = !inQuote; } else if (inQuote) {
-      phraseBuf += ch;
-    } else {
-      restBuf += ch; }
-  }
+  var phrases = [], phraseBuf = "", restBuf = "", inQuote = false;
+  for (var i = 0; i < src.length; i++) { var ch = src[i];
+    if (ch === '"') { if (inQuote) phrases.push(phraseBuf); phraseBuf = ""; inQuote = !inQuote; } else if (inQuote) phraseBuf += ch; else restBuf += ch; }
   if (inQuote) phrases.push(phraseBuf);
   var clean = phrases.map(function (p) { return p.trim(); }).filter(function (p) { return normSearchWords(p).length > 0; }); var rest = restBuf.replace(/\s+/g, " ").trim();
-  return { phrases: clean, phraseWords: clean.map(normSearchWords), rest: rest, restStems: queryStems(rest), hasPhrase: clean.length > 0 };
-}
+  return { phrases: clean, phraseWords: clean.map(normSearchWords), rest: rest, restStems: queryStems(rest), hasPhrase: clean.length > 0 }; }
 function searchPhraseOf(q) { var parsed = splitQueryPhrases(q);
   return parsed.phrases.length ? parsed.phrases[0] : null;
 }
@@ -130,9 +85,10 @@ function collectResults(q, phraseWords) {
 }
 /* US-153 slice: lazy index. Built on first text-search submit (never on view open), in slices, cached after completion, discarded if the view goes away mid-build. Entries preserve collectResults scan order and precompute exactly the low/words/stems verseMatchesQuery derives, so results are identical. */
 var INDEX_SLICE = 250;
-var searchIndex = null, searchIndexBuild = null; var searchFetchedNote = "";
+var searchIndex = null, searchIndexBuild = null; var searchFetchedNote = ""; var shippedIndex = null, shippedRefTable = null, shippedCache = {}, shippedState = 0, shippedPending = null;
+var shippedLoadOut = null, shippedLoadParsed = null;
 NTApp.onBookDataLoaded = function () { searchIndex = null; if (searchIndexBuild) cancelSearchIndexBuild(); };
-NTApp.searchIndexReady = function () { return !!searchIndex; };
+NTApp.searchIndexReady = function () { return !!searchIndex || shippedReady(); };
 function indexSourceRefs() { var refs = [];
   for (var bi = 0; bi < NTApp.NT_ORDER.length; bi++) { var id = NTApp.NT_ORDER[bi]; var chs = NTApp.NT[id].chapters; var chKeys = Object.keys(chs);
     for (var ci = 0; ci < chKeys.length; ci++) { var vs = chs[chKeys[ci]]; var vKeys = Object.keys(vs);
@@ -159,6 +115,54 @@ function collectFromIndex(parsed) { var res = [];
     if (!bookInFilter(entry.id)) continue;
     if (indexVerseMatches(entry, parsed)) { res.push({ id: entry.id, ch: entry.ch, v: entry.v, t: entry.t }); if (res.length >= 200) return res; } }
   return res; }
+/* US-153 shipped index: assets/search-index.js lazy-loaded on first text search (never on view open). Candidates from stem postings (phrase stems exact; rest stems with synonyms) union substring hits, then every candidate is verified with verseMatchesQuery against the loaded book text in canonical order with the 200 cap, so results are identical to collectResults. */
+function shippedData() { var si = NTApp.SEARCH_INDEX; if (!si || si.v !== 1 || !si.stems || !si.order || !si.refs) return null; if (NTApp.NT_ORDER && si.order.join(",") !== NTApp.NT_ORDER.join(",")) return null; return si; }
+function shippedReady() { if (!shippedIndex) shippedIndex = shippedData(); return !!shippedIndex; }
+function shippedRefs(si) { if (shippedRefTable) return shippedRefTable; shippedRefTable = si.refs.map(function (r) { return { id: si.order[r[0]], ch: String(r[1]), v: String(r[2]) }; }); return shippedRefTable; }
+function shippedVerseText(r) { var b = NTApp.NT && NTApp.NT[r.id]; var ch = b && b.chapters && b.chapters[r.ch]; return ch ? ch[r.v] : null; }
+function shippedPostings(si, stem) { if (shippedCache[stem]) return shippedCache[stem]; var raw = si.stems[stem]; if (!raw) return []; var out = [], acc = 0; raw.forEach(function (d) { acc += d; out.push(acc); }); shippedCache[stem] = out; return out; }
+function shippedStemUnion(si, stem) { var set = {}; [stem].concat(SEARCH_SYNONYMS[stem] || []).forEach(function (s) { shippedPostings(si, s).forEach(function (i) { set[i] = true; }); }); return set; }
+function shippedIntersect(a, b) { var out = {}; Object.keys(a).forEach(function (k) { if (b[k]) out[k] = true; }); return out; }
+function shippedPhraseSet(si, parsed) { var acc = null;
+  for (var pi = 0; pi < parsed.phrases.length; pi++) { var words = (parsed.phraseWords && parsed.phraseWords[pi]) || normSearchWords(parsed.phrases[pi]); var stems = []; words.forEach(function (w) { var s = stemWord(w); if (s && stems.indexOf(s) < 0) stems.push(s); }); if (!stems.length) return null; stems.forEach(function (s) { var set = {}; shippedPostings(si, s).forEach(function (i) { set[i] = true; }); acc = acc ? shippedIntersect(acc, set) : set; }); }
+  return acc; }
+function shippedRestSet(si, parsed, refs) { var acc = null; var stems = parsed.restStems || queryStems(parsed.rest);
+  stems.forEach(function (s) { var set = shippedStemUnion(si, s); acc = acc ? shippedIntersect(acc, set) : set; });
+  if (parsed.rest) { var low = String(parsed.rest).toLowerCase(); refs.forEach(function (r, i) { var t = shippedVerseText(r); if (t && t.toLowerCase().indexOf(low) >= 0) { if (!acc) acc = {}; acc[i] = true; } }); }
+  return acc || {}; }
+function shippedCandidates(si, parsed, refs) { var cand = null;
+  if (parsed.phrases.length) { cand = shippedPhraseSet(si, parsed); if (!cand) { cand = {}; refs.forEach(function (r, i) { cand[i] = true; }); } }
+  if (parsed.rest) { var rset = shippedRestSet(si, parsed, refs); cand = cand ? shippedIntersect(cand, rset) : rset; } return cand; }
+function collectFromShipped(parsed) { var si = shippedIndex || shippedData(); if (!si) return null; var refs = shippedRefs(si); var cand = shippedCandidates(si, parsed, refs); if (!cand) return []; var res = []; var keys = Object.keys(cand).map(Number).sort(function (a, b) { return a - b; });
+  for (var ki = 0; ki < keys.length; ki++) { var r = refs[keys[ki]]; if (!r || !bookInFilter(r.id)) continue; var t = shippedVerseText(r); if (t && verseMatchesQuery(t, parsed)) { res.push({ id: r.id, ch: r.ch, v: r.v, t: t }); if (res.length >= 200) return res; } }
+  return res; }
+function cancelShippedLoad() {
+  var p = shippedPending, out = shippedLoadOut, parsed = shippedLoadParsed;
+  shippedPending = null; shippedLoadOut = null; shippedLoadParsed = null;
+  if (shippedState === 1) shippedState = 3;
+  if (p) { if (!indexBuildStale(p.out)) p.done(false); return; }
+  if (out && !indexBuildStale(out)) ensureSearchIndex(out, parsed);
+}
+function showShippedLoading(out, parsed) {
+  if (!out) return;
+  shippedLoadOut = out; shippedLoadParsed = parsed || null;
+  var html = "<div class='row' aria-busy='true'>" +
+    "<span class='muted' role='progressbar' aria-busy='true' aria-live='off' aria-label='Loading search index'>Loading search index\u2026</span> " +
+    "<button type='button' class='btn tonal' data-shipped-cancel='1'>Cancel</button></div>";
+  try { out.innerHTML = html; } catch (e) { return; }
+  try {
+    var btn = out.querySelector ? out.querySelector("[data-shipped-cancel]") : null;
+    if (btn && btn.addEventListener) btn.addEventListener("click", cancelShippedLoad);
+  } catch (e) {}
+}
+function settleShipped(ok) { shippedState = ok ? 2 : 3; if (ok) shippedIndex = shippedData(); shippedLoadOut = null; shippedLoadParsed = null; var p = shippedPending; shippedPending = null; if (!p) return; if (indexBuildStale(p.out)) return; p.done(!!ok); }
+function ensureShippedIndex(out, parsed, done) { if (shippedReady()) { done(true); return; }
+  if (shippedState === 3) shippedState = 0; /* retry once per search attempt; a failed shipped load is not a permanent session latch */
+  shippedPending = { out: out, parsed: parsed, done: done }; if (shippedState === 1) return;
+  var doc = typeof document !== "undefined" ? document : null; if (!doc || typeof doc.createElement !== "function") { settleShipped(false); return; } showShippedLoading(out, parsed); shippedState = 1; var s = doc.createElement("script"); s.src = "assets/search-index.js";
+  s.onload = function () { settleShipped(shippedData()); }; s.onerror = function () { settleShipped(false); };
+  try { (doc.head || doc.body || doc.documentElement).appendChild(s); } catch (e) { settleShipped(false); } }
+function ensureShippedThen(out, parsed) { ensureShippedIndex(out, parsed, function (ok) { if (indexBuildStale(out)) return; if (ok && shippedReady()) { var res = collectFromShipped(parsed); if (res) { renderTextResults(out, parsed, res); scrollSoutIntoView(out); return; } } if (searchIndex && !searchMissingBooks().length) renderTextResults(out, parsed, collectFromIndex(parsed)); else ensureSearchIndex(out, parsed); }); }
 function indexStatusText(build) { var pct = build.total ? Math.floor(build.done * 100 / build.total) : 100;
   return "Building index… " + pct + "% (" + build.done + "/" + build.total + " verses)"; }
 function scrollSoutIntoView(out) { var el = out || null;
@@ -186,17 +190,11 @@ function showIndexBuildingHtml(build) { var q = function (sel) { return build.ou
   updateIndexStatus(build); }
 function showIndexBuilding(build) { if (!build.out) return; if (!build.statusEl) makeIndexStatus(build); if (!build.statusEl) { showIndexBuildingHtml(build); return; }
   if (build.statusWrap && build.out.appendChild) build.out.appendChild(build.statusWrap); updateIndexStatus(build); }
-function indexBuildStale(out) {
-  if (typeof document === "undefined") return false;
+function indexBuildStale(out) { if (typeof document === "undefined") return false;
   var panel = document.getElementById ? document.getElementById("view-search") : null;
-  if (panel && panel.hidden) return true;
-  if (out && document.contains && !document.contains(out)) return true;
-  return false;
-}
-function cancelSearchIndexBuild() {
-  if (!searchIndexBuild) return;
-  var build = searchIndexBuild; build.cancelled = true; searchIndexBuild = null;
-  if (!build.out || indexBuildStale(build.out)) return;
+  if (panel && panel.hidden) return true; if (out && document.contains && !document.contains(out)) return true; return false; }
+function cancelSearchIndexBuild() { if (!searchIndexBuild) return;
+  var build = searchIndexBuild; build.cancelled = true; searchIndexBuild = null; if (!build.out || indexBuildStale(build.out)) return;
   try { build.out.innerHTML = searchInitialHtml(); } catch (e) { build.out.innerHTML = "<p class='muted'>No search yet. Try a word like kingdom, or a reference like Romans 8:28.</p>"; }
   if (typeof NTApp !== "undefined" && NTApp.wireOpenChips) NTApp.wireOpenChips(build.out); }
 function scheduleIndexSlice(build) {
@@ -461,13 +459,13 @@ function searchRenderIncomplete(out, parsed, failures, failedIds, fetchedNames) 
 function searchProceed(out, parsed, stage) { if (indexBuildStale(out)) return; if (stage && stage.cancelled) return;
   searchFetchedNote = stage && stage.fetchedIds && stage.fetchedIds.length ? stage.fetchedIds.map(searchBookName).join(", ") : "";
   if (stage && stage.failures > 0) { searchIndex = null; searchRenderIncomplete(out, parsed, stage.failures, stage.failedIds, searchFetchedNote ? searchFetchedNote.split(", ") : []); return; }
-  if (searchIndex) renderTextResults(out, parsed, collectFromIndex(parsed)); else ensureSearchIndex(out, parsed); }
+  if (searchIndex) renderTextResults(out, parsed, collectFromIndex(parsed)); else ensureShippedThen(out, parsed); }
 function ensureSearchBooks(out, parsed) { var missing = searchMissingBooks(); var total = NTApp.NT_ORDER ? NTApp.NT_ORDER.length : 27;
   var stage = { cancelled: false, failures: 0, failedIds: [], fetchedIds: [], loaded: total - missing.length, total: total, out: out, parsed: parsed, statusEl: null, statusWrap: null, cancelBtn: null };
   showSearchBooksProgress(stage);
   Promise.all(missing.map(function (id) { return Promise.resolve(searchLoadBook(id)).then(function () { stage.loaded++; stage.fetchedIds.push(id); updateSearchBooksStatus(stage); }, function () { stage.failures++; stage.failedIds.push(id); updateSearchBooksStatus(stage); }); })).then(function () { searchProceed(out, parsed, stage); }); }
 function showTextResults(out, q, phrase) { var parsed = q && typeof q === "object" ? q : splitQueryPhrases(phrase ? '"' + phrase + '"' : q), missing = NTApp.loadBookData ? searchMissingBooks() : [];
-  if (searchIndex && !missing.length) { renderTextResults(out, parsed, collectFromIndex(parsed)); return; } if (missing.length) { ensureSearchBooks(out, parsed); return; } searchIndex = null; ensureSearchIndex(out, parsed); }
+  if (searchIndex && !missing.length) { renderTextResults(out, parsed, collectFromIndex(parsed)); return; } if (!missing.length && shippedReady()) { var sres = collectFromShipped(parsed); if (sres) { renderTextResults(out, parsed, sres); return; } } if (missing.length) { ensureSearchBooks(out, parsed); return; } searchIndex = null; ensureShippedThen(out, parsed); }
 function searchFetchedNames(extra) { var names = (extra && extra.fetchedNames && extra.fetchedNames.length) ? extra.fetchedNames : (searchFetchedNote ? searchFetchedNote.split(", ").filter(Boolean) : []); searchFetchedNote = ""; return names; }
 function wireFetchButtons(out, parsed) { out.querySelectorAll("[data-fetch-book]").forEach(function (btn) { btn.addEventListener("click", function () { var id = btn.getAttribute("data-fetch-book"); btn.disabled = true; btn.textContent = "Fetching " + searchBookName(id) + "…"; Promise.resolve(searchLoadBook(id)).then(function () { showTextResults(out, parsed); }, function () { btn.disabled = false; btn.textContent = "Fetch " + searchBookName(id) + " again"; if (NTApp.toast) NTApp.toast(searchBookName(id) + " still could not be downloaded — check your connection and try again."); }); }); }); }
 function renderTextResults(out, parsed, res, failures, extra) {

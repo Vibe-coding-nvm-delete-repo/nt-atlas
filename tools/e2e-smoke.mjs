@@ -1,8 +1,8 @@
 // Browser smoke harness for NT Atlas (US-163/US-192/US-193/US-194/US-204/US-205 slice).
 // Run: node tools/e2e-smoke.mjs [--mode=auto|playwright|cdp|http] [--base-url=URL] [--matrix[=engines]] [--engine=firefox] [--baseline]
 // Spawns tools/server.mjs on a free port unless --base-url. Auto: Playwright/Puppeteer if installed, else raw CDP over found Chrome, else labelled HTTP fallback.
-// US-192 file:// leg (Playwright driver only): loads index.html via file://, visits read/overview/memorize/search/plans/missing with per-view PASS/FAIL; SW/fetch-on-file failures there are labelled EXPECTED-FAIL verbatim, never hidden or counted as view failures.
-// --baseline captures committed PNG baselines to tools/baselines/ (overview/read-john3 at 1280x900+390x844, memorize/search/plans at 390x844); default browser runs compare them (exact hash/dims, BRITTLE: no pngjs resolvable). --matrix runs each available engine (chromium/firefox/webkit), SKIP per unavailable engine; --matrix=<list> / --engine=<one> narrows it (US-194 Firefox pass: cached-binary probe evidence on SKIP, system Firefox never substituted for Playwright's patched build).
+// US-192 file:// leg (Playwright driver only): loads index.html via file://, visits all 18 views with per-view PASS/FAIL; SW/fetch-on-file failures there are labelled EXPECTED-FAIL verbatim, never hidden or counted as view failures.
+// --baseline captures committed PNG baselines to tools/baselines/ (every view at 1280x900+390x844; read is captured seeded as read-john3); default browser runs compare them (exact hash/dims, BRITTLE: no pngjs resolvable). --matrix runs each available engine (chromium/firefox/webkit), SKIP per unavailable engine; --matrix=<list> / --engine=<one> narrows it (US-194 Firefox pass: cached-binary probe evidence on SKIP, system Firefox never substituted for Playwright's patched build).
 // Exit 0 pass, 1 check failed, 2 harness/setup error. Smoke screenshots: OS temp folder.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -18,9 +18,9 @@ const EXPECTED_TITLE = "New Testament Atlas - All 27 Books, Visualized";
 const JOHN3_VERSES = 36;
 const BASE_DIR = join(ROOT, "tools", "baselines");
 const BASE_SIZES = [{ vw: 1280, vh: 900 }, { vw: 390, vh: 844 }];
-const BASE_VIEWS = ["overview", "read-john3"];
-const BASE_MOBILE_VIEWS = ["memorize", "search", "plans"];
-const FILE_VIEWS = ["read", "overview", "memorize", "search", "plans", "missing"];
+const ALL_VIEWS = ["overview", "read", "parallels", "characters", "teachings", "places", "doctrines", "quotes", "memorize", "plans", "search", "missing", "symbols", "difficult", "speeches", "map", "trails", "bookmarks"];
+const FILE_VIEWS = ALL_VIEWS;
+const BASE_VIEWS = ALL_VIEWS.map((v) => (v === "read" ? "read-john3" : v));
 
 function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 function record(results, name, ok, detail) {
@@ -357,14 +357,14 @@ function baselineManifestPath() { return join(BASE_DIR, "manifest.json"); }
 function baselineJobs() {
   const jobs = [];
   for (const view of BASE_VIEWS) for (const size of BASE_SIZES) jobs.push({ view, vw: size.vw, vh: size.vh, key: view + "-" + size.vw + "x" + size.vh + ".png" });
-  for (const view of BASE_MOBILE_VIEWS) jobs.push({ view, vw: 390, vh: 844, key: view + "-390x844.png" });
   return jobs;
 }
 function setupBaselineView(driver, baseUrl, view) { return (async () => {
   await driver.goto(baseUrl); const ready = await waitFor(driver, "!!document.querySelector('#tab-read')", 15000);
-  if (!ready) throw new Error("app never booted for baseline view " + view); if (view === "read-john3") await driver.evaluateFn(pageReadJohn3);
+  if (!ready) throw new Error("app never booted for baseline view " + view); await driver.evaluateExpr("document.documentElement.style.scrollBehavior = 'auto'; true"); await driver.evaluateExpr("(()=>{ const s=document.createElement('style'); s.textContent='*{animation:none!important;transition:none!important}'; (document.head||document.documentElement).appendChild(s); return true; })()"); if (view === "read-john3") await driver.evaluateFn(pageReadJohn3);
   else if (view !== "overview") { await driver.evaluateExpr("document.querySelector('#tab-" + view + "') && document.querySelector('#tab-" + view + "').click(); true"); await sleep(700); }
   await waitFor(driver, "(() => { const p = document.querySelector('#view-" + (view === "read-john3" ? "read" : view) + "'); return !!p && p.innerText.trim().length > 100; })()", 15000);
+  await driver.evaluateExpr("(()=>{ const el=document.querySelector('" + (view === "read-john3" ? "#chapterText" : "#view-" + view) + "'); if(el) el.scrollIntoView({behavior:'instant',block:'start'}); return true; })()"); await driver.evaluateExpr("(()=>{ document.querySelectorAll('svg').forEach(function(s){ try{ if(s.setCurrentTime) s.setCurrentTime(0); if(s.pauseAnimations) s.pauseAnimations(); }catch(e){} }); return true; })()"); await sleep(250);
 })(); }
 function captureBaselines(driver, baseUrl, results) { return (async () => {
   mkdirSync(BASE_DIR, { recursive: true }); const manifest = {}; let current = "";

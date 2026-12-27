@@ -8,7 +8,7 @@
 // output into the site root alongside index.html and assets/ (this tool does not copy assets, so a
 // standalone --out dir alone will 404 its ../../assets refs). No network; deterministic
 // output (canon order, no timestamps). Exits non-zero when any chapter is missing or a verse is empty.
-// US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network.
+// US-128: each page also gets a 1200x630 OG card (og.svg, plus og.png via probed headless Chrome/Edge when available; og:image points at the per-page verified PNG (signature+dims), else that page's SVG). No network. After OG rendering, tools/og-run-report.json records the run (date-only generatedAt, BUILD_ID from sw.js, browser path or null, per-kind page/PNG/SVG-fallback counts, PNG+SVG totals, max/avg PNG bytes); any rendered PNG over 200KB or not 1200x630 fails the build loud. All fields deterministic except generatedAt date.
 // US-146: book intros are composed in-tool only from shipped fields (theme, summary, hook, question, author/date/audience/group, key-verse text/refs, CH_SUM chapter gists) plus original connective template wording; generation fails if any intro is under 120 words or duplicated.
 // US-145: entity pages (/entities/<slug>/) list only shipped references: CHARACTERS/PLACES names (assets/characters.js + assets/places.js, both shipped) found verbatim as whole words in shipped BSB verse text, parenthetical cross-reference notes shipped with the text excluded; entities with fewer than 2 shipped mentions get no page (threshold stated on every person/place entity page). Remaining US-145 kinds get one page per shipped entry with name, kind, and shipped references/content summary taken only from shipped data fields (no invented facts): TEACHINGS [title,passage,gist,importance,type,context], DOCTRINES {t,w,p,c}, OT_QUOTES [nt,ot,note] (NT side linked, OT side listed as shipped text), PARALLEL_EPISODES {t,cols,n}, and plan presets via NTApp.planPresets() {id,name,blurb,chapters,days}; per-kind counts are recorded in prerender-manifest.json (counts.byKind + per-page kind).
 // US-148: sitemap URLs come from the generated page list only (book, chapter, and entity pages); the same counts are recorded in prerender-manifest.json.
@@ -205,26 +205,13 @@ function chapterArticle(entry, prefix) {
   const verses = entry.verses
     .map((verse) => '<li id="' + entry.slug + "-" + entry.ch + "-" + verse.v + '" value="' + verse.v + '">' + escHtml(verse.text) + "</li>")
     .join("\n");
-  return [
-    '<article class="prerender" data-prerender="chapter">',
-    '<nav aria-label="breadcrumb"><ol>',
-    '<li><a href="' + prefix + '">New Testament Atlas</a></li>',
-    '<li><a href="' + prefix + entry.slug + '/">' + escHtml(entry.book.name) + "</a></li>",
-    '<li aria-current="page">Chapter ' + entry.ch + "</li>",
-    "</ol></nav>",
-    "<h1>" + escHtml(refName(entry)) + "</h1>",
+  return ['<article class="prerender" data-prerender="chapter">', '<nav aria-label="breadcrumb"><ol>',
+    '<li><a href="' + prefix + '">New Testament Atlas</a></li>', '<li><a href="' + prefix + entry.slug + '/">' + escHtml(entry.book.name) + "</a></li>",
+    '<li aria-current="page">Chapter ' + entry.ch + "</li>", "</ol></nav>", "<h1>" + escHtml(refName(entry)) + "</h1>",
     '<p class="prerender-meta">Berean Standard Bible (BSB) · ' + entry.verses.length + " verses · " + '<a href="' + appHref + '">Read in the app</a></p>',
-    '<ol class="prerender-verses">',
-    verses,
-    "</ol>",
-    '<nav class="prerender-pager" aria-label="Chapter navigation">',
-    prevHtml,
-    '<a href="' + prefix + entry.slug + '/">All ' + escHtml(entry.book.name) + " chapters</a>",
-    nextHtml,
-    "</nav>",
-    '<p><a href="' + appHref + '">Open ' + escHtml(refName(entry)) + " in New Testament Atlas</a></p>",
-    "</article>",
-  ].join("\n");
+    '<ol class="prerender-verses">', verses, "</ol>", '<nav class="prerender-pager" aria-label="Chapter navigation">', prevHtml,
+    '<a href="' + prefix + entry.slug + '/">All ' + escHtml(entry.book.name) + " chapters</a>", nextHtml, "</nav>",
+    '<p><a href="' + appHref + '">Open ' + escHtml(refName(entry)) + " in New Testament Atlas</a></p>", "</article>"].join("\n");
 }
 function bookArticle(app, entry, prefix, prevBook, nextBook, introHtml) {
   const book = entry.book;
@@ -239,29 +226,11 @@ function bookArticle(app, entry, prefix, prevBook, nextBook, introHtml) {
   const nextHtml = nextBook
     ? '<a rel="next" href="../' + nextBook.slug + '/">Next book: ' + escHtml(nextBook.book.name) + " →</a>"
     : "<span></span>";
-  return [
-    '<article class="prerender" data-prerender="book">',
-    '<nav aria-label="breadcrumb"><ol>',
-    '<li><a href="' + prefix + '">New Testament Atlas</a></li>',
-    '<li aria-current="page">' + escHtml(book.name) + "</li>",
-    "</ol></nav>",
-    "<h1>" + escHtml(book.name) + "</h1>",
-    introHtml,
-    "<dl>",
-    rows,
-    "</dl>",
-    '<p><a href="' + prefix + "#read/" + entry.slug + '/1">Read ' + escHtml(book.name) + " in the app</a></p>",
-    "<h2>Chapters</h2>",
-    "<ol>",
-    items,
-    "</ol>",
-    '<nav class="prerender-pager" aria-label="Book navigation">',
-    prevHtml,
-    '<a href="' + prefix + '">Site home (app)</a>',
-    nextHtml,
-    "</nav>",
-    "</article>",
-  ].join("\n");
+  return ['<article class="prerender" data-prerender="book">', '<nav aria-label="breadcrumb"><ol>',
+    '<li><a href="' + prefix + '">New Testament Atlas</a></li>', '<li aria-current="page">' + escHtml(book.name) + "</li>", "</ol></nav>",
+    "<h1>" + escHtml(book.name) + "</h1>", introHtml, "<dl>", rows, "</dl>",
+    '<p><a href="' + prefix + "#read/" + entry.slug + '/1">Read ' + escHtml(book.name) + " in the app</a></p>", "<h2>Chapters</h2>", "<ol>", items, "</ol>",
+    '<nav class="prerender-pager" aria-label="Book navigation">', prevHtml, '<a href="' + prefix + '">Site home (app)</a>', nextHtml, "</nav>", "</article>"].join("\n");
 }
 function entitySources(app) { const persons = (app.CHARACTERS || []).map((c) => ({ name: String(c.n || ""), kind: "person" })); const places = (app.PLACES || []).map((p) => ({ name: String(p[0] || ""), kind: "place" })); return persons.concat(places).filter((e) => e.name && slugify(e.name)); }
 function cleanVerseList(flat) { const out = []; for (const entry of flat) for (const verse of entry.verses) out.push({ slug: entry.slug, bookName: entry.book.name, ch: entry.ch, v: verse.v, text: verse.text.replace(/\([^)]*\)/g, " ") }); return out; }
@@ -302,14 +271,9 @@ function entityArticle(ent, prefix) { if (!ent.mentions) return extraEntityArtic
 function pushEntityPages(pages, shell, app, flat, base, outDir) { for (const ent of collectEntities(app, flat).concat(collectExtraEntities(app, flat))) { const prefix = "../../", kindLabel = ENTITY_KIND_LABELS[ent.kind] || "Place", url = base + "entities/" + ent.slug + "/", entDesc = ent.mentions ? "is named verbatim in " + ent.mentions.length + " verses in the Berean Standard Bible (BSB) as shipped in this atlas." : ent.refs.length + " shipped references listed from shipped data in this atlas.", entSub = ent.mentions ? "Named verbatim in " + ent.mentions.length + " BSB verses" : ent.refs.length + " shipped references from shipped data";
     pages.push({ url: url, type: "entity", kind: ent.kind, file: join(outDir, "entities", ent.slug, "index.html"), html: renderPage(shell, { prefix: prefix, title: ent.name + " — New Testament Atlas", description: ent.name + ", " + kindLabel.toLowerCase() + ", " + entDesc, canonical: url, ogType: "website", ogImage: base + "entities/" + ent.slug + "/og.svg", graph: entityGraph(ent, base), article: entityArticle(ent, prefix) }), og: { svgFile: join(outDir, "entities", ent.slug, "og.svg"), pngFile: join(outDir, "entities", ent.slug, "og.png"), pngUrl: base + "entities/" + ent.slug + "/og.png", svg: ogCard({ kicker: "NEW TESTAMENT ATLAS · " + kindLabel.toUpperCase(), title: ent.name, subtitle: entSub, group: "" }) } }); } }
 function wrapOgText(text, maxChars, maxLines) {
-  const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
-  const lines = [];
+  const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean), lines = [];
   let line = "";
-  for (const word of words) {
-    if (line && (line + " " + word).length > maxChars) { lines.push(line); line = word; }
-    else line = line ? line + " " + word : word;
-    if (lines.length >= maxLines) break;
-  }
+  for (const word of words) { if (line && (line + " " + word).length > maxChars) { lines.push(line); line = word; } else line = line ? line + " " + word : word; if (lines.length >= maxLines) break; }
   if (line && lines.length < maxLines) lines.push(line);
   return lines;
 }
@@ -318,16 +282,13 @@ function ogCard(card) {
   const size = card.title.length <= 14 ? 88 : card.title.length <= 22 ? 68 : 54;
   const sub = wrapOgText(card.subtitle, 54, 3)
     .map((l, i) => '<tspan x="80" dy="' + (i === 0 ? 0 : 42) + '">' + escHtml(l) + "</tspan>").join("");
-  return [
-    '<svg xmlns="' + OG_XMLNS + '" width="1200" height="630" viewBox="0 0 1200 630">',
+  return ['<svg xmlns="' + OG_XMLNS + '" width="1200" height="630" viewBox="0 0 1200 630">',
     '<rect width="1200" height="630" fill="#faf7f0"/><rect y="616" width="1200" height="14" fill="' + color + '"/>',
     '<g transform="translate(864,168) scale(13)" fill="none" stroke="' + color + '" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round">' + OG_BOOK_PATHS + "</g>",
     '<text x="80" y="118" font-family="Georgia,serif" font-size="27" letter-spacing="3" fill="' + color + '">' + escHtml(card.kicker) + "</text>",
     '<text x="80" y="292" font-family="Georgia,serif" font-weight="bold" font-size="' + size + '" fill="#1a1a2e">' + escHtml(card.title) + "</text>",
     '<text x="80" y="368" font-family="Georgia,serif" font-size="30" fill="#444455">' + sub + "</text>",
-    '<text x="80" y="572" font-family="Georgia,serif" font-size="24" fill="#777788">Berean Standard Bible (BSB) · New Testament Atlas</text>',
-    "</svg>",
-  ].join("\n") + "\n";
+    '<text x="80" y="572" font-family="Georgia,serif" font-size="24" fill="#777788">Berean Standard Bible (BSB) · New Testament Atlas</text>', "</svg>"].join("\n") + "\n";
 }
 function findChrome() {
   const env = process.env;
@@ -363,6 +324,47 @@ function writeOgAssets(pages, browser) {
   }
   console.log("og: wrote " + pages.length + " svg cards; png " + pngs + " rendered, " + fails + " failed (browser " + browser + ")");
   return { pngs: pngs, fails: fails };
+}
+function readBuildId() {
+  const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
+  const m = /var BUILD_ID = "(v\d+)";/.exec(sw) || /NTApp\.BUILD_ID\s*=\s*"(v\d+)"/.exec(readFileSync(join(ROOT, "assets", "app.js"), "utf8"));
+  return m ? m[1] : null;
+}
+function ogKindOf(p) { return p.type === "entity" ? p.kind : p.type; }
+function ogBucket(map, kind) {
+  if (!map[kind]) map[kind] = { pages: 0, png: 0, svgFallback: 0, maxPngBytes: null, totalPngBytes: 0 };
+  return map[kind];
+}
+function finishOgBucket(b) {
+  return { pages: b.pages, png: b.png, svgFallback: b.svgFallback, maxPngBytes: b.png ? b.maxPngBytes : null, avgPngBytes: b.png ? Math.round(b.totalPngBytes / b.png) : null };
+}
+function ogPngBadLabel(bytes) { return isValidOgPng(bytes) ? null : bytes.length + " bytes, " + (bytes.length >= 24 ? bytes.readUInt32BE(16) + "x" + bytes.readUInt32BE(20) : "truncated"); }
+function sortedObj(obj) { return Object.fromEntries(Object.keys(obj).sort().map((k) => [k, obj[k]])); }
+function tallyOgPages(pages) {
+  const kinds = {}, byKind = {}, byType = {}, bad = [];
+  for (const p of pages) {
+    byType[p.type] = (byType[p.type] || 0) + 1;
+    if (p.type === "entity") byKind[p.kind] = (byKind[p.kind] || 0) + 1;
+    const b = ogBucket(kinds, ogKindOf(p)); b.pages++;
+    if (existsSync(p.og.pngFile)) {
+      const bytes = readFileSync(p.og.pngFile), badLabel = ogPngBadLabel(bytes);
+      if (badLabel) bad.push(p.og.pngFile + " (" + badLabel + ")");
+      else { b.png++; b.totalPngBytes += bytes.length; b.maxPngBytes = Math.max(b.maxPngBytes || 0, bytes.length); }
+    } else b.svgFallback++;
+  }
+  return { kinds: kinds, byKind: byKind, byType: byType, bad: bad };
+}
+function ogTotals(kinds) { let pngTotal = 0, pngMax = null, pngCount = 0; for (const b of Object.values(kinds)) { pngCount += b.png; pngTotal += b.totalPngBytes; if (b.png) pngMax = Math.max(pngMax || 0, b.maxPngBytes); } return { pngTotal: pngTotal, pngMax: pngMax, pngCount: pngCount }; }
+function buildOgReport(pages, browser, og, books, flat) {
+  const tally = tallyOgPages(pages), kinds = tally.kinds, bad = tally.bad, totals = ogTotals(kinds);
+  const pngCount = totals.pngCount, pngTotal = totals.pngTotal, pngMax = totals.pngMax;
+  if (bad.length > 0) throw new Error("US-128 og-run-report: " + bad.length + " rendered PNG(s) violate <=200KB or 1200x630 (first: " + bad[0] + ")");
+  if (pngCount !== og.pngs) throw new Error("US-128 og-run-report: on-disk PNG count " + pngCount + " != rendered count " + og.pngs);
+  const perKind = {};
+  for (const k of Object.keys(kinds).sort()) perKind[k] = finishOgBucket(kinds[k]);
+  return { generatedAt: new Date().toISOString().slice(0, 10), buildId: readBuildId(), browser: browser || null,
+    counts: { books: books.length, chapters: flat.length, entities: pages.filter((p) => p.type === "entity").length, pages: pages.length, byKind: sortedObj(tally.byKind), byType: sortedObj(tally.byType) }, perKind: perKind,
+    og: { width: OG_W, height: OG_H, maxPngBytesLimit: OG_MAX_PNG, svg: pages.length, png: pngCount, svgFallback: pages.length - pngCount, pngFailed: og.fails, maxPngBytes: pngCount ? pngMax : null, avgPngBytes: pngCount ? Math.round(pngTotal / pngCount) : null, totalPngBytes: pngTotal, allPngWithinLimit: true, allPngDims1200x630: true } };
 }
 function buildPages(shell, app, books, flat, base, outDir) {
   const pages = [];
@@ -446,7 +448,7 @@ function writePages(pages, outDir, sitemap) {
 }
 function buildManifest(books, flat, pages, sitemapCount, ogPngs, outDir) { if (sitemapCount !== pages.length) throw new Error("US-148: sitemap count " + sitemapCount + " != generated pages " + pages.length); const byKind = pages.filter((p) => p.type === "entity").reduce((a, p) => { a[p.kind] = (a[p.kind] || 0) + 1; return a; }, {}); return { counts: { books: books.length, chapters: flat.length, entities: pages.filter((p) => p.type === "entity").length, byKind: byKind, pages: pages.length, sitemapUrls: sitemapCount, ogSvg: pages.length, ogPng: ogPngs }, pages: pages.map((p) => ({ type: p.type, kind: p.kind || null, url: p.url, file: relative(outDir, p.file).split("\\").join("/"), introWords: p.introWords || null })) }; }
 function printUsage() {
-  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>] [--no-og-png]\nEach page also gets og.svg plus og.png (1200x630) via a probed headless Chrome/Edge when available; --no-og-png skips PNG rendering (og:image then points at the .svg)."); console.log("Writes prerendered book/chapter/entity pages plus sitemap.xml. Defaults: prerender/, canonical site origin."); console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
+  console.log("Usage: node tools/prerender.mjs [--out <dir>] [--base <url>] [--no-og-png]\nEach page also gets og.svg plus og.png (1200x630) via a probed headless Chrome/Edge when available; --no-og-png skips PNG rendering (og:image then points at the .svg)."); console.log("Writes prerendered book/chapter/entity pages plus sitemap.xml and tools/og-run-report.json (US-128 recorded OG run). Defaults: prerender/, canonical site origin."); console.log("Publish: merge the output at the site root alongside index.html and assets/ (assets are not copied; a standalone --out dir alone will 404 its ../../assets refs).");
 }
 function main() {
   const opts = parseArgs(process.argv.slice(2));
@@ -471,10 +473,12 @@ function main() {
   const built = buildPages(shell, app, books, flat, base, outDir);
   const sitemap = sitemapXml(built.pages);
   const og = writeOgAssets(built.pages, browser);
+  const ogReport = buildOgReport(built.pages, browser, og, books, flat);
+  writeFileSync(join(ROOT, "tools", "og-run-report.json"), JSON.stringify(ogReport, null, 2) + "\n", "utf8");
   writePages(built.pages, outDir, sitemap); const manifest = buildManifest(books, flat, built.pages, sitemap.count, og.pngs, outDir); writeFileSync(join(outDir, "prerender-manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
   if (og.fails > 0) process.exitCode = 1;
   console.log("prerender: wrote " + flat.length + " chapter pages + " + books.length + " book pages (" + built.pages.length + " pages, " + built.verseCount + " verses) to " + outDir);
-  console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")"); console.log("prerender: US-146 book intro words: " + books.map((b, i) => b.slug + "=" + built.pages[i].introWords).join(", ")); console.log("prerender: US-148 manifest prerender-manifest.json pages=" + manifest.counts.pages + " sitemapUrls=" + manifest.counts.sitemapUrls + " entities=" + manifest.counts.entities + " kinds=" + Object.keys(manifest.counts.byKind).map((k) => k + "=" + manifest.counts.byKind[k]).join(",") + " ogSvg=" + manifest.counts.ogSvg + " ogPng=" + manifest.counts.ogPng);
+  console.log("prerender: sitemap.xml lists " + sitemap.count + " urls (canonical base " + base + ")"); console.log("prerender: US-146 book intro words: " + books.map((b, i) => b.slug + "=" + built.pages[i].introWords).join(", ")); console.log("prerender: US-148 manifest prerender-manifest.json pages=" + manifest.counts.pages + " sitemapUrls=" + manifest.counts.sitemapUrls + " entities=" + manifest.counts.entities + " kinds=" + Object.keys(manifest.counts.byKind).map((k) => k + "=" + manifest.counts.byKind[k]).join(",") + " ogSvg=" + manifest.counts.ogSvg + " ogPng=" + manifest.counts.ogPng); console.log("prerender: US-128 og-run-report.json pages=" + ogReport.counts.pages + " png=" + ogReport.og.png + " svgFallback=" + ogReport.og.svgFallback + " maxPngBytes=" + ogReport.og.maxPngBytes + " avgPngBytes=" + ogReport.og.avgPngBytes + " browser=" + ogReport.browser);
 }
 try {
   main();

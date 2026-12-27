@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-12-27",
+  "buildId": "v52",
+  "browser": null,
+  "counts": {
+    "books": 27,
+    "chapters": 260,
+    "entities": 291,
+    "pages": 578,
+    "byKind": {
+      "doctrine": 18,
+      "parallel": 7,
+      "person": 77,
+      "place": 36,
+      "plan": 6,
+      "quote": 49,
+      "teaching": 98
+    },
+    "byType": {
+      "book": 27,
+      "chapter": 260,
+      "entity": 291
+    }
+  },
+  "perKind": {
+    "book": {
+      "pages": 27,
+      "png": 0,
+      "svgFallback": 27,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "chapter": {
+      "pages": 260,
+      "png": 0,
+      "svgFallback": 260,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "doctrine": {
+      "pages": 18,
+      "png": 0,
+      "svgFallback": 18,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "parallel": {
+      "pages": 7,
+      "png": 0,
+      "svgFallback": 7,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "person": {
+      "pages": 77,
+      "png": 0,
+      "svgFallback": 77,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "place": {
+      "pages": 36,
+      "png": 0,
+      "svgFallback": 36,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "plan": {
+      "pages": 6,
+      "png": 0,
+      "svgFallback": 6,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "quote": {
+      "pages": 49,
+      "png": 0,
+      "svgFallback": 49,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    },
+    "teaching": {
+      "pages": 98,
+      "png": 0,
+      "svgFallback": 98,
+      "maxPngBytes": null,
+      "avgPngBytes": null
+    }
+  },
+  "og": {
+    "width": 1200,
+    "height": 630,
+    "maxPngBytesLimit": 204800,
+    "svg": 578,
+    "png": 0,
+    "svgFallback": 578,
+    "pngFailed": 0,
+    "maxPngBytes": null,
+    "avgPngBytes": null,
+    "totalPngBytes": 0,
+    "allPngWithinLimit": true,
+    "allPngDims1200x630": true
+  }
+}

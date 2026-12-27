@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "batch": "batch-1",
+  "batch": "batch-1+batch-2",
   "model": "gpt-6-luna",
   "reasoningEffort": "low",
   "styleTemplate": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP.",
@@ -71,6 +71,72 @@
       "budgetKB": 8,
       "maxWidth": 320,
       "licenceNote": "AI-generated via gpt-6-luna low; symbolic motif only, not a claimed portrait; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-007",
+      "slug": "cover-luke-road",
+      "us": ["US-184", "US-191"],
+      "slot": "book-cover motif thumbnail for Luke-Acts (road, named example in US-184); batch-2 next unsettled slot after Revelation in batch 1",
+      "prompt": "A winding road made of one thick accent-blue S-curve ribbon receding between two rows of simple pale geometric milestones toward a small distant horizon arch, flat minimal symbolism, centred composition with generous margins on a pale neutral background, portrait format, no people, no faces, no text",
+      "targetFormat": "webp",
+      "budgetKB": 12,
+      "maxWidth": 400,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-008",
+      "slug": "cover-matthew-star-house",
+      "us": ["US-184", "US-191"],
+      "slot": "book-cover motif thumbnail for Matthew (star over a house, next book in order after the batch-1 Revelation cover)",
+      "prompt": "A simple geometric house formed from a triangle roof and rectangle walls with one small accent-blue four-point star above the roof, flat minimal symbolism, centred composition with generous margins on a pale neutral background, portrait format, no people, no faces, no text",
+      "targetFormat": "webp",
+      "budgetKB": 12,
+      "maxWidth": 400,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-009",
+      "slug": "scene-sermon-on-the-mount",
+      "us": ["US-186"],
+      "slot": "reusable scene illustration for the Sermon on the Mount (named in US-186; Good Samaritan was batch 1), reused across Read/Teachings/Plans once approved",
+      "prompt": "A broad low hill made of two wide concentric arc bands with rows of tiny abstract seated shapes shown only as small circles over triangles on the slope, and one small accent-blue cloaked figure seen from behind standing above the rows with no face visible, flat minimal parable-scene symbolism, wide format, no text",
+      "targetFormat": "webp",
+      "budgetKB": 20,
+      "maxWidth": 800,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-010",
+      "slug": "scene-loaves-and-fishes",
+      "us": ["US-186"],
+      "slot": "reusable scene illustration for loaves and fishes (named in US-186), reused across Read/Teachings/Plans once approved",
+      "prompt": "A simple woven basket shown as a flat trapezoid with five round oval loaves in a row on top and two small accent-blue fish silhouettes beside the basket, flat minimal symbolism on a pale neutral background with wide margins, centred composition, wide format, no people, no faces, no text",
+      "targetFormat": "webp",
+      "budgetKB": 20,
+      "maxWidth": 800,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-011",
+      "slug": "medallion-paul-road",
+      "us": ["US-187", "US-191"],
+      "slot": "character medallion avatar motif for Paul (road, named example in US-187; Peter net was batch 1), initials are added by the UI text fallback, not baked into the image",
+      "prompt": "A circular medallion containing a simple winding road made of one accent-blue S-curve ribbon running from the bottom of the ring to a small horizon dot at the top, flat minimal icon inside a thin ring, pale neutral background, centred, square format, no text, no letters, no face, no figure",
+      "targetFormat": "webp",
+      "budgetKB": 8,
+      "maxWidth": 320,
+      "licenceNote": "AI-generated via gpt-6-luna low; symbolic motif only, not a claimed portrait; pending human review (US-180); not wired into views yet"
+    },
+    {
+      "id": "luna-012",
+      "slug": "spot-teachings-seedling-book",
+      "us": ["US-188"],
+      "slot": "section-spot illustration for the Teachings tab (US-188; distinct from the batch-1 hero book-and-dove spot, to be unique per tab once approved)",
+      "prompt": "A small seedling with two curved leaves and one accent-blue sprout arc rising from the centre of a simple open book shape made of two curved page wedges, flat minimal geometric symbolism, centred composition with wide margins on a pale neutral background, wide format, no text, no letters, no faces",
+      "targetFormat": "webp",
+      "budgetKB": 15,
+      "maxWidth": 600,
+      "licenceNote": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet"
     }
   ]
 }

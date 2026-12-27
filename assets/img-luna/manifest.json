@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-27T14:48:51.063Z",
+  "generatedAt": "2026-12-27T15:11:59.772Z",
   "model": "gpt-6-luna low",
   "source": "tools/luna-prompts.json via tools/gen-luna-assets.mjs",
-  "note": "US-182 provenance registry. approved:false until human review (US-180). Not wired into views.",
-  "totalBytes": 43074,
-  "totalKB": 42.1,
+  "note": "US-182 provenance registry. approved:false until human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review.",
+  "totalBytes": 70956,
+  "totalKB": 69.3,
   "assets": [
     {
       "id": "luna-001",
@@ -39,8 +39,78 @@
       "approved": false,
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
-      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
       "status": "skipped-existing",
+      "error": ""
+    },
+    {
+      "id": "luna-007",
+      "slug": "cover-luke-road",
+      "us": [
+        "US-184",
+        "US-191"
+      ],
+      "slot": "book-cover motif thumbnail for Luke-Acts (road, named example in US-184); batch-2 next unsettled slot after Revelation in batch 1",
+      "file": "assets/img-luna/cover-luke-road.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A winding road made of one thick accent-blue S-curve ribbon receding between two rows of simple pale geometric milestones toward a small distant horizon arch, flat minimal symbolism, centred composition with generous margins on a pale neutral background, portrait format, no people, no faces, no text.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 12,
+      "bytes": 5044,
+      "width": 400,
+      "height": 600,
+      "sha256": "80da38a30e6244407459069ba43fac34c9a5acecd11421dcdb66279ae9a8cefc",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:08:50.542Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
+      "id": "luna-008",
+      "slug": "cover-matthew-star-house",
+      "us": [
+        "US-184",
+        "US-191"
+      ],
+      "slot": "book-cover motif thumbnail for Matthew (star over a house, next book in order after the batch-1 Revelation cover)",
+      "file": "assets/img-luna/cover-matthew-star-house.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A simple geometric house formed from a triangle roof and rectangle walls with one small accent-blue four-point star above the roof, flat minimal symbolism, centred composition with generous margins on a pale neutral background, portrait format, no people, no faces, no text.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 12,
+      "bytes": 2278,
+      "width": 400,
+      "height": 600,
+      "sha256": "84979779eaa3e4fc506d0f3e79a71dccb1154385fce16a503c254e69d1b29650",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:09:25.155Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
       "error": ""
     },
     {
@@ -74,7 +144,7 @@
       "approved": false,
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
-      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
       "status": "skipped-existing",
       "error": ""
     },
@@ -110,8 +180,43 @@
       "approved": false,
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
-      "licence": "AI concept placeholder via gpt-6-luna low; US-041 acceptance needs a licensed facsimile; pending human review (US-180); not wired into views yet",
+      "licence": "AI concept placeholder via gpt-6-luna low; US-041 acceptance needs a licensed facsimile; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
       "status": "skipped-existing",
+      "error": ""
+    },
+    {
+      "id": "luna-011",
+      "slug": "medallion-paul-road",
+      "us": [
+        "US-187",
+        "US-191"
+      ],
+      "slot": "character medallion avatar motif for Paul (road, named example in US-187; Peter net was batch 1), initials are added by the UI text fallback, not baked into the image",
+      "file": "assets/img-luna/medallion-paul-road.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A circular medallion containing a simple winding road made of one accent-blue S-curve ribbon running from the bottom of the ring to a small horizon dot at the top, flat minimal icon inside a thin ring, pale neutral background, centred, square format, no text, no letters, no face, no figure.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 8,
+      "bytes": 5480,
+      "width": 320,
+      "height": 320,
+      "sha256": "fcb6c72721a6f949971acf626bb83aade768e2311f6fcd4c1e24d9d93e69486c",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:11:01.276Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; symbolic motif only, not a claimed portrait; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
       "error": ""
     },
     {
@@ -145,7 +250,7 @@
       "approved": false,
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
-      "licence": "AI-generated via gpt-6-luna low; symbolic motif only, not a claimed portrait; pending human review (US-180); not wired into views yet",
+      "licence": "AI-generated via gpt-6-luna low; symbolic motif only, not a claimed portrait; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
       "status": "generated-pending-review",
       "error": ""
     },
@@ -181,7 +286,7 @@
       "approved": false,
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
-      "licence": "AI concept placeholder via gpt-6-luna low; US-041 acceptance needs a licensed real photo; pending human review (US-180); not wired into views yet",
+      "licence": "AI concept placeholder via gpt-6-luna low; US-041 acceptance needs a licensed real photo; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
       "status": "skipped-existing",
       "error": ""
     },
@@ -215,8 +320,110 @@
       "approved": false,
       "review": "pending-human-review",
       "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
-      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); not wired into views yet",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
       "status": "skipped-existing",
+      "error": ""
+    },
+    {
+      "id": "luna-010",
+      "slug": "scene-loaves-and-fishes",
+      "us": [
+        "US-186"
+      ],
+      "slot": "reusable scene illustration for loaves and fishes (named in US-186), reused across Read/Teachings/Plans once approved",
+      "file": "assets/img-luna/scene-loaves-and-fishes.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A simple woven basket shown as a flat trapezoid with five round oval loaves in a row on top and two small accent-blue fish silhouettes beside the basket, flat minimal symbolism on a pale neutral background with wide margins, centred composition, wide format, no people, no faces, no text.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 20,
+      "bytes": 5576,
+      "width": 800,
+      "height": 450,
+      "sha256": "fda4788ad059210dbab3fd7d0b309e587dd3e20b8df6d54c22e40ee798456c06",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:10:30.672Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
+      "id": "luna-009",
+      "slug": "scene-sermon-on-the-mount",
+      "us": [
+        "US-186"
+      ],
+      "slot": "reusable scene illustration for the Sermon on the Mount (named in US-186; Good Samaritan was batch 1), reused across Read/Teachings/Plans once approved",
+      "file": "assets/img-luna/scene-sermon-on-the-mount.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A broad low hill made of two wide concentric arc bands with rows of tiny abstract seated shapes shown only as small circles over triangles on the slope, and one small accent-blue cloaked figure seen from behind standing above the rows with no face visible, flat minimal parable-scene symbolism, wide format, no text.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 20,
+      "bytes": 6360,
+      "width": 800,
+      "height": 400,
+      "sha256": "bdf473bc6a9a22bd68d5c6034f3cf4db302e2665ebcf115c98fce1f4bb70f2e9",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:09:58.515Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
+      "error": ""
+    },
+    {
+      "id": "luna-012",
+      "slug": "spot-teachings-seedling-book",
+      "us": [
+        "US-188"
+      ],
+      "slot": "section-spot illustration for the Teachings tab (US-188; distinct from the batch-1 hero book-and-dove spot, to be unique per tab once approved)",
+      "file": "assets/img-luna/spot-teachings-seedling-book.webp",
+      "prompt": "Minimal geometric flat illustration, abstract symbolism, calm neutral palette sampled from the app tokens (paper #f5f5f7, card #ffffff, ink #161617, muted #5c5c62, accent blue #0066cc, soft accent #e8f0fe), generous negative space, thin clean shapes, no text, no letters, no numbers, no words, no fake handwriting anywhere in the image, no literal faces for God or Jesus, no white box border, works on light or dark background. Simple shapes only so the image compresses to a very small WebP. Subject: A small seedling with two curved leaves and one accent-blue sprout arc rising from the centre of a simple open book shape made of two curved page wedges, flat minimal geometric symbolism, centred composition with wide margins on a pale neutral background, wide format, no text, no letters, no faces.",
+      "palette": [
+        "#f5f5f7",
+        "#ffffff",
+        "#161617",
+        "#5c5c62",
+        "#0066cc",
+        "#e8f0fe",
+        "#ececef",
+        "#e6e6ea"
+      ],
+      "targetFormat": "webp",
+      "budgetKB": 15,
+      "bytes": 3144,
+      "width": 600,
+      "height": 338,
+      "sha256": "cab98e0a1c30210771adeac195977e613ec6d71a215bb936e923a6c632889d7c",
+      "model": "gpt-6-luna low",
+      "generatedAt": "2026-12-27T15:11:30.057Z",
+      "approved": false,
+      "review": "pending-human-review",
+      "textCheck": "prompt forbids text and fake lettering; verify visually before approval",
+      "licence": "AI-generated via gpt-6-luna low; pending human review (US-180); wired as labelled concept illustrations in app slots; approval pending human review",
+      "status": "generated-pending-review",
       "error": ""
     }
   ]
