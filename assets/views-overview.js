@@ -141,7 +141,7 @@ function wireWelcomeBackButtons(el) {
 function simpleHomeHtml() {
   var on = simpleHomeOn(), t = lastChapter();
   var book = NTApp.bookById ? NTApp.bookById(t.book) : null;
-  var h = "<div class='card simple-home'><h3>Simple home</h3>" +
+  var h = "<div class='card simple-home'><h2 style='font-size:20px;font-weight:650;letter-spacing:-.015em;margin:6px 0 8px'>Simple home</h2>" +
     "<label style='display:flex;align-items:center;gap:10px;min-height:44px;font-size:1.05rem;cursor:pointer'>" +
     "<input type='checkbox' id='simpleHomeChk' style='width:24px;height:24px;flex:0 0 auto'" + (on ? " checked" : "") + "> Simple home screen</label>";
   if (!on) return h + "<p class='muted'>Turn this on for three large buttons: Read, Look Up, and Listen.</p></div>";

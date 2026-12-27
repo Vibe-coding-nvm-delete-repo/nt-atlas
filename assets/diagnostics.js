@@ -11,9 +11,9 @@
    list (downloadEvidencePack also ignores repeat calls within 800ms).
    Privacy rule for this file: the bundle carries counts, sizes and device
    facts ONLY. It never copies the text of notes, chapter notes, prayers,
-   journal or mnemonics, and it never fetches anything (no network): the
-   service-worker BUILD_ID lives in sw.js and is not read from the page, so
-   the bundle says so honestly instead of guessing. */
+   journal or mnemonics, and it fetches nothing from outside services: the
+   only fetch is the same-origin bundled verse-hash manifest (US-169,
+   cached); the service-worker BUILD_ID is not read from the page. */
 window.NTApp = window.NTApp || {};
 
 var DG_PREFIX = "nt-atlas";
@@ -353,15 +353,14 @@ NTApp.downloadEvidencePack = function () {
 /* The evidence button lives in panel HTML rendered by other files, so wire
    it by delegation here instead of relying on the views-missing.js list. */
 var dgEvidenceWired = false;
+function dgClosestId(t, id) { if (t && typeof t.closest === "function") return t.closest(id); return t && t.id === id.slice(1) ? t : null; }
 function dgWireEvidenceBtn() {
   if (dgEvidenceWired || typeof document === "undefined" || typeof document.addEventListener !== "function") return;
   dgEvidenceWired = true;
   document.addEventListener("click", function (ev) {
-    var t = ev && ev.target;
-    var btn = null;
-    if (t && typeof t.closest === "function") btn = t.closest("#ntEvidencePackBtn");
-    else if (t && t.id === "ntEvidencePackBtn") btn = t;
+    var t = ev && ev.target, btn = dgClosestId(t, "#ntEvidencePackBtn"), vbtn = dgClosestId(t, "#ntVerifyTextBtn");
     if (btn) NTApp.downloadEvidencePack();
+    if (vbtn) NTApp.verifyBundledText();
   });
 }
 dgWireEvidenceBtn();
@@ -404,9 +403,68 @@ function dgPrivacyRows() {
   }).join("");
 }
 
+/* US-169: manifest fetched same-origin once (cached on success; a null
+   result is not cached, so a later call can retry); verify = crypto.subtle
+   SHA-256 over NTApp.normalizeVerseText (JS mirror of builder clean()), in
+   manifest order, yielding every 2000 verses. Verify button self-wires above. */
+var dgManifestPromise = null, dgVerifying = false;
+NTApp.normalizeVerseText = function (t) { return String(t == null ? "" : t).replace(/\s+/g, " ").trim().replace(/([a-z])([A-Z])/g, "$1 $2"); };
+function dgFmtNum(n) { return Number(n).toLocaleString("en-US"); }
+function dgFmtBytes(b) { if (b == null || !isFinite(b)) return "unknown"; if (b < 1024) return b + " B"; return b < 1048576 ? (b / 1024).toFixed(1) + " KB" : (b / 1048576).toFixed(1) + " MB"; }
+function dgVerseCount() { var nt = NTApp.NT, out = 0; if (!nt || typeof nt !== "object") return null; Object.keys(nt).forEach(function (c) { var ch = nt[c] && nt[c].chapters; if (ch) Object.keys(ch).forEach(function (k) { out += Object.keys(ch[k] || {}).length; }); }); return out; }
+function dgLookupVerse(ref) { var s = String(ref), sp = s.indexOf(" "), ci = sp < 0 ? -1 : s.indexOf(":", sp); if (sp < 1 || ci < 1) return undefined; var book = NTApp.NT && NTApp.NT[s.slice(0, sp)], ch = book && book.chapters && book.chapters[s.slice(sp + 1, ci)]; return ch ? ch[s.slice(ci + 1)] : undefined; }
+function dgLoadManifest() { if (dgManifestPromise) return dgManifestPromise; if (typeof fetch !== "function") return Promise.resolve(null);
+  dgManifestPromise = fetch("assets/verse-hashes.json", { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("manifest HTTP " + r.status); return r.json(); }).then(function (m) { var out = m && m.verses && typeof m.verses === "object" ? m : null; if (!out) dgManifestPromise = null; return out; }, function () { dgManifestPromise = null; return null; });
+  return dgManifestPromise;
+}
+function dgCryptoOk() { try { return typeof crypto !== "undefined" && !!crypto.subtle && typeof crypto.subtle.digest === "function" && typeof TextEncoder !== "undefined"; } catch (e) { return false; } }
+function dgSha256Hex(text) { return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)).then(function (buf) { return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }); }
+function dgSetText(id, text) { if (typeof document === "undefined") return; var el = document.getElementById(id); if (el) el.textContent = text; }
+function dgSetBtnDisabled(dis) { if (typeof document === "undefined") return; var b = document.getElementById("ntVerifyTextBtn"); if (b) b.disabled = !!dis; }
+function dgYield() { return new Promise(function (r) { setTimeout(r, 0); }); }
+function dgRefreshStorage() { var unavailable = "storage estimate unavailable in this browser"; if (typeof NTApp.storageStatus !== "function") { dgSetText("ntDataPackStorage", unavailable); return; }
+  NTApp.storageStatus().then(function (r) { if (!r || !r.supported || !r.estimate) { dgSetText("ntDataPackStorage", unavailable); return; }
+    dgSetText("ntDataPackStorage", dgFmtBytes(r.estimate.usage) + " used of " + dgFmtBytes(r.estimate.quota) + " quota" + (r.persisted == null ? "" : ", persisted: " + (r.persisted ? "yes" : "no")));
+  }, function () { dgSetText("ntDataPackStorage", unavailable); });
+}
+function dgRefreshDataPackCard() {
+  dgLoadManifest().then(function (m) { dgSetText("ntDataPackManifest", m ? "present (" + dgFmtNum(Object.keys(m.verses).length) + " verse hashes)" : "absent or unreadable here — verification needs it"); });
+  dgRefreshStorage();
+}
+function dgScheduleDataPackCard() { var run = function () { dgRefreshDataPackCard(); }; if (typeof setTimeout === "function") setTimeout(run, 0); else run(); }
+function dgVerifyFinish(result, finalText) { dgVerifying = false; dgSetBtnDisabled(false); dgSetText("ntVerifyStatus", finalText); if (!result || !result.ok) dgToast("Bundled-text verification did not pass — see the status line for details."); return result; }
+function dgRunVerify(manifest) {
+  var refs = Object.keys(manifest.verses), i = 0;
+  function fail(ref, checked, detail) { return dgVerifyFinish({ ok: false, ref: ref, checked: checked }, "First mismatch: " + ref + " — " + detail + " Checked " + dgFmtNum(checked) + " of " + dgFmtNum(refs.length) + " verses."); }
+  function step() {
+    if (i >= refs.length) {
+      var live = dgVerseCount();
+      if (live !== refs.length) return dgVerifyFinish({ ok: false, reason: "count", checked: i, live: live }, "All " + dgFmtNum(refs.length) + " manifest verses match, but the bundled text has " + dgFmtNum(live) + " verses (count mismatch).");
+      return dgVerifyFinish({ ok: true, checked: i }, dgFmtNum(i) + " verses match the manifest.");
+    }
+    var ref = refs[i], text = dgLookupVerse(ref);
+    if (typeof text !== "string") return Promise.resolve(fail(ref, i, "verse missing from bundled text"));
+    return dgSha256Hex(NTApp.normalizeVerseText(text)).then(function (hex) {
+      if (hex !== manifest.verses[ref]) return fail(ref, i + 1, "bundled text does not match its manifest hash (" + hex.slice(0, 12) + "… ≠ " + String(manifest.verses[ref]).slice(0, 12) + "…)");
+      i++; if (i % 2000 === 0) { dgSetText("ntVerifyStatus", "Verifying bundled text… " + dgFmtNum(i) + " of " + dgFmtNum(refs.length) + " verses."); return dgYield().then(step); }
+      return step();
+    });
+  }
+  return step();
+}
+NTApp.verifyBundledText = function () {
+  if (dgVerifying) return Promise.resolve({ ok: false, reason: "already-running" });
+  if (!dgCryptoOk()) return Promise.resolve(dgVerifyFinish({ ok: false, unsupported: true }, "Verify unavailable: this browser/context has no WebCrypto SHA-256 (crypto.subtle needs a secure context such as HTTPS or localhost), so the bundled text cannot be checked here."));
+  if (!NTApp.NT) return Promise.resolve(dgVerifyFinish({ ok: false, reason: "no-text" }, "Bundled text is not loaded, so there is nothing to verify."));
+  dgVerifying = true; dgSetBtnDisabled(true); dgSetText("ntVerifyStatus", "Verifying bundled text…");
+  return dgLoadManifest().then(function (m) { if (!m) return dgVerifyFinish({ ok: false, reason: "no-manifest" }, "No verse-hash manifest could be loaded (assets/verse-hashes.json), so the bundled text cannot be verified here."); return dgRunVerify(m); }).then(null, function () { return dgVerifyFinish({ ok: false, reason: "error" }, "Verification failed unexpectedly in this browser."); });
+};
+
 /* US-200/US-201 privacy panel. The statement is deliberately plain; the
    table is computed live from this browser's storage. */
 NTApp.privacyPanelHtml = function () {
+  dgScheduleDataPackCard();
+  var dgPackVerses = dgVerseCount();
   return "<div class='card'><h3>Privacy: what stays on this device</h3>" +
     "<p><b>No analytics, no tracking, fully offline.</b> NT Atlas sends no data anywhere: " +
     "no analytics and no account are involved, and nothing you read, highlight, bookmark or write leaves this device. " +
@@ -428,5 +486,7 @@ NTApp.privacyPanelHtml = function () {
     "<h4>Evidence pack (US-221)</h4>" +
     "<p>For an IT or procurement reviewer: a JSON pack with the build/version, every storage key and its size, store counts, ui settings, network/account status, update mechanism and content licences. Counts and sizes only — no notes, prayers or journal text.</p>" +
     "<p><button type='button' id='ntEvidencePackBtn' data-action='download-evidence-pack' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Download evidence pack</button></p>" +
+    "<h4>Data pack &amp; bundled-text integrity (US-169)</h4><p>Dataset: " + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.name) || "unknown") + " v" + dgEsc((NTApp.DATA_PACK && NTApp.DATA_PACK.version) || "unknown") + " · " + (dgPackVerses == null ? "verse count unknown" : dgFmtNum(dgPackVerses) + " verses") + " · Manifest (<code>assets/verse-hashes.json</code>): <span id='ntDataPackManifest'>checking…</span> · Storage: <span id='ntDataPackStorage'>checking…</span></p>" +
+    "<p><button type='button' id='ntVerifyTextBtn' data-action='verify-bundled-text' style='min-height:44px;padding:8px 16px;font:inherit;font-weight:700'>Verify bundled text</button></p><p id='ntVerifyStatus' role='status' aria-live='polite'>Not verified yet in this visit. Verification recomputes the SHA-256 of every bundled verse in this browser and compares it with the manifest; nothing is sent anywhere.</p>" +
     "</div>";
 };

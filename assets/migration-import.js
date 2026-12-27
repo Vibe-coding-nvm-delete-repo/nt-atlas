@@ -16,9 +16,18 @@
    references are preview-only: the sheet copy says so plainly and they
    are NOT marked read or starred. The opener is the parent's
    [data-migration-import] button, reached by document delegation.
+   US-173/174 WebDAV sync (BYO, no app server): settings {url,username,
+   remotePath} in own key nt-atlas-webdav; password NEVER stored — prompted
+   per sync via window.prompt, memory only. webdavSyncNow() GETs (404 =
+   create), merges via NTApp.mergeStore after undo snapshot to
+   nt-atlas-preimport (views-missing saveUndoSnapshot is unexported, same
+   key replicated), PUTs format-2 via NTApp.buildBackupData(). Failures
+   stay in nt-atlas-webdav-pending until retried/discarded; guest blocked.
    API: NTApp.parseRefList, NTApp.importRefList, NTApp.openMigration,
    NTApp.closeMigration, NTApp.isMigrationOpen, NTApp.wireMigration,
-   NTApp.migrationPanelHtml. */
+   NTApp.migrationPanelHtml, NTApp.webdavSettings,
+   NTApp.saveWebdavSettings, NTApp.webdavSyncNow, NTApp.webdavPending,
+   NTApp.webdavRetry, NTApp.discardWebdavPending. */
 window.NTApp = window.NTApp || {};
 
 var MIG_CSS = "#migrationBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9100}"
@@ -412,6 +421,50 @@ function migWire() {
   document.addEventListener("keydown", migOnKeydown, false);
   return true;
 }
+var WD_KEY = "nt-atlas-webdav", WD_PENDING_KEY = "nt-atlas-webdav-pending";
+var WD_PREIMPORT_KEY = "nt-atlas-preimport", WD_DEFAULT_PATH = "nt-atlas-backup.json";
+function wdStore() { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch (e) { return null; } }
+function wdGuest() { try { return !!(NTApp.isGuestSession && NTApp.isGuestSession()); } catch (e) { return false; } }
+function wdClean(o) { o = o && typeof o === "object" ? o : {}; return { url: String(o.url || "").trim().slice(0, 500), username: String(o.username || "").trim().slice(0, 200), remotePath: String(o.remotePath || "").trim().slice(0, 500) || WD_DEFAULT_PATH }; }
+function wdSettings(arg) {
+  if (arg && typeof arg === "object" && ("url" in arg || "username" in arg || "remotePath" in arg || "password" in arg)) return wdSave(arg);
+  var s = wdStore(), raw = null, empty = { url: "", username: "", remotePath: WD_DEFAULT_PATH };
+  try { raw = s ? s.getItem(WD_KEY) : null; } catch (e) { raw = null; }
+  if (!raw) return empty;
+  try { return wdClean(JSON.parse(raw)); } catch (e) { return empty; }
+}
+function wdSave(o) {
+  if (wdGuest()) { migToast("WebDAV settings cannot be saved in a guest session - nothing was saved."); return false; }
+  var c = wdClean(o), s = wdStore();
+  if (!s) { migToast("WebDAV settings could not be saved in this browser."); return false; }
+  try { s.setItem(WD_KEY, JSON.stringify(c)); return c; } catch (e) { migToast("WebDAV settings could not be saved in this browser."); return false; }
+}
+function wdTarget(st) { var p = String(st.remotePath || WD_DEFAULT_PATH); if (/^https?:\/\//i.test(p)) return p; var u = String(st.url || "").replace(/\/+$/, ""); return u ? u + "/" + p.replace(/^\/+/, "") : ""; }
+function wdB64(s) { try { return btoa(unescape(encodeURIComponent(s))); } catch (e) { return btoa(s); } }
+function wdAuth(st, pass) { return (st.username || pass) ? { Authorization: "Basic " + wdB64(st.username + ":" + pass) } : null; }
+function wdPromptPass(st) { if (typeof window === "undefined" || typeof window.prompt !== "function") return null; try { return window.prompt("WebDAV password for " + (st.username || "your account") + " (kept only in memory for this sync, never saved):", ""); } catch (e) { return null; } }
+function wdPendingList() { var s = wdStore(), raw = null; try { raw = s ? s.getItem(WD_PENDING_KEY) : null; } catch (e) { raw = null; } try { var list = raw ? JSON.parse(raw) : []; return Array.isArray(list) ? list : []; } catch (e) { return []; } }
+function wdNotePending(st, err) { var s = wdStore(); if (wdGuest() || !s) return; var entry = { url: st.url, username: st.username, remotePath: st.remotePath, at: new Date().toISOString(), error: String(err && err.message ? err.message : err || "sync failed").slice(0, 200) }; try { s.setItem(WD_PENDING_KEY, JSON.stringify([entry])); } catch (e) { /* best-effort; toast already told the user */ } }
+function wdClearPending() { var s = wdStore(); try { if (s) s.removeItem(WD_PENDING_KEY); } catch (e) { /* ignore */ } }
+function wdDiscardPending() { wdClearPending(); return true; }
+function wdPayload() { if (typeof NTApp.backupPayload === "function") { try { return NTApp.backupPayload() || null; } catch (e) { return null; } } if (typeof NTApp.buildBackupData !== "function") return null; var data = null; try { data = NTApp.buildBackupData(); } catch (e) { return null; } if (!data || typeof data !== "object") return null; try { if (typeof NTApp.exportHighlights === "function") data.highlights = NTApp.exportHighlights(); if (typeof NTApp.listBookmarks === "function") data.bookmarks = NTApp.listBookmarks(); } catch (e) { /* sidecars optional */ } return { app: "nt-atlas", format: 2, exportedAt: new Date().toISOString(), data: data }; }
+function wdParseRemote(text) { try { return JSON.parse(text); } catch (e) { throw new Error("remote file is not valid JSON (" + e.message + ")"); } }
+function wdIsEnvelope(p) { return !!(p && p.app === "nt-atlas"); }
+function wdCardsBad(data) { return !data || typeof data !== "object" || Array.isArray(data) || !data.cards || typeof data.cards !== "object" || Array.isArray(data.cards); }
+function wdUnwrap(text) { var p = wdParseRemote(text); if (wdIsEnvelope(p) && p.format === 3) throw new Error("remote file is an encrypted backup - decrypt it via Import instead of syncing it"); var data = wdIsEnvelope(p) && p.data && typeof p.data === "object" ? p.data : p; if (wdCardsBad(data)) throw new Error("remote file is not an NT Atlas backup - no cards object found"); return { data: data, sidecarSrc: p && typeof p === "object" ? p : {} }; }
+function wdSnapshot() { var s = wdStore(); if (!s) return false; try { if (typeof NTApp.syncActivePartition === "function") NTApp.syncActivePartition(); s.setItem(WD_PREIMPORT_KEY, JSON.stringify(NTApp.S)); return true; } catch (e) { return false; } }
+function wdSidecars(remote) { var p = remote.sidecarSrc || {}; try { if (typeof NTApp.importHighlights === "function" && p.highlights) NTApp.importHighlights(p.highlights); if (Array.isArray(p.bookmarks) && typeof NTApp.toggleBookmark === "function" && typeof NTApp.isBookmarked === "function") p.bookmarks.forEach(function (b) { if (!NTApp.isBookmarked(b.book, b.ch, b.v)) NTApp.toggleBookmark(b.book, b.ch, b.v); }); } catch (e) { /* merged store applied; sidecars best-effort */ } }
+function wdMergeIn(remote) { if (typeof NTApp.mergeStore !== "function" || typeof NTApp.normalizeStore !== "function" || !NTApp.S) throw new Error("merge is unavailable - reload the page and try again"); if (!wdSnapshot()) migToast("Warning: an undo snapshot could not be saved, so this merge cannot be undone."); NTApp.S = NTApp.mergeStore(NTApp.S, NTApp.normalizeStore(remote.data)); if (typeof NTApp.persist === "function") NTApp.persist(); wdSidecars(remote); if (typeof NTApp.updateOverallProgress === "function") NTApp.updateOverallProgress(); if (typeof NTApp.applyUiPrefs === "function") NTApp.applyUiPrefs(); }
+function wdResOk(res) { if (!res) return false; if (typeof res.ok === "boolean") return res.ok; return typeof res.status === "number" && res.status >= 200 && res.status < 300; }
+function wdResText(res) { if (res && typeof res.text === "function") return Promise.resolve(res.text()); if (res && typeof res.json === "function") return Promise.resolve(res.json()).then(function (j) { return JSON.stringify(j); }); return ""; }
+function wdSyncPrep() { if (wdGuest()) { migToast("WebDAV sync is unavailable in a guest session - nothing was synced."); return { result: { ok: false, reason: "guest" } }; } var st = wdSettings(), target = wdTarget(st); if (!target) { migToast("Set your WebDAV url in WebDAV settings first, then sync."); return { result: { ok: false, reason: "not-configured" } }; } if (typeof fetch !== "function") { migToast("WebDAV sync is unavailable here - fetch is not available."); return { result: { ok: false, reason: "unavailable" } }; } var pass = wdPromptPass(st); if (pass === null) { migToast("WebDAV sync cancelled - password entry was cancelled. Nothing was synced."); return { result: { ok: false, reason: "cancelled" } }; } var headers = wdAuth(st, pass); pass = null; return { st: st, target: target, headers: headers }; }
+function wdSyncFail(st, e) { var msg = e && e.message ? e.message : e; wdNotePending(st, e); migToast("WebDAV sync failed: " + msg + ". It stays listed as pending - retry sync when ready."); return { ok: false, reason: "failed", error: String(msg) }; }
+function wdSyncGet(prep) { return Promise.resolve(fetch(prep.target, { method: "GET", headers: prep.headers })).then(function (res) { if (res && res.status === 404) return false; if (!wdResOk(res)) throw new Error("WebDAV GET failed (HTTP " + (res && res.status) + ")"); return wdResText(res).then(function (txt) { if (!txt || !String(txt).trim()) return false; wdMergeIn(wdUnwrap(txt)); return true; }); }); }
+function wdSyncPut(prep) { var payload = wdPayload(); if (!payload) throw new Error("could not build a backup to upload"); var putHeaders = {}; if (prep.headers) Object.assign(putHeaders, prep.headers); putHeaders["Content-Type"] = "application/json"; return Promise.resolve(fetch(prep.target, { method: "PUT", headers: putHeaders, body: JSON.stringify(payload) })).then(function (put) { if (!wdResOk(put)) throw new Error("WebDAV PUT failed (HTTP " + (put && put.status) + ")"); }); }
+function wdSyncRun(prep) { return wdSyncGet(prep).then(function (merged) { return wdSyncPut(prep).then(function () { wdClearPending(); migToast(merged ? "WebDAV sync complete: remote progress merged and your progress uploaded." : "WebDAV sync complete: your progress uploaded."); return { ok: true, merged: merged }; }); }); }
+function wdSyncNow() { return Promise.resolve().then(function () { var prep = wdSyncPrep(); if (prep.result) return prep.result; return Promise.resolve().then(function () { return wdSyncRun(prep); }).catch(function (e) { return wdSyncFail(prep.st, e); }); }); }
+NTApp.webdavSettings = wdSettings; NTApp.saveWebdavSettings = wdSave; NTApp.webdavSyncNow = wdSyncNow;
+NTApp.webdavPending = wdPendingList; NTApp.webdavRetry = wdSyncNow; NTApp.discardWebdavPending = wdDiscardPending;
 NTApp.parseRefList = migParseRefList;
 NTApp.importRefList = migImportRefList;
 NTApp.migrationPanelHtml = migPanelHtml;

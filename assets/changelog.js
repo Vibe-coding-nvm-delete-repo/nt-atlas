@@ -39,6 +39,14 @@ var CHANGELOG_SEEN_KEY = "nt-atlas-changelog-seen";
    honest wave label as `version` rather than an invented calendar date. */
 var CHANGELOG_ENTRIES = [
   {
+    id: "wave-33", version: "On-demand notes, WebDAV sync & test harness", date: "Wave 33",
+    bullets: [
+      "Verse notes for Acts, the later Paul letters, Hebrews–Jude and Revelation now load when you open those books instead of at startup, joining the other optional modules deferred in wave 32.",
+      "Bring your own WebDAV server to sync backups between devices: server and username are saved on this device only, the password is asked fresh each sync and never stored, remote backups merge with an undo snapshot, and failures queue for retry.",
+      "New developer tooling: a headless browser smoke harness, an accessibility checker (static + axe), a performance baseline report, and a data-pack card in Diagnostics that can verify all 7,941 bundled verses against their hashes in your browser."
+    ]
+  },
+  {
     id: "wave-32", version: "Faster first load & empty states", date: "Wave 32",
     bullets: [
       "Fifteen optional modules (exports, QR, picture-in-picture, notices and more) now load quietly after first paint instead of blocking the cold start — about 248 KB less upfront; everything still works offline once loaded. Large downloads on slow connections now ask first with the size in KB.",

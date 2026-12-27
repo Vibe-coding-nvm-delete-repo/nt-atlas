@@ -93,7 +93,7 @@ NTApp.timelineErasHtml = function (events) {
   }).join("");
   return "<style id='tlEraStyle'>" + NTApp.TL_ERA_CSS + "</style>" +
     "<div class='card'><h3>Timeline: from Bethlehem to Patmos (roughly 100 years)</h3>" +
-    "<div class='tl-era-wrap'>" + bands + "</div>" +
+    "<div class='tl-era-wrap' tabindex='0' aria-label='Eras timeline' role='group'>" + bands + "</div>" +
     "<p class='muted'>Six era bands read as one story: John the Baptist, Jesus&#39; ministry, the crucifixion, Pentecost, Paul&#39;s journeys, and the fall of Jerusalem (with post-70 books after it). Dates are the usual scholarly ranges, not certainties.</p></div>";
 };
 /* Full-view renderer if a #view-timeline panel exists; overview keeps its own panel. */
